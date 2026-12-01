@@ -144,11 +144,18 @@ def render(cfg: Config) -> str:
     market = [r for r in rows if r.get("kind") in ("way off", "market") and r["ev_market"] > 0 and r["ev"] > 0]
     model = [r for r in rows if r.get("kind") == "model" and not r.get("strong")]
     strong = [r for r in rows if r.get("strong")]
-    tables = ("<h3>Recommended: prices the other books say are wrong</h3><p class='sub'>Each one pays more than "
+    fwd = (data.get("by_kind") or {}).get("market_forward") or {}
+    trial = (f"{fwd.get('settled', 0)} settled since {betting.MARKET_FORWARD_FROM}, {fwd.get('wins', 0)}-"
+             f"{fwd.get('losses', 0)}, {fwd.get('profit', 0):+.1f} units" if fwd.get("settled") else
+             f"none settled since {betting.MARKET_FORWARD_FROM} yet")
+    tables = ("<h3>Prices the other books say are wrong: on trial</h3><p class='sub'>Each one pays more than "
               "the other books' read says it should, and more than the combined read does: positive expected "
-              "profit <i>if</i> the other books are right and the price is still there. Whether that has held is "
-              "the record below (wins and losses, and whether the market then moved toward these bets or away "
-              "from them); until it does, keep stakes small. Even a real edge loses most single bets.</p>"
+              "profit <i>if</i> the other books are right and the price is still there. Until Dec 1 they lost "
+              "(94-99, -3.3%): the price was judged against quotes read up to 90 minutes earlier, so a book that "
+              "had just moved first looked wrong, and the others then followed it (61% of the time). Now each "
+              "price is judged only against quotes read with it; whether that holds is counted from "
+              f"{betting.MARKET_FORWARD_FROM}: {trial}. Small stakes at most until it does; even a real edge "
+              "loses most single bets.</p>"
               + table(market, f"None right now: no price beats what the other books say by 2%+ "
                               f"({data.get('sides', 0)} sides priced). Lines that are way off are rare and get "
                               "fixed fast; the board checks every refresh.")
@@ -177,7 +184,8 @@ def render(cfg: Config) -> str:
                   "not, and the market moves toward it."
                   f"{' Overall: ' + close(rec) + '.' if close(rec) else ''}</p>")
     by_kind = ""
-    for kind, label in (("way off", "Way off"), ("market", "Books' read"), ("model", "Our projection only"),
+    for kind, label in (("way off", "Way off"), ("market", "Books' read"), ("market_forward", "Books' read, read together (from Dec 2)"),
+                        ("model", "Our projection only"),
                         ("strong", "Strong leans, every week"), ("strong_forward", "Strong leans, trial (from Nov 25)")):
         k = (data.get("by_kind") or {}).get(kind)
         if k and k.get("flagged"):

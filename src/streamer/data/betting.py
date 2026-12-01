@@ -34,6 +34,13 @@ SHARP = {"pinnacle": 2.0}
 MIN_OTHERS = 2          # other books quoting the player and stat before a price is judged
 MIN_EV = 0.02           # expected profit per unit a flag needs
 STALE_MINUTES = 90      # a quote older than this behind the newest for its player and stat is not on offer
+#: On the board, a price is judged only against quotes read with it (the same pull): a book that has just
+#: moved, judged against others read up to 90 minutes before, looks wrong when it is first. Recommended
+#: bets went 94-99 (-3.3%) with the market moving toward the flagged book's price 61% of the time; where
+#: every quote was read within 15 minutes, 43-36 (+10%). DECISIONS.md, "Recommended bets: read together".
+SAME_PULL_MINUTES = 15
+#: The recommended tier's record counts bets flagged from here on, under SAME_PULL_MINUTES.
+MARKET_FORWARD_FROM = "2026-12-02"
 ARB_MINUTES = 30        # a sure bet needs both prices read this close together: one stale leg is no arb
 MAX_AGE_HOURS = 8       # a price read longer ago than this is not offered as a bet (the second feed is re-read every 6)
 KEY = ["season", "week", "event_id", "stat", "player"]
@@ -79,7 +86,8 @@ def latest(lines: pd.DataFrame, now: str | None = None) -> pd.DataFrame:
     # A book missing from the latest pull for this player and stat may have moved or pulled the line:
     # its last quote is history, not a price on offer. Keep quotes within STALE_MINUTES of the newest.
     newest = pd.to_datetime(d.groupby(KEY[2:] + ["season", "week"], dropna=False)["logged_at"].transform("max"), utc=True)
-    d = d[pd.to_datetime(d["logged_at"], utc=True) >= newest - pd.Timedelta(minutes=STALE_MINUTES)]
+    window = SAME_PULL_MINUTES if now is not None else STALE_MINUTES       # the board: read together; the close: as before
+    d = d[pd.to_datetime(d["logged_at"], utc=True) >= newest - pd.Timedelta(minutes=window)]
     po, pu = _implied(d["over_price"]), _implied(d["under_price"])
     d["fair_over"] = po / (po + pu)
     d["hold"] = po + pu - 1.0
@@ -497,6 +505,9 @@ def summary_by_kind(bets: pd.DataFrame) -> dict:
         return {}
     first = first_flags(bets)
     out = {k: summary(g, unique=False) for k, g in first.groupby("kind")}
+    mk = first[first["kind"].isin(["market", "way off"])]
+    mk = mk[pd.to_datetime(mk["logged_at"], utc=True) >= pd.Timestamp(MARKET_FORWARD_FROM, tz="UTC")]
+    out["market_forward"] = summary(mk, unique=False) if len(mk) else {"flagged": 0, "settled": 0}
     strong = first[is_strong(first)]
     if not strong.empty:
         out["strong"] = summary(strong, unique=False)                                # every week, for reference

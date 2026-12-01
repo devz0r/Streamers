@@ -222,3 +222,15 @@ def test_the_page_shows_a_lean_on_the_books_read_and_strong_leans_on_trial(tmp_c
     html = betting_page.render(cfg)
     assert "on 80% the books' read" in html and "+8.0%" in html             # 0.5 + 0.2 * 0.2 = 0.54 chance at 2.0 -> +8%
     assert "Strong leans: on trial" in html and "2 of 150 settled so far" in html and "Big Gap" in html
+
+
+
+def test_a_price_is_judged_only_against_quotes_read_with_it():
+    at, later = "2026-11-08T12:00:00+00:00", "2026-11-08T12:40:00+00:00"
+    lines = pd.DataFrame([_q("fanduel", 120, -150, at=later), _q("betmgm", -110, -110, at=at),
+                          _q("caesars", -112, -108, at=at), _q("pinnacle", -105, -115, at=at)])
+    assert betting.board(lines, now="2026-11-08T12:45:00+00:00").empty      # the others were read 40 minutes earlier
+    same = lines.assign(logged_at=later)
+    assert not betting.board(same, now="2026-11-08T12:45:00+00:00").empty
+    # Grading the close keeps the wider window: the last quotes before kickoff stand.
+    assert set(betting.latest(lines)["bookmaker"]) == {"fanduel", "betmgm", "caesars", "pinnacle"}
