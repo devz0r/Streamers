@@ -1616,7 +1616,12 @@ def _streams(report: MatchupReport) -> str:
                     if o.low is not None and o.high is not None else "--")
             # Worth a swap only for a point of projection: smaller gaps reshuffle all week with nothing changed.
             gap = float(o.player.projection or 0.0) - float(mine.player.projection or 0.0) if mine else 0.0
-            move = ("&ndash;" if o.current else f"+{gap:.1f}: worth it" if gap >= unit_drift.MOVE_POINTS else "same tier")
+            win_gap = (o.win_probability - mine.win_probability) * 100 if mine else 0.0
+            # Also worth it when the win chance (what the lineup simulation maximises, with its correlations) is
+            # ahead by more than half a point and twice its noise, even if the projection is not.
+            real_win = win_gap >= 0.5 and win_gap >= 2.0 * o.noise * 100
+            move = ("&ndash;" if o.current else f"+{gap:.1f}: worth it" if gap >= unit_drift.MOVE_POINTS
+                    else f"+{win_gap:.1f} win chance: worth it" if real_win else "same tier")
             moved = unit_drift.note((getattr(report, "unit_drift", None) or {}).get(
                 f"{pos}:{normalize_team(o.player.team or '')}"), pos)
             why = (f"<tr><td class='why' colspan='7'>&#8627; {_e(moved)}</td></tr>" if moved else "")
@@ -1637,8 +1642,10 @@ def _streams(report: MatchupReport) -> str:
             "hurts when you are not. Gaps under half a point are noise. Range is the 15th to 85th "
             "percentile of the unit's simulated score: a defence's floor is often a point or two, so a "
             "high ceiling with a low floor is a boom-or-bust pick. <b>Move?</b> A swap is worth it only for a full "
-            "point of projection: the top units sit within a point of each other and reshuffle with every refresh "
-            "as the game lines move, so a smaller gap is the same tier, and a drop can be claimed by someone else.</p>"
+            "point of projection, or a win-chance edge over half a point that is beyond the simulation's noise (the "
+            "projection ignores how a unit's score ties to your players): the top units sit within a point of "
+            "each other and reshuffle with every refresh as the game lines move, so a smaller gap is the same "
+            "tier, and a drop can be claimed by someone else.</p>"
             + "".join(blocks))
 
 

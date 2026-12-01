@@ -28,6 +28,7 @@ def main() -> int:
     from streamer.league.store import load_snapshot, snapshot_dir
     from streamer.roster import odds_log
 
+    rc = 0
     for prof in ("espn", "yahoo") if args.profile == "both" else (args.profile,):
         cfg = get_config().for_profile(prof)
         weeks = sorted(int(p.stem.split("_")[1]) for p in snapshot_dir(cfg).glob("week_*.json")
@@ -41,7 +42,14 @@ def main() -> int:
             s = load_snapshot(cfg, w)
             if s.season == season:
                 pts[w] = {str(t.team_id): float(t.points_for) for t in s.teams}
-        g = odds_log.grade_weeks(cfg, odds_log.week_scores(pts), int(season), odds_log.first_kickoffs(cfg, int(season)))
+        kick = odds_log.first_kickoffs(cfg, int(season))
+        if not kick:
+            # Without kickoff times every week would be graded on its last forecast, made after the games.
+            print(f"{prof}: no schedule at {cfg.raw_dir / 'schedules.parquet'} (a rebuilt container loses it): "
+                  "run `streamer update` or any page build to refetch it, then grade again")
+            rc = 1
+            continue
+        g = odds_log.grade_weeks(cfg, odds_log.week_scores(pts), int(season), kick)
         if g is None:
             print(f"{prof}: nothing logged has been played yet (needs the snapshot after a forecast's week)")
             continue
@@ -55,7 +63,7 @@ def main() -> int:
                   f"Brier {x['brier']:.4f}; favourites said {x['favourite_said']:.1%}, won {x['favourite_won']:.1%}")
         for b in g["buckets"]:
             print(f"    favourite {b['range']} (n={b['n']}): said {b['said']:.1%}, happened {b['happened']:.1%}")
-    return 0
+    return rc
 
 
 if __name__ == "__main__":

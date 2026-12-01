@@ -51,3 +51,16 @@ def test_the_streaming_table_calls_a_small_gap_the_same_tier_and_notes_what_move
     html = _streams(NS(streams={"DST": [far, near, mine]}, unit_drift=drift))
     assert "same tier" in html and "+1.2: worth it" in html and "<th>Move?</th>" in html
     assert "the books now expect their opponent to score 16.5 (was 17.8)" in html
+
+
+def test_a_win_chance_edge_beyond_noise_is_worth_a_move_even_on_a_lower_projection():
+    from streamer.roster.page import _streams
+
+    def dst(pid, team, proj):
+        return PlayerRow(player_id=pid, name=f"{team} D/ST", position="DST", team=team, projection=proj, nfl_opponent="X")
+
+    mine = StreamOption(dst("m", "WAS", 8.44), 0.690, True, low=3, high=14)
+    hedge = StreamOption(dst("a", "CIN", 8.59), 0.697, False, low=3, high=14, noise=0.002)     # +0.7, noise 0.2
+    noise = StreamOption(dst("b", "LV", 8.0), 0.695, False, low=3, high=14, noise=0.004)       # +0.5, noise 0.4
+    html = _streams(NS(streams={"DST": [hedge, noise, mine]}, unit_drift={}))
+    assert "+0.7 win chance: worth it" in html and html.count("<td>same tier</td>") == 1
