@@ -409,9 +409,20 @@ class TitleEngine:
             self.model = SeasonModel(snapshot, cfg, n_sims=n_sims, seed=seed, extra_players=self.candidates + also)
         self.mine = self.model.team_index[me.team_id]
         base_odds = self.model.odds()
-        self.base_won = (base_odds.champion == self.mine).astype(float)
-        self.base = float(self.base_won.mean())
         self.base_playoffs = float(base_odds.p_playoffs[self.mine])
+        # Out of the playoffs in every simulated season, with games left: title
+        # odds are zero whatever the move, so moves are priced on what is left
+        # to play for -- the average win chance over the remaining regular
+        # season (DECISIONS.md, "Spoiler mode").
+        left = sum(1 for _w, a, b in self.model.schedule if me.team_id in (a, b))
+        self.objective = "wins" if self.base_playoffs <= 0.0 and left > 0 else "title"
+        self._games_left = left + (len({w for w, _a, _b in self.model.schedule}) if self.model.median else 0)
+        self._wins_now = float(me.wins + 0.5 * me.ties)
+        if self.objective == "wins":
+            self.base_won = self._left_wins(None)
+        else:
+            self.base_won = (base_odds.champion == self.mine).astype(float)
+        self.base = float(self.base_won.mean())
         if not self._hold_units_now(snapshot, cfg, self.base_playoffs):
             gone = {u.player_id for u in self.playoff_units}
             self.candidates = [p for p in self.candidates if p.player_id not in gone]
@@ -575,12 +586,29 @@ class TitleEngine:
         if key is not None and key in cache:
             return cache[key]
         scores = self.model.team_scores(roster_ids, owner=self.me.team_id, **kw)
-        champ = self.model.champion(override={**(rivals or {}), self.me.team_id: scores})
-        won = (champ == self.mine).astype(float)
+        if self.objective == "wins":
+            won = self._left_wins({**(rivals or {}), self.me.team_id: scores})
+        else:
+            champ = self.model.champion(override={**(rivals or {}), self.me.team_id: scores})
+            won = (champ == self.mine).astype(float)
         if key is not None:
             won.setflags(write=False)          # shared: a caller must not change it in place
             cache[key] = won
         return won
+
+    def _outcome(self, override: dict[str, np.ndarray] | None) -> np.ndarray:
+        """Per season, what is played for: the title, or (spoiler mode) the
+        share of the remaining games won."""
+        if self.objective == "wins":
+            return self._left_wins(override)
+        champ = self.model.champion(override=override) if override else self.model.champion()
+        return (champ == self.mine).astype(float)
+
+    def _left_wins(self, override: dict[str, np.ndarray] | None) -> np.ndarray:
+        """Per simulated season: the share of your remaining regular-season
+        games you win (a tie half), with ``override`` teams' scores."""
+        wins, _points, _results = self.model._regular_season(self.model._scores(override))
+        return (wins[self.mine] - self._wins_now) / max(self._games_left, 1)
 
     # -- rivals on the wire ---------------------------------------------
     def _claimant(self, add: PlayerRow) -> np.ndarray:
@@ -649,8 +677,7 @@ class TitleEngine:
             breaks = k <= len(self.model.weeks)
             claimant = self._claimant(add)
             rivals = self._rival_scores(add, k + 1, breaks, claimant)
-            champ = self.model.champion(override=rivals) if rivals else self.model.champion()
-            self._stand_pat_cache[key] = (champ == self.mine).astype(float)
+            self._stand_pat_cache[key] = self._outcome(rivals or None)
         return self._stand_pat_cache[key]
 
     def _breakout_week(self, add: PlayerRow, drop: PlayerRow) -> np.ndarray:
@@ -736,8 +763,7 @@ class TitleEngine:
             scores[hit] = self.model.team_scores(roster + [add.player_id], available_from={add.player_id: joins},
                                                  gone_from={drop.player_id: joins}, owner=self.me.team_id,
                                                  _sims=hit)
-        champ = self.model.champion(override={**rivals, self.me.team_id: scores})
-        won = (champ == self.mine).astype(float)
+        won = self._outcome({**rivals, self.me.team_id: scores})
         return won if per_sim else float(won.mean())
 
     def value_now(self, add: PlayerRow, drop: PlayerRow, per_sim: bool = False):

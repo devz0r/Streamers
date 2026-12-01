@@ -359,3 +359,39 @@ def test_upside_classes_take_their_best_at_each_position_so_a_backup_quarterback
             by_pos.setdefault(pid[:2].upper(), []).append(pid)
     assert {k: len(v) for k, v in by_pos.items()} == {"QB": 1, "RB": 2, "WR": 2, "TE": 2}
     assert "rb0" in got and "wr3" in got and "te6" in got          # each position's best rookie
+
+
+def _eliminated():
+    """Week 9 of a 10-week season, four playoff spots: you are 0-8, everyone else 6-2."""
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    snap.week = 9
+    for i, t in enumerate(snap.teams):
+        t.wins, t.losses = (0, 8) if i == 0 else (6, 2)
+    snap.free_agents = [_fa("star", "RB", 24.0), _fa("rep1", "RB", 6.0), _fa("rep2", "WR", 6.0),
+                        _fa("rep3", "RB", 5.5), _fa("rep4", "WR", 5.5)]
+    for t in snap.teams:
+        t.acquisitions = 3
+    return snap
+
+
+def test_an_eliminated_team_prices_moves_on_its_remaining_games(cfg):
+    engine = TitleEngine(_eliminated(), cfg, n_sims=1500, candidates=8)
+    assert engine.base_playoffs == 0.0 and engine.objective == "wins"
+    assert engine._games_left == 2 and 0.0 < engine.base < 1.0          # a win chance per game left
+    moves = {m.add.player_id: m for m in engine.moves(8)}
+    assert "star" in moves and moves["star"].p_now > engine.base + 0.02  # a star still wins games
+
+
+def test_a_team_still_alive_keeps_title_odds(cfg):
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    snap.free_agents = [_fa("rep1", "RB", 6.0), _fa("rep2", "WR", 6.0)]
+    assert TitleEngine(snap, cfg, n_sims=300, candidates=8).objective == "title"
+
+
+def test_the_page_says_spoiler_mode_and_rewords_title_odds():
+    from streamer.roster.page import spoiler
+
+    out = {"waivers": "<p>No free agent raises your title odds enough.</p>", "roster": "<th>Title</th>"}
+    spoiler(out)
+    assert "Spoiler mode" in out["waivers"] and "your win chance in your remaining games" in out["waivers"]
+    assert "title odds" not in out["waivers"] and out["roster"] == "<th>Wins</th>"

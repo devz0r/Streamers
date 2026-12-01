@@ -301,7 +301,32 @@ def team_sections(
     card = _scorecard(report)
     if card:
         out["model"] = "<h2>Player projections, graded</h2>" + card
+    if getattr(report, "objective", "title") == "wins":
+        spoiler(out)
     return out
+
+
+#: Spoiler mode's words for the title engine's: an eliminated team's moves are
+#: priced on its win chance over the games it has left (title_moves.objective).
+_SPOILER_WORDS = (("points of title odds", "points of win chance in your remaining games"),
+                  ("your title odds", "your win chance in your remaining games"),
+                  ("title odds", "win chance in your remaining games"),
+                  ("P(title)", "P(win), games left"), ("<th>Title</th>", "<th>Wins</th>"),
+                  ("<b>Title</b>", "<b>Wins</b>"))
+
+
+def spoiler(out: dict[str, str]) -> None:
+    """Re-word the move, plan and roster sections for an eliminated team, and say why."""
+    for key in ("hub", "roster", "waivers", "streams"):
+        if key not in out:
+            continue
+        for a, b in _SPOILER_WORDS:
+            out[key] = out[key].replace(a, b)
+    banner = ('<div class="card"><p class="sub"><b>Spoiler mode.</b> You are out of the playoffs in every '
+              "simulated season, so every move here is priced on what is left to play for: your chance of winning "
+              "each of your remaining regular-season games, averaged. A point is a point of win chance per game "
+              "left.</p></div>")
+    out["waivers"] = banner + out.get("waivers", "")
 
 
 def _lineup_core(snapshot: LeagueSnapshot, report: MatchupReport, has_vegas: bool, key: str = "") -> str:

@@ -1321,6 +1321,7 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
                         log.info("%s: season odds graded: %s", name, graded["by_week"])
                 except Exception as exc:  # noqa: BLE001 - a log must never block the page
                     log.warning("odds log for %s skipped: %s", name, exc)
+            report.objective = getattr(engine, "objective", "title")
             report.title_moves = engine.moves(5)
             report.passed = engine.passed
             report.waiver_rank = engine.rank
