@@ -13,7 +13,7 @@
    "34088": "Romeo Doubs",
    "40114": "Tre Tucker",
    "41002": "Will Shipley",
-   "42386": "Corey Kiner",
+   "41060": "Joe Milton",
    "42626": "Carnell Tate",
    "42630": "Jordyn Tyson",
    "42730": "Jonah Coleman",
@@ -55,6 +55,7 @@
   },
   "12": {
    "100024": "Chargers",
+   "30182": "Cooper Kupp",
    "30231": "Mack Hollins",
    "32292": "Ashton Dulin",
    "33423": "Javonte Williams",
@@ -66,6 +67,7 @@
    "41786": "Cam Ward",
    "41795": "Colston Loveland",
    "41824": "Luther Burden III",
+   "42696": "Malachi Fields",
    "42796": "Emmett Johnson"
   },
   "13": {
@@ -77,12 +79,12 @@
    "32696": "Jordan Love",
    "33508": "Rhamondre Stevenson",
    "40119": "Tyjae Spears",
-   "41058": "Malik Washington",
    "41097": "Devaughn Vele",
    "41791": "Ashton Jeanty",
    "41793": "Tetairoa McMillan",
    "41808": "Matthew Golden",
-   "41845": "RJ Harvey"
+   "41845": "RJ Harvey",
+   "41903": "Chimere Dike"
   },
   "14": {
    "100016": "Vikings",
@@ -96,15 +98,17 @@
    "40899": "Malik Nabers",
    "40901": "Rome Odunze",
    "41006": "Sione Vaki",
+   "41048": "Tyrone Tracy Jr.",
    "41823": "TreVeyon Henderson",
-   "41843": "Jack Bech",
    "41860": "Pat Bryant",
    "42010": "Jacory Croskey-Merritt",
    "42697": "Caleb Douglas",
    "42712": "Kaelon Black"
   },
   "2": {
+   "100009": "Packers",
    "100026": "Seahawks",
+   "28442": "Ameer Abdullah",
    "29279": "Derrick Henry",
    "31868": "Deebo Samuel Sr.",
    "31905": "David Montgomery",
@@ -116,7 +120,6 @@
    "40042": "Jordan Addison",
    "40232": "Xavier Hutchinson",
    "40908": "Ladd McConkey",
-   "41052": "Kimani Vidal",
    "41877": "Harold Fannin Jr."
   },
   "3": {
@@ -125,16 +128,16 @@
    "28227": "Cairo Santos",
    "29631": "Kalif Raymond",
    "30994": "DJ Moore",
+   "31906": "Devin Singletary",
    "32671": "Joe Burrow",
    "32695": "Brandon Aiyuk",
    "32711": "Jonathan Taylor",
+   "33973": "Treylon Burks",
    "34008": "Alec Pierce",
    "34010": "Trey McBride",
    "40039": "Zay Flowers",
-   "40430": "Emari Demercado",
    "40926": "Jonathon Brooks",
    "41902": "Woody Marks",
-   "42638": "Kenyon Sadiq",
    "42646": "KC Concepcion Jr.",
    "42652": "Omar Cooper Jr."
   },
@@ -157,9 +160,10 @@
    "42693": "Antonio Williams"
   },
   "5": {
-   "100028": "Commanders",
+   "100021": "Eagles",
    "26686": "Travis Kelce",
    "30121": "Christian McCaffrey",
+   "30973": "Sam Darnold",
    "32018": "Ty Johnson",
    "32231": "Jakobi Meyers",
    "33963": "Drake London",
@@ -167,7 +171,7 @@
    "40075": "Zach Charbonnet",
    "40084": "Rashee Rice",
    "40993": "Bucky Irving",
-   "41062": "Cam Little",
+   "41093": "Will Reichard",
    "41804": "Emeka Egbuka",
    "41825": "Tyler Shough",
    "42744": "Mike Washington Jr.",
@@ -178,7 +182,6 @@
    "26699": "Keenan Allen",
    "27535": "Mike Evans",
    "28534": "Stefon Diggs",
-   "28592": "Darren Waller",
    "30295": "Aaron Jones Sr.",
    "33413": "Travis Etienne Jr.",
    "33500": "Amon-Ra St. Brown",
@@ -187,12 +190,15 @@
    "34447": "Jaylen Warren",
    "40222": "DeMario Douglas",
    "40875": "Bo Nix",
+   "41001": "AJ Barner",
    "41087": "Ryan Flournoy",
    "42859": "Seth McGowan"
   },
   "7": {
+   "100004": "Bengals",
    "100020": "Jets",
    "30423": "Austin Ekeler",
+   "30971": "Baker Mayfield",
    "30972": "Saquon Barkley",
    "31012": "Mike Gesicki",
    "32417": "Chase McLaughlin",
@@ -202,11 +208,13 @@
    "33965": "Garrett Wilson",
    "40051": "Quentin Johnston",
    "40065": "Michael Mayer",
-   "41807": "Omarion Hampton"
+   "41807": "Omarion Hampton",
+   "42464": "Darius Cooper",
+   "42706": "Ted Hurst III"
   },
   "8": {
+   "100007": "Broncos",
    "100012": "Chiefs",
-   "100017": "Patriots",
    "29235": "Jared Goff",
    "29269": "Hunter Henry",
    "31482": "Eddy Pineiro",
