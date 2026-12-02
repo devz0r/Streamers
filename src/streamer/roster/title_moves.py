@@ -412,8 +412,7 @@ class TitleEngine:
         self.base_playoffs = float(base_odds.p_playoffs[self.mine])
         # Out of the playoffs in every simulated season, with games left: title
         # odds are zero whatever the move, so moves are priced on what is left
-        # to play for -- the average win chance over the remaining regular
-        # season (DECISIONS.md, "Spoiler mode").
+        # to play for -- this week's game (DECISIONS.md, "Spoiler mode").
         left = sum(1 for _w, a, b in self.model.schedule if me.team_id in (a, b))
         self.objective = "wins" if self.base_playoffs <= 0.0 and left > 0 else "title"
         self._games_left = left + (len({w for w, _a, _b in self.model.schedule}) if self.model.median else 0)
@@ -605,9 +604,17 @@ class TitleEngine:
         return (champ == self.mine).astype(float)
 
     def _left_wins(self, override: dict[str, np.ndarray] | None) -> np.ndarray:
-        """Per simulated season: the share of your remaining regular-season
-        games you win (a tie half), with ``override`` teams' scores."""
-        wins, _points, _results = self.model._regular_season(self.model._scores(override))
+        """Per simulated season: whether you win this week's game (a tie half),
+        with ``override`` teams' scores -- the week in front of you only, since
+        a stream is picked again next week and a defence's week after next
+        should not count against it. Without a game this week (or a median
+        league), the share of your remaining regular-season games won."""
+        wins, _points, results = self.model._regular_season(self.model._scores(override))
+        week = int(self.snapshot.week)
+        if not self.model.median:
+            for (w, ia, ib), res in results.items():
+                if w == week and self.mine in (ia, ib):
+                    return res if ia == self.mine else 1.0 - res
         return (wins[self.mine] - self._wins_now) / max(self._games_left, 1)
 
     # -- rivals on the wire ---------------------------------------------

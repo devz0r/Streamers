@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 import pytest
 
 from streamer.league.model import PlayerRow
@@ -377,7 +379,8 @@ def _eliminated():
 def test_an_eliminated_team_prices_moves_on_its_remaining_games(cfg):
     engine = TitleEngine(_eliminated(), cfg, n_sims=1500, candidates=8)
     assert engine.base_playoffs == 0.0 and engine.objective == "wins"
-    assert engine._games_left == 2 and 0.0 < engine.base < 1.0          # a win chance per game left
+    assert engine._games_left == 2 and 0.0 < engine.base < 1.0          # this week's win chance
+    assert set(np.unique(engine.base_won)) <= {0.0, 0.5, 1.0}           # one game: won, tied or lost
     moves = {m.add.player_id: m for m in engine.moves(8)}
     assert "star" in moves and moves["star"].p_now > engine.base + 0.02  # a star still wins games
 
@@ -393,5 +396,5 @@ def test_the_page_says_spoiler_mode_and_rewords_title_odds():
 
     out = {"waivers": "<p>No free agent raises your title odds enough.</p>", "roster": "<th>Title</th>"}
     spoiler(out)
-    assert "Spoiler mode" in out["waivers"] and "your win chance in your remaining games" in out["waivers"]
+    assert "Spoiler mode" in out["waivers"] and "your win chance this week" in out["waivers"]
     assert "title odds" not in out["waivers"] and out["roster"] == "<th>Wins</th>"
