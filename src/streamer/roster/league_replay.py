@@ -292,7 +292,7 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
          checkpoints=CHECKPOINTS, log=None, upgrade: float | None = UPGRADE,
          retentions: tuple[float, ...] = (), units: dict[int, list[PlayerRow]] | None = None,
          on_game=None, odds_variants: dict | None = None, fmt: LeagueFormat = ESPN,
-         keep_sims: bool = False) -> Replay:
+         keep_sims: bool = False, chooser: dict | None = None) -> Replay:
     """Draft and play one league through week 17, grading as it goes.
     ``weekly``: week -> projected players (games before it only);
     ``points``: (week, player id) -> real PPR points; ``retentions``: other
@@ -306,7 +306,10 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
     player row returning the row the season model should see instead (a
     recalibrated projection or season value, say), whose odds are recorded
     beside the model's on the same leagues (p_playoffs_<name>,
-    p_title_<name>, exp_points_<name>)."""
+    p_title_<name>, exp_points_<name>); ``chooser``: team index ->
+    ``f(week, roster, opponent's lineup)`` returning that team's starters in
+    regular-season weeks, in place of the best projected (a lineup policy
+    tested against the default on the same leagues)."""
     rng = np.random.default_rng(seed)
     out = Replay(season, seed)
     rows = {w: {p.player_id: p for p in ps} for w, ps in weekly.items()}
@@ -413,6 +416,11 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
             sm_win = {}
         # The week's games.
         lineups = [best_lineup(r, slots) for r in rosters]
+        if chooser and week <= fmt.reg_weeks:
+            opp = {a: b for w, a, b in schedule if w == week} | {b: a for w, a, b in schedule if w == week}
+            for t, f in chooser.items():
+                if t in opp:
+                    lineups[t] = f(week, rosters[t], lineups[opp[t]])
         scored = np.array([sum(points.get((week, p.player_id), 0.0) for p in lu) for lu in lineups])
         weekly_scores[week] = scored
         if week <= fmt.reg_weeks:
