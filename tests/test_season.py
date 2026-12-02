@@ -572,3 +572,25 @@ def test_an_untagged_starter_misses_this_week_less_often_than_a_later_week():
     assert star_now > 0.97                                  # this week: the scaled hazard (98.4% measured)
     assert star_now - star_later > 0.01                     # next week: the full weekly rate on top
     assert f.played[:, 1, 0].mean() < 0.85                  # a fringe player keeps the full rate this week
+
+
+def test_a_backup_quarterback_plays_to_his_offence_not_to_his_starter():
+    from streamer.league.model import PlayerRow
+    from streamer.roster import futures as fut
+    from streamer.roster import projections
+
+    heir = PlayerRow(player_id="h", name="Backup", position="QB", team="NO", projection=11.8, ros_value=11.8)
+    saved = dict(projections.IMPLIED)
+    try:
+        projections.IMPLIED.clear()
+        projections.IMPLIED.update({"NO": 18.5, "SF": 26.0})
+        # A 22-a-game starter out, backup at 11.8 on a weak offence: about 14.7 while he plays, a share of 0.28.
+        share = fut.qb_heir_share(heir, 11.8, 22.0)
+        assert abs(11.8 + share * (22.0 - 11.8) - (-2.03 + 0.233 * 11.8 + 0.756 * 18.5)) < 1e-9
+        assert 0.25 < share < 0.32
+        heir.team = "SF"                                      # the same backup on an elite offence takes more of it
+        assert fut.qb_heir_share(heir, 11.8, 22.0) > 0.7
+        assert fut.qb_heir_share(heir, 11.8, 12.0) == 0.0     # no gap to inherit
+    finally:
+        projections.IMPLIED.clear()
+        projections.IMPLIED.update(saved)

@@ -113,6 +113,29 @@ TAKEOVER_SD = {"RB": 0.80, "QB": 0.50, "TE": 0.45}
 SHARE_RANGE = (-0.3, 1.3)
 #: Share of his takeover the next man up keeps once the lead is back.
 KEPT = 0.26
+#: A backup quarterback's points a game while the starter is out: from his
+#: own level and his team's implied points, not the starter's (2021-2025, 125
+#: absences of an established starter, each season held out: better than a
+#: share of the gap overall, RMSE 6.48 -> 5.92 points a game, and in 4 of 5
+#: seasons; the starter's level added nothing once the team's implied points
+#: were known). DECISIONS.md, "A backup quarterback plays to his offence".
+QB_HEIR = {"a": -2.03, "own": 0.233, "implied": 0.756}
+#: The team's implied points when this week's line is not known.
+QB_HEIR_IMPLIED = 21.5
+
+
+def qb_heir_share(heir: PlayerRow, heir_level: float, lead_level: float) -> float:
+    """The share of the gap to his starter a backup quarterback is drawn
+    around, set so his level while the starter is out is what
+    :data:`QB_HEIR` predicts from his own level and his team's implied points."""
+    from .projections import IMPLIED
+
+    gap = float(lead_level) - float(heir_level)
+    if gap <= 0.5:
+        return 0.0
+    implied = float(IMPLIED.get(heir.team, QB_HEIR_IMPLIED)) if heir.team else QB_HEIR_IMPLIED
+    target = QB_HEIR["a"] + QB_HEIR["own"] * float(heir_level) + QB_HEIR["implied"] * implied
+    return float(np.clip((target - float(heir_level)) / gap, *SHARE_RANGE))
 
 #: Veterans signed in season after weeks on no roster, 2022-2025 (17): the
 #: share who played that season, and how many weeks after signing the 13
@@ -367,7 +390,7 @@ def _chance_out(p: PlayerRow) -> float:
 
 
 def _this_week(players: list[PlayerRow], base: np.ndarray, heir_of: dict[int, int],
-               take: dict[str, float]) -> np.ndarray:
+               take: dict[str, float], share_of: dict[int, float] | None = None) -> np.ndarray:
     """Per player: this week's projection (if he plays) less what the
     simulation would expect of him this week from his season level -- the
     offset that makes the week in progress play at this week's numbers. For
@@ -381,8 +404,8 @@ def _this_week(players: list[PlayerRow], base: np.ndarray, heir_of: dict[int, in
         expect = float(base[j])
         if j in heir_of:
             lead = heir_of[j]
-            expect += (_chance_out(players[lead]) * _takeover(p, take)
-                       * max(float(base[lead]) - float(base[j]), 0.0))
+            share = (share_of or {}).get(j, _takeover(p, take))
+            expect += (_chance_out(players[lead]) * share * max(float(base[lead]) - float(base[j]), 0.0))
         out[j] = week - expect
     return out
 
@@ -506,6 +529,9 @@ def simulate(
     base = np.array([max(level_calibration.season_level(p)
                          - (float(p.inherited_ros or 0.0) if j in heir_of else 0.0), 0.0)
                      for j, p in enumerate(players)])
+    # A backup quarterback plays to his offence, not to his starter's level.
+    share_of = {h: qb_heir_share(players[h], base[h], base[lead]) for h, lead in heir_of.items()
+                if players[h].position == "QB" and getattr(players[h], "takeover_share", None) is None}
     # Two parts to a player's level: ``walk`` -- where his projection is and
     # will move to, visible to everyone as it happens -- and ``err``, how
     # wrong today's projection is about him, which nobody sees at first and
@@ -607,7 +633,7 @@ def simulate(
     # Against the calibrated start, so the week in progress still plays at
     # this week's projection (validated on its own) and the offset is about
     # the weeks after it.
-    week_delta = _this_week(players, start, heir_of, take)
+    week_delta = _this_week(players, start, heir_of, take, share_of)
 
     sd0 = np.array([float(p.outcome_sd if p.outcome_sd is not None else (p.projection_sd or 6.0)) for p in players])
     # Young players' outlooks move more: a rookie's projection drifts 23%
@@ -673,7 +699,8 @@ def simulate(
             pos = players[h].position
             began = out_now[lead] & ~was_out[lead]
             if began.any():
-                draw = rs[h]["takeover"].normal(_takeover(players[h], take), take_sd.get(pos, 0.0), size=n_sims)
+                draw = rs[h]["takeover"].normal(share_of.get(h, _takeover(players[h], take)), take_sd.get(pos, 0.0),
+                                                size=n_sims)
                 share[h, began] = np.clip(draw[began], *SHARE_RANGE)
             lead_out = out_now[lead]
             eff[h] = np.where(lead_out, level[h] + share[h] * np.maximum(level[lead] - level[h], 0.0),
