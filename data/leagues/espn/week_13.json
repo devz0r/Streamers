@@ -3281,7 +3281,7 @@
           "position": "RB",
           "team": "TB",
           "status": "QUESTIONABLE",
-          "slot": "RB",
+          "slot": "BN",
           "eligible_slots": [
             "FLEX",
             "RB",
@@ -3741,7 +3741,7 @@
           "position": "RB",
           "team": "HOU",
           "status": "",
-          "slot": "BN",
+          "slot": "RB",
           "eligible_slots": [
             "FLEX",
             "RB",
@@ -71593,12 +71593,12 @@
     "week": 13,
     "my_team_id": "3",
     "opponent_team_id": "4",
-    "my_platform_projection": 114.2,
+    "my_platform_projection": 112.24,
     "opp_platform_projection": 119.83,
     "my_points": 0.0,
     "opp_points": 0.0
   },
-  "synced_at": "2026-12-02T10:53:47.856874+00:00",
+  "synced_at": "2026-12-02T11:17:35.923018+00:00",
   "extra": {
     "nfl_week": 13,
     "current_week": 13
