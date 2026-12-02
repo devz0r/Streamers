@@ -41,8 +41,8 @@
    "4696044": "Kaelon Black"
   },
   "11": {
+   "-16004": "Bengals D/ST",
    "-16014": "Rams D/ST",
-   "14880": "Kirk Cousins",
    "16800": "Davante Adams",
    "3042519": "Aaron Jones Sr.",
    "3116406": "Tyreek Hill",
@@ -61,16 +61,16 @@
    "4432577": "C.J. Stroud"
   },
   "12": {
-   "-16033": "Ravens D/ST",
+   "-16025": "49ers D/ST",
    "3046439": "Hunter Henry",
-   "3150744": "Chase McLaughlin",
    "4361741": "Brock Purdy",
-   "4362478": "Emari Demercado",
    "4362628": "Ja'Marr Chase",
    "4426388": "Jameson Williams",
    "4429096": "Blake Corum",
    "4431611": "Caleb Williams",
    "4685472": "Tetairoa McMillan",
+   "4686658": "Mike Washington Jr.",
+   "4689936": "Jake Bates",
    "4696981": "Cam Skattebo",
    "4701936": "Matthew Golden",
    "4723086": "Colston Loveland",
@@ -98,21 +98,22 @@
    "5081432": "Antonio Williams"
   },
   "3": {
-   "-16017": "Patriots D/ST",
+   "-16021": "Eagles D/ST",
    "16737": "Mike Evans",
    "3043078": "Derrick Henry",
+   "3912547": "Sam Darnold",
    "4036133": "T.J. Hockenson",
    "4047365": "Josh Jacobs",
    "4047650": "DK Metcalf",
    "4371733": "Kenny Gainwell",
    "4426502": "Drake London",
    "4427366": "Breece Hall",
+   "4429059": "Woody Marks",
    "4430539": "Brenton Strange",
    "4686361": "Cam Little",
    "4688380": "Cam Ward",
    "4695883": "Jalen Coker",
    "4711533": "Ollie Gordon II",
-   "4869645": "Caleb Douglas",
    "4870653": "KC Concepcion"
   },
   "4": {
@@ -162,7 +163,6 @@
    "4038441": "Justice Hill",
    "4239993": "Tee Higgins",
    "4361307": "Trey McBride",
-   "4362619": "Chris Rodriguez Jr.",
    "4373678": "Khalil Shakir",
    "4426385": "Zach Charbonnet",
    "4429795": "Jahmyr Gibbs",
@@ -171,7 +171,8 @@
    "4612826": "Ladd McConkey",
    "4685720": "Bryce Young",
    "4871023": "Carnell Tate",
-   "4912274": "Sione Vaki"
+   "4912274": "Sione Vaki",
+   "5081335": "Drew Stevens"
   },
   "9": {
    "-16006": "Cowboys D/ST",
