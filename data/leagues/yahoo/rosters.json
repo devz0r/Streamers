@@ -89,7 +89,7 @@
    "41903": "Chimere Dike"
   },
   "14": {
-   "100016": "Minnesota",
+   "100016": "Vikings",
    "27581": "Davante Adams",
    "29792": "Ka'imi Fairbairn",
    "30977": "Josh Allen",
@@ -109,7 +109,6 @@
   },
   "2": {
    "100009": "Packers",
-   "100026": "Seahawks",
    "28442": "Ameer Abdullah",
    "29279": "Derrick Henry",
    "31868": "Deebo Samuel Sr.",
@@ -122,7 +121,8 @@
    "40042": "Jordan Addison",
    "40232": "Xavier Hutchinson",
    "40908": "Ladd McConkey",
-   "41877": "Harold Fannin Jr."
+   "41877": "Harold Fannin Jr.",
+   "42691": "Sam Roush"
   },
   "3": {
    "100014": "Rams",
@@ -150,10 +150,10 @@
    "30227": "Samaje Perine",
    "32705": "D'Andre Swift",
    "33443": "Pat Freiermuth",
-   "33538": "Kenny Gainwell",
    "34007": "George Pickens",
    "40102": "Tucker Kraft",
    "40168": "Puka Nacua",
+   "40742": "Sean Tucker",
    "40819": "Brandon Aubrey",
    "42035": "Konata Mumpfield",
    "42642": "Makai Lemon",
