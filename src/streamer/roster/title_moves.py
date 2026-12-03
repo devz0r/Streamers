@@ -54,6 +54,8 @@ from .season import SeasonModel, replacement_levels
 from .waivers import MIN_KEEP, handcuffs
 
 SKILL = ("QB", "RB", "WR", "TE")
+#: Streamed each week: in spoiler mode only this week's counts (``_my_scores``).
+STREAMED = ("K", "DST", "D/ST")
 
 #: A breakout, for the wait-and-claim option: his visible level beats the
 #: player he would replace by this much and has risen this much from today.
@@ -412,12 +414,14 @@ class TitleEngine:
         self.base_playoffs = float(base_odds.p_playoffs[self.mine])
         # Out of the playoffs in every simulated season, with games left: title
         # odds are zero whatever the move, so moves are priced on what is left
-        # to play for -- this week's game (DECISIONS.md, "Spoiler mode").
+        # to play for -- the games left, a defence or kicker counting only this
+        # week (DECISIONS.md, "Spoiler mode").
         left = sum(1 for _w, a, b in self.model.schedule if me.team_id in (a, b))
         self.objective = "wins" if self.base_playoffs <= 0.0 and left > 0 else "title"
         self._games_left = left + (len({w for w, _a, _b in self.model.schedule}) if self.model.median else 0)
         self._wins_now = float(me.wins + 0.5 * me.ties)
         if self.objective == "wins":
+            self._my_base = self._my_scores([p.player_id for p in me.roster])
             self.base_won = self._left_wins(None)
         else:
             self.base_won = (base_odds.champion == self.mine).astype(float)
@@ -584,7 +588,7 @@ class TitleEngine:
         cache = self.__dict__.setdefault("_won_cache", {})
         if key is not None and key in cache:
             return cache[key]
-        scores = self.model.team_scores(roster_ids, owner=self.me.team_id, **kw)
+        scores = self._my_scores(roster_ids, **kw)
         if self.objective == "wins":
             won = self._left_wins({**(rivals or {}), self.me.team_id: scores})
         else:
@@ -603,18 +607,35 @@ class TitleEngine:
         champ = self.model.champion(override=override) if override else self.model.champion()
         return (champ == self.mine).astype(float)
 
+    def _my_scores(self, roster_ids: list[str], **kw) -> np.ndarray:
+        """Your weekly scores with ``roster_ids``. In spoiler mode, after this
+        week your defence and kicker are streamed (filled from the wire, the
+        same for every roster): a defence's later matchups are picked again
+        each week, but a player on bye this week still counts for the games
+        after it."""
+        scores = self.model.team_scores(roster_ids, owner=self.me.team_id, **kw)
+        if self.objective != "wins":
+            return scores
+        later = [k for k, w in enumerate(self.model.weeks) if w > int(self.snapshot.week)]
+        if not later:
+            return scores
+        pos = {p.player_id: p.position for p in self.model.players}
+        keep = [i for i in roster_ids if pos.get(i) not in STREAMED]
+        if len(keep) == len(roster_ids):
+            return scores
+        kw = {k: ({i: v for i, v in val.items() if i in keep} if k in ("available_from", "gone_from") and val else val)
+              for k, val in kw.items()}
+        scores = scores.copy()
+        scores[:, later] = self.model.team_scores(keep, owner=self.me.team_id, **kw)[:, later]
+        return scores
+
     def _left_wins(self, override: dict[str, np.ndarray] | None) -> np.ndarray:
-        """Per simulated season: whether you win this week's game (a tie half),
-        with ``override`` teams' scores -- the week in front of you only, since
-        a stream is picked again next week and a defence's week after next
-        should not count against it. Without a game this week (or a median
-        league), the share of your remaining regular-season games won."""
-        wins, _points, results = self.model._regular_season(self.model._scores(override))
-        week = int(self.snapshot.week)
-        if not self.model.median:
-            for (w, ia, ib), res in results.items():
-                if w == week and self.mine in (ia, ib):
-                    return res if ia == self.mine else 1.0 - res
+        """Per simulated season: the share of your remaining regular-season
+        games you win (a tie half), with ``override`` teams' scores (yours, if
+        not given, as the roster stands: ``_my_scores``)."""
+        override = dict(override or {})
+        override.setdefault(self.me.team_id, self._my_base)
+        wins, _points, _results = self.model._regular_season(self.model._scores(override))
         return (wins[self.mine] - self._wins_now) / max(self._games_left, 1)
 
     # -- rivals on the wire ---------------------------------------------
@@ -765,11 +786,10 @@ class TitleEngine:
         rivals = self._rival_scores(add, k + 1, breaks & ~got, claimant)
         # Your own scores change only in the seasons you land him.
         hit = np.flatnonzero(got)
-        scores = self._rival_as_is(self.me).copy()
+        scores = (self._my_base if self.objective == "wins" else self._rival_as_is(self.me)).copy()
         if hit.size:
-            scores[hit] = self.model.team_scores(roster + [add.player_id], available_from={add.player_id: joins},
-                                                 gone_from={drop.player_id: joins}, owner=self.me.team_id,
-                                                 _sims=hit)
+            scores[hit] = self._my_scores(roster + [add.player_id], available_from={add.player_id: joins},
+                                          gone_from={drop.player_id: joins}, _sims=hit)
         won = self._outcome({**rivals, self.me.team_id: scores})
         return won if per_sim else float(won.mean())
 

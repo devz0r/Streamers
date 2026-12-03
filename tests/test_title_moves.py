@@ -379,8 +379,8 @@ def _eliminated():
 def test_an_eliminated_team_prices_moves_on_its_remaining_games(cfg):
     engine = TitleEngine(_eliminated(), cfg, n_sims=1500, candidates=8)
     assert engine.base_playoffs == 0.0 and engine.objective == "wins"
-    assert engine._games_left == 2 and 0.0 < engine.base < 1.0          # this week's win chance
-    assert set(np.unique(engine.base_won)) <= {0.0, 0.5, 1.0}           # one game: won, tied or lost
+    assert engine._games_left == 2 and 0.0 < engine.base < 1.0          # share of the two games left won
+    assert set(np.unique(engine.base_won)) <= {0.0, 0.25, 0.5, 0.75, 1.0}
     moves = {m.add.player_id: m for m in engine.moves(8)}
     assert "star" in moves and moves["star"].p_now > engine.base + 0.02  # a star still wins games
 
@@ -396,5 +396,31 @@ def test_the_page_says_spoiler_mode_and_rewords_title_odds():
 
     out = {"waivers": "<p>No free agent raises your title odds enough.</p>", "roster": "<th>Title</th>"}
     spoiler(out)
-    assert "Spoiler mode" in out["waivers"] and "your win chance this week" in out["waivers"]
+    assert "Spoiler mode" in out["waivers"] and "your win chance over your games left" in out["waivers"]
     assert "title odds" not in out["waivers"] and out["roster"] == "<th>Wins</th>"
+
+
+def test_spoiler_mode_does_not_make_a_starter_on_bye_free_to_drop(cfg, monkeypatch):
+    # Week 9 of 10: your best running back's team is on bye this week, but he plays week 10.
+    monkeypatch.setattr(season_mod, "nfl_byes", lambda *a, **k: {"BYE": {9}})
+    snap = _eliminated()
+    star = next(p for p in snap.teams[0].roster if p.player_id == "0-RB0")
+    star.team = "BYE"
+    engine = TitleEngine(snap, cfg, n_sims=1500, candidates=8)
+    roster = [p.player_id for p in snap.teams[0].roster]
+    without = engine._won([i for i in roster if i != star.player_id] + ["rep1"]).mean()
+    assert without < engine.base - 0.02                                 # he still counts for week 10
+
+
+def test_spoiler_mode_counts_a_defence_for_this_week_only(cfg):
+    snap = _eliminated()
+    snap.slots = {**snap.slots, "DST": 1}
+    d = _fa("dst", "DST", 9.0)
+    d.eligible_slots = ["DST"]
+    snap.free_agents.append(d)
+    engine = TitleEngine(snap, cfg, n_sims=500, candidates=8)
+    roster = [p.player_id for p in snap.teams[0].roster]
+    later = [k for k, w in enumerate(engine.model.weeks) if w > snap.week]
+    assert later
+    a, b = engine._my_scores(roster), engine._my_scores(roster + ["dst"])
+    assert np.allclose(a[:, later], b[:, later])                       # streamed after this week

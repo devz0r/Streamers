@@ -308,11 +308,13 @@ def team_sections(
 
 #: Spoiler mode's words for the title engine's: an eliminated team's moves are
 #: priced on its win chance over the games it has left (title_moves.objective).
-_SPOILER_WORDS = (("points of title odds", "points of win chance this week"),
-                  ("your title odds", "your win chance this week"),
-                  ("title odds", "win chance this week"),
-                  ("P(title)", "P(win) this week"), ("<th>Title</th>", "<th>Wins</th>"),
-                  ("<b>Title</b>", "<b>Wins</b>"))
+_GAMES = "win chance over your games left"
+_SPOILER_WORDS = (("points of title odds", f"points of {_GAMES}"),
+                  ("your title odds", f"your {_GAMES}"),
+                  ("title odds", _GAMES),
+                  ("P(title)", "P(win), games left"), ("<th>Title</th>", "<th>Wins</th>"),
+                  ("<b>Title</b>", "<b>Wins</b>"), ("<span>title ", "<span>win chance "),
+                  ("&middot; title ", "&middot; win chance "), ("(title ", "(win chance "))
 
 
 def spoiler(out: dict[str, str]) -> None:
@@ -324,8 +326,9 @@ def spoiler(out: dict[str, str]) -> None:
             out[key] = out[key].replace(a, b)
     banner = ('<div class="card"><p class="sub"><b>Spoiler mode.</b> You are out of the playoffs in every '
               "simulated season, so every move here is priced on what is left to play for: your chance of winning "
-              "this week's game. Next week is priced next week, so a defence or kicker is never held back by a "
-              "matchup you can stream around.</p></div>")
+              "the regular-season games you have left. A player counts for every one of them (one on bye this "
+              "week is not free to drop); a defence or kicker counts for this week only, since it is streamed "
+              "again next week.</p></div>")
     out["waivers"] = banner + out.get("waivers", "")
 
 
