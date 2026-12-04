@@ -522,6 +522,11 @@ roster:
     Josh Jacobs: [11, 13]      # out at most three weeks
     Puka Nacua: season         # out for the season (reported by the user, Dec 1)
     Drake Maye: [17, 19]       # fractured ankle (Schefter, Nov 16), out indefinitely, possible season-ending surgery; 19 = after the fantasy playoffs
+  # The news read by a language model beside the phrase parser, in shadow mode:
+  # logged and graded (scripts/grade_news_llm.py), read by nothing in the model.
+  # Needs the ANTHROPIC_API_KEY secret; off without it. Answers are cached by the
+  # news they read, so only new stories are asked. max_players caps new asks a run.
+  news_llm: {enabled: true, model: claude-opus-5-5, max_players: 40}
   # Rest-of-season comparisons (roster/comps.py): the season value moves this
   # share of the way to how the k players most like him at the same point of
   # past seasons finished. Weeks 3-10, players without an out/IR tag.

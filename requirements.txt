@@ -17,3 +17,5 @@ espn-api==0.46.0
 yahoo-fantasy-api==2.12.3
 yahoo-oauth==2.1.1
 beautifulsoup4==4.13.4
+# The news read by a language model, in shadow mode (data/news_llm.py). Needs ANTHROPIC_API_KEY.
+anthropic==2.11.0

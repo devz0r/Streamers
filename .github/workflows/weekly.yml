@@ -104,6 +104,7 @@ jobs:
       YAHOO_TEAM_ID: ${{ secrets.YAHOO_TEAM_ID }}
       FANTASYPROS_API_KEY: ${{ secrets.FANTASYPROS_API_KEY }}
       SPORTSGAMEODDS_API_KEY: ${{ secrets.SPORTSGAMEODDS_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 

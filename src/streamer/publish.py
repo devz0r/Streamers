@@ -962,6 +962,13 @@ def team_panels_for(
             snap._news = news.breaking(snap, bound, espn_ids, fp_names, allow_network=allow_network)
             for line in news.timelines(snap, bound, espn_ids, allow_network=allow_network):
                 log.info("%s reported timeline: %s", name, line)
+            try:
+                from .data import news_llm
+
+                for line in news_llm.shadow(snap, bound, espn_ids, allow_network=allow_network):
+                    log.info("%s news read: %s", name, line)
+            except Exception as exc:  # noqa: BLE001 - a shadow read never blocks the page
+                log.warning("news read for %s skipped: %s", name, exc)
             for line in news.manual_timelines(snap, bound):
                 log.info("%s manual timeline: %s", name, line)
             for line in news.qb_calls(snap, bound):

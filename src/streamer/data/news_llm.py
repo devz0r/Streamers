@@ -1,0 +1,272 @@
+"""The news read by a language model, beside the phrase parser (shadow mode).
+
+``news.timelines`` reads a return time out of the news with fixed phrases
+("expected to miss 4-6 weeks", "season-ending"); it skips what it cannot
+match ("out indefinitely", "at least four games", "after the bye"), and the
+rest is set by hand in ``roster.manual_timelines``. This reads the same items
+-- ESPN's player feed (RotoWire blurbs and ESPN headlines; never FantasyPros
+text) for the same players -- with Claude, and asks for a structured answer:
+does he play this week, the earliest and latest NFL week he is back, season
+over, out with no timetable, and the sentence that says so.
+
+Shadow mode: nothing in the model reads it. Each run logs both answers side
+by side in ``results/<profile>/news_llm_log.parquet`` (one row per player per
+day), and ``scripts/grade_news_llm.py`` grades both against the week each
+player actually played again. The model switches over only if this one is
+better. Answers are cached by the news they read
+(``results/<profile>/news_llm_cache.json``), so an unchanged story costs
+nothing on the next run. Needs ``ANTHROPIC_API_KEY`` (a GitHub Actions
+secret); without it this does nothing. DECISIONS.md, "The news, read by a
+language model (shadow mode)".
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+import pandas as pd
+from pydantic import BaseModel, Field
+
+from ..config import Config
+
+log = logging.getLogger(__name__)
+
+#: Bump when the prompt or the answer's shape changes: cached answers are then asked again.
+PROMPT_VERSION = 1
+LOG = "news_llm_log.parquet"
+CACHE = "news_llm_cache.json"
+#: News items read per player, newest first.
+MAX_ITEMS = 6
+
+
+class Reading(BaseModel):
+    """What the news says about one player's availability."""
+
+    plays_this_week: Literal["yes", "likely", "doubtful", "no", "unknown"] = Field(
+        description="Whether he plays his team's game in the current NFL week.")
+    season_over: bool = Field(description="True only if the news says his season is over (season-ending injury, "
+                                           "out for the year, placed on IR with no chance to return).")
+    no_timetable: bool = Field(description="True if he is out with no time given (out indefinitely, no timetable).")
+    back_earliest_week: int | None = Field(
+        description="The earliest NFL week number in which he plays again, counting his team's schedule given "
+                    "below (a bye is not a game). Null if season_over, if there is no time to go on, or if he "
+                    "is not out.")
+    back_latest_week: int | None = Field(
+        description="The latest NFL week number by which he is expected to play again. Null as above.")
+    evidence: str = Field(description="The one sentence from the news the answer rests on, quoted exactly.")
+
+
+SYSTEM = (
+    "You read NFL injury news for a fantasy football model and report what it says about one player's "
+    "availability. Use only the news items given; do not use outside knowledge of the player or the injury. "
+    "Later items replace earlier ones where they disagree. A report of time out counts from the date it was "
+    "written: convert it to NFL week numbers with the team's remaining schedule given (byes are not games). "
+    "When the news gives a range, keep the range; when it gives a minimum (\"at least four games\", the IR "
+    "minimum), the earliest week is that minimum and the latest is your best reading of the report, not the "
+    "end of the season. Do not invent a timetable: if the news gives none, say so with no_timetable. "
+    "Hedged words (could, might, fears, possible) are not a timetable."
+)
+
+
+def _key(player_id: str, items: list[dict], model: str, week: int) -> str:
+    raw = json.dumps([player_id, model, week, PROMPT_VERSION,
+                      [(i.get("id"), i.get("lastModified") or i.get("published")) for i in items]], sort_keys=True)
+    return hashlib.sha256(raw.encode()).hexdigest()[:24]
+
+
+def _schedule_text(cfg: Config, season: int, team: str, week: int) -> str:
+    """His team's remaining regular-season games and byes, as lines for the prompt."""
+    path = cfg.raw_dir / "schedules.parquet"
+    if not team or not path.exists():
+        return "(schedule unavailable)"
+    s = pd.read_parquet(path)
+    s = s[(s["season"] == season) & (s["game_type"] == "REG") & (s["week"] >= week)]
+    games = {int(r.week): str(r.gameday) for r in s.itertuples() if team in (r.home_team, r.away_team)}
+    weeks = sorted(set(int(w) for w in s["week"]))
+    return "\n".join(f"week {w}: {games[w]}" if w in games else f"week {w}: bye" for w in weeks)
+
+
+def _items_text(items: list[dict]) -> str:
+    from .news import _plain, _when
+
+    out = []
+    for it in items:
+        when = _when(it)
+        head = str(it.get("headline") or "")
+        body = _plain(str(it.get("story") or it.get("description") or ""))
+        out.append(f"[{when:%Y-%m-%d}] {head}\n{body}".strip())
+    return "\n\n".join(out)
+
+
+def ask(client, model: str, name: str, position: str, team: str, today: datetime, week: int,
+        schedule: str, items_text: str) -> Reading | None:
+    """One player's news, read. None when the model declines or the answer is cut off."""
+    user = (f"Player: {name}, {position}, {team}.\nToday: {today:%Y-%m-%d}; the current NFL week is {week}.\n"
+            f"His team's remaining schedule:\n{schedule}\n\nNews, newest first:\n\n{items_text}")
+    resp = client.beta.messages.parse(
+        model=model,
+        max_tokens=8000,
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+        output_config={"effort": "low"},
+        system=SYSTEM,
+        messages=[{"role": "user", "content": user}],
+        output_format=Reading,
+    )
+    if resp.stop_reason in ("refusal", "max_tokens"):
+        log.info("news read for %s stopped: %s", name, resp.stop_reason)
+        return None
+    return resp.parsed_output
+
+
+def _client():
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return None
+    import anthropic
+
+    return anthropic.Anthropic()
+
+
+def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool = True,
+           now: datetime | None = None, client=None) -> list[str]:
+    """Read the news of every player ``news.timelines`` looks at, log it beside
+    the parser's reading (``reported_back``, set by ``timelines`` just before),
+    and return a line per player. Changes nothing on the snapshot."""
+    conf = (cfg.raw.get("roster") or {}).get("news_llm") or {}
+    if not conf.get("enabled", True) or not allow_network:
+        return []
+    client = client or _client()
+    if client is None:
+        return ["news read by a language model: off (no ANTHROPIC_API_KEY)"]
+    from ..roster.players import normalize_name
+    from .news import ARTICLE_DAYS, IN_GAME, PLAYER_TYPES, TIMELINE_DAYS, _when, player_items
+
+    model = str(conf.get("model", "claude-opus-5-5"))
+    cap = int(conf.get("max_players", 40))
+    now = now or datetime.now(UTC)
+    week = int(snapshot.week)
+    cache_path = cfg.results_dir / CACHE
+    try:
+        cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    except (OSError, ValueError):
+        cache = {}
+    news_names = {normalize_name(n.name) for n in getattr(snapshot, "_news", []) if n.tag in ("out", "injury")}
+    rows, lines, asked, cached = [], [], 0, 0
+    for p in snapshot.all_players():
+        if p.position not in ("QB", "RB", "WR", "TE") or p.unsigned:
+            continue
+        key = normalize_name(p.name)
+        if not (p.is_out or p.is_long_term_out or p.in_ir_slot or p.is_questionable or key in news_names):
+            continue
+        eid = espn_ids.get(key)
+        if not eid:
+            continue
+        items = []
+        for it in player_items(cfg, eid, allow_network):
+            when = _when(it)
+            kind = it.get("type")
+            if when is None or now - when > timedelta(days=TIMELINE_DAYS) or IN_GAME.search(str(it.get("headline") or "")):
+                continue
+            if kind in PLAYER_TYPES or (kind == "Story" and now - when <= timedelta(days=ARTICLE_DAYS)):
+                items.append(it)
+        items = items[:MAX_ITEMS]
+        if not items:
+            continue
+        k = _key(str(p.player_id), items, model, week)
+        got = cache.get(k)
+        cached += got is not None
+        if got is None:
+            if asked >= cap:
+                continue
+            asked += 1
+            try:
+                r = ask(client, model, p.name, p.position, p.team or "", now, week,
+                        _schedule_text(cfg, int(snapshot.season), p.team or "", week), _items_text(items))
+            except Exception as exc:  # noqa: BLE001 - a shadow read never blocks the page
+                log.warning("news read for %s failed: %s", p.name, type(exc).__name__)
+                continue
+            if r is None:
+                continue
+            got = r.model_dump()
+            cache[k] = got
+        parser = p.reported_back or [None, None]
+        rows.append({"season": int(snapshot.season), "week": week, "player_id": str(p.player_id),
+                     "nfl_id": getattr(p, "nfl_id", None), "name": p.name, "position": p.position, "team": p.team,
+                     "status": p.status, "parser_lo": parser[0], "parser_hi": parser[1],
+                     "llm_plays": got["plays_this_week"], "llm_season_over": bool(got["season_over"]),
+                     "llm_no_timetable": bool(got["no_timetable"]), "llm_lo": got["back_earliest_week"],
+                     "llm_hi": got["back_latest_week"], "evidence": str(got["evidence"])[:300],
+                     "model": model, "logged_at": now.isoformat()})
+        lines.append(f"{p.name}: parser {parser[0]}-{parser[1]}; model "
+                     + ("season over" if got["season_over"] else "no timetable" if got["no_timetable"]
+                        else f"{got['back_earliest_week']}-{got['back_latest_week']}, plays now {got['plays_this_week']}"))
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(cache, sort_keys=True))
+        if rows:
+            _record(cfg.results_dir / LOG, rows)
+    except Exception as exc:  # noqa: BLE001 - a log; never block the page
+        log.warning("news read log not written: %s", exc)
+    lines.append(f"news read by a language model: {len(rows)} players ({asked} asked, {cached} from the cache)")
+    return lines
+
+
+def _record(path, rows: list[dict]) -> None:
+    """Append, one row per player per day (a later run the same day replaces it)."""
+    new = pd.DataFrame(rows)
+    if path.exists():
+        old = pd.read_parquet(path)
+        day = new["logged_at"].str[:10].iloc[0]
+        same = old["logged_at"].astype(str).str[:10].eq(day) & old["player_id"].isin(set(new["player_id"]))
+        new = pd.concat([old[~same], new], ignore_index=True)
+    new.to_parquet(path, index=False)
+
+
+# -- grading -------------------------------------------------------------
+
+def grade(log_df: pd.DataFrame, played: dict[tuple[str, int], bool], last_week: int) -> dict:
+    """Both readings against the week each player next played.
+
+    For each player, his first logged reading (the earliest notice each
+    source gave) and the first week after it in which he played. A reading
+    "covers" a player when it gives a week range or calls the season over;
+    it is "right" when the week he came back is inside the range (season
+    over: he did not play again through ``last_week``). Only players whose
+    outcome is known count (back already, or out through ``last_week``
+    with a range that ended before it)."""
+    out = {}
+    first = log_df.sort_values("logged_at").drop_duplicates(["player_id"], keep="first")
+    for src in ("parser", "llm"):
+        covered = right = known = 0
+        miss = []
+        for r in first.itertuples():
+            nid = r.nfl_id
+            if not nid:
+                continue
+            back = next((w for w in range(int(r.week), last_week + 1) if played.get((nid, w))), None)
+            lo, hi = getattr(r, f"{src}_lo"), getattr(r, f"{src}_hi")
+            season_over = (src == "llm" and bool(r.llm_season_over)) or (src == "parser" and lo == 99)
+            if season_over:
+                covered += 1
+                known += 1
+                right += back is None
+                continue
+            if lo is None or pd.isna(lo):
+                continue
+            covered += 1
+            lo, hi = int(lo), int(hi if hi is not None and not pd.isna(hi) else lo)
+            if back is None and hi >= last_week:
+                continue                                         # still out, range not over: unknown
+            known += 1
+            ok = back is not None and lo <= back <= hi
+            right += ok
+            if back is not None:
+                miss.append(back - (lo + hi) / 2)
+        out[src] = {"players": int(len(first)), "covered": covered, "graded": known,
+                    "right": right, "mean_miss_weeks": float(pd.Series(miss).abs().mean()) if miss else None}
+    return out
