@@ -45,6 +45,8 @@ log = logging.getLogger(__name__)
 BASE = "https://api.sleeper.app/v1"
 PER_SECOND = 8.0
 REG_WEEKS = 18
+#: Sleeper's first fantasy season.
+FIRST_SEASON = 2017
 SKILL_SLOTS = {"QB", "RB", "WR", "TE", "FLEX", "SUPER_FLEX", "REC_FLEX", "WRRB_FLEX", "K", "DEF", "BN", "IR",
                "TAXI"}
 
@@ -244,7 +246,8 @@ class Crawl:
 
     def run(self, seed: str) -> dict:
         users = self.seed_users(seed)
-        stepping = sorted(set(self.seasons) | {max(self.seasons) + 1}, reverse=True)
+        # Every season Sleeper has had (2017 on): a seed whose last league was years ago still leads in.
+        stepping = list(range(max(self.seasons) + 1, FIRST_SEASON - 1, -1))
         users = self.widen(users, stepping)
         log.info("starting from %d managers", len(users))
         found = {}

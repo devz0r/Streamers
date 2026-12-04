@@ -80,3 +80,12 @@ def test_a_seed_with_only_this_seasons_leagues_still_reaches_past_seasons():
     f.data["/league/L9/users"] = [{"user_id": "u0"}]
     c = sa.Crawl(f, [2024], max_leagues=5, salt="s")
     assert c.run("new") == {2024: 1}                                    # via last season's league L1, through u1 and u2
+
+
+def test_a_seed_whose_last_league_was_years_ago_still_leads_in():
+    f = Fake()
+    f.data["/user/old"] = {"user_id": "u0"}
+    f.data["/user/u0/leagues/nfl/2019"] = [_league("L0")]
+    f.data["/league/L0/users"] = [{"user_id": "u0"}, {"user_id": "u1"}]
+    c = sa.Crawl(f, [2024], max_leagues=5, salt="s")
+    assert c.run("old") == {2024: 1}                                    # u1 from 2019 still plays in 2024
