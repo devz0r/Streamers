@@ -1417,6 +1417,18 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
                 except Exception as exc:  # noqa: BLE001 - a bonus section
                     log.warning("trade evaluator for %s skipped: %s", name, exc)
     try:
+        from .roster import sanity
+
+        held = sanity.apply(snap, report)
+        if held:
+            log.warning("%s: %d recommendation(s) held back by the sanity checks", name, len(held))
+            if primary:
+                report.notes.append(sanity.note(held))
+        if primary or held:
+            sanity.record(bound, snap, held)
+    except Exception as exc:  # noqa: BLE001 - a check must never block the page
+        log.warning("sanity checks for %s skipped: %s", name, exc)
+    try:
         from .roster import rec_log
 
         rec_log.record(bound, snap, report, getattr(engine, "model", None), light=light, mine=primary)
