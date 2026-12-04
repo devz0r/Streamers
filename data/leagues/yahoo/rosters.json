@@ -20,7 +20,7 @@
    "42813": "Josh Cameron"
   },
   "10": {
-   "100002": "Bills",
+   "100002": "Buffalo",
    "31019": "Dallas Goedert",
    "31896": "DK Metcalf",
    "33100": "Rico Dowdle",
@@ -54,7 +54,7 @@
    "41917": "Jordan Watkins"
   },
   "12": {
-   "100024": "Chargers",
+   "100024": "Los Angeles",
    "30182": "Cooper Kupp",
    "30231": "Mack Hollins",
    "32292": "Ashton Dulin",
@@ -89,7 +89,7 @@
    "41903": "Chimere Dike"
   },
   "14": {
-   "100016": "Vikings",
+   "100016": "Minnesota",
    "27581": "Davante Adams",
    "29792": "Ka'imi Fairbairn",
    "30977": "Josh Allen",
@@ -144,8 +144,8 @@
    "42652": "Omar Cooper Jr."
   },
   "4": {
-   "100003": "Bears",
-   "100033": "Ravens",
+   "100003": "Chicago",
+   "100033": "Baltimore",
    "25812": "Kirk Cousins",
    "30227": "Samaje Perine",
    "32705": "D'Andre Swift",
@@ -162,7 +162,7 @@
    "42693": "Antonio Williams"
   },
   "5": {
-   "100021": "Eagles",
+   "100021": "Philadelphia",
    "26686": "Travis Kelce",
    "30121": "Christian McCaffrey",
    "30973": "Sam Darnold",
@@ -180,7 +180,7 @@
    "9265": "Matthew Stafford"
   },
   "6": {
-   "100034": "Texans",
+   "100034": "Houston",
    "26699": "Keenan Allen",
    "27535": "Mike Evans",
    "28534": "Stefon Diggs",
@@ -198,8 +198,8 @@
    "42859": "Seth McGowan"
   },
   "7": {
-   "100004": "Bengals",
-   "100020": "Jets",
+   "100004": "Cincinnati",
+   "100020": "New York",
    "30423": "Austin Ekeler",
    "30971": "Baker Mayfield",
    "30972": "Saquon Barkley",
