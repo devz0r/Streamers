@@ -63,6 +63,7 @@ def test_a_crawl_walks_out_from_the_seed_and_keeps_no_names():
     assert f["weeks"]["points"].tolist() == [101.5, 90.0] and f["drafts"]["player"].tolist() == ["p1"]
     text = " ".join(str(v) for df in f.values() for v in df.astype(str).values.ravel())
     assert "Alice" not in text and "alice" not in text and "Bob" not in text and "u1" not in text.split()
+    assert "L1" not in text.split() and "t1" not in text.split() and f["leagues"]["league"].iloc[0] == c.key("league", "L1")
 
 
 def test_the_report_is_aggregates_only():

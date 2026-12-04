@@ -17,10 +17,17 @@ on:
       seed:
         description: Seed, if the SLEEPER_SEED secret is not set (shows in the run's inputs)
         default: ""
+      release:
+        description: Keep the tables as a GitHub release (public; no names or Sleeper ids in them)
+        type: boolean
+        default: false
 
 concurrency:
   group: sleeper-archive
   cancel-in-progress: false
+
+permissions:
+  contents: write          # the release, when asked for
 
 jobs:
   crawl:
@@ -56,3 +63,15 @@ jobs:
           name: sleeper-archive-${{ github.run_id }}
           path: out/sleeper
           retention-days: 90
+
+      - name: Release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="sleeper-archive-$(date -u +%Y%m%d)-${{ github.run_id }}"
+          (cd out && zip -qr "../$tag.zip" sleeper)
+          { echo "Real redraft leagues from Sleeper's public API (data/sleeper_archive.py), seasons ${{ inputs.seasons }}."
+            echo "No usernames, display names, team names or Sleeper ids: managers, leagues and transactions are salted hashes."
+            echo; echo '```'; cat out/sleeper/report.txt; echo '```'; } > notes.md
+          gh release create "$tag" "$tag.zip" --title "Sleeper league archive ($tag)" --notes-file notes.md --target "${{ github.sha }}"

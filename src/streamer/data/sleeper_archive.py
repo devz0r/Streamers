@@ -20,7 +20,8 @@ players. For each, everything needed to replay the season as it was played:
   its week, time and FAAB bid;
 - ``drafts``: every pick.
 
-No usernames, display names or team names are kept. Requests are paced at
+No usernames, display names, team names or Sleeper ids are kept (leagues and
+transactions are salted hashes too: a Sleeper league id leads back to its members). Requests are paced at
 :data:`PER_SECOND` (Sleeper asks for under 1,000 a minute). Runs as the
 ``sleeper-archive`` workflow (the sandbox cannot reach Sleeper); the workflow
 prints aggregates only. DECISIONS.md, "An archive of real leagues (Sleeper)".
@@ -122,6 +123,10 @@ class Crawl:
             return None
         return hashlib.sha256(f"{self.salt}:{user_id}".encode()).hexdigest()[:16]
 
+    def key(self, kind: str, raw) -> str | None:
+        """A Sleeper league or transaction id, salted and hashed like a manager."""
+        return None if not raw else hashlib.sha256(f"{self.salt}:{kind}:{raw}".encode()).hexdigest()[:16]
+
     def seed_users(self, seed: str) -> list[str]:
         """The seed as user ids: a username or user id, or a league id (its managers)."""
         u = self.c.get(f"/user/{seed}")
@@ -156,11 +161,12 @@ class Crawl:
     def fetch(self, lg: dict, season: int) -> None:
         """Everything about one league, into the tables."""
         lid = str(lg["league_id"])
+        lk = self.key("league", lid)                  # Sleeper's id would lead back to the members
         st = lg.get("settings") or {}
         sc = lg.get("scoring_settings") or {}
         slots = lg.get("roster_positions") or []
         self.rows["leagues"].append({
-            "season": season, "league": lid, "teams": int(lg.get("total_rosters") or 0),
+            "season": season, "league": lk, "teams": int(lg.get("total_rosters") or 0),
             "rec": float(sc.get("rec", 0) or 0), "pass_td": float(sc.get("pass_td", 4) or 4),
             "slots": ",".join(slots), "superflex": "SUPER_FLEX" in slots,
             "playoff_teams": int(st.get("playoff_teams", 0) or 0),
@@ -174,7 +180,7 @@ class Crawl:
             rs = r.get("settings") or {}
             owner[r.get("roster_id")] = r.get("owner_id")
             self.rows["teams"].append({
-                "season": season, "league": lid, "roster_id": int(r.get("roster_id") or 0),
+                "season": season, "league": lk, "roster_id": int(r.get("roster_id") or 0),
                 "manager": self.manager(r.get("owner_id")),
                 "wins": int(rs.get("wins", 0) or 0), "losses": int(rs.get("losses", 0) or 0),
                 "ties": int(rs.get("ties", 0) or 0),
@@ -185,7 +191,7 @@ class Crawl:
         for w in range(1, min(last, REG_WEEKS) + 1):
             for m in self.c.get(f"/league/{lid}/matchups/{w}") or []:
                 self.rows["weeks"].append({
-                    "season": season, "league": lid, "week": w, "roster_id": int(m.get("roster_id") or 0),
+                    "season": season, "league": lk, "week": w, "roster_id": int(m.get("roster_id") or 0),
                     "matchup_id": m.get("matchup_id"), "points": float(m.get("points") or 0),
                     "starters": ",".join(map(str, m.get("starters") or [])),
                     "players": ",".join(map(str, m.get("players") or [])),
@@ -195,9 +201,9 @@ class Crawl:
                     continue
                 adds, drops = t.get("adds") or {}, t.get("drops") or {}
                 for pid, rid in adds.items():
-                    self._move(season, lid, w, t, "add", pid, rid)
+                    self._move(season, lk, w, t, "add", pid, rid)
                 for pid, rid in drops.items():
-                    self._move(season, lid, w, t, "drop", pid, rid)
+                    self._move(season, lk, w, t, "drop", pid, rid)
         bracket = self.c.get(f"/league/{lid}/winners_bracket") or []
         place = {}
         for b in bracket:
@@ -206,22 +212,22 @@ class Crawl:
             if b.get("p") and b.get("l"):
                 place[b["l"]] = min(place.get(b["l"], 99), int(b["p"]) + 1)
         for row in self.rows["teams"]:
-            if row["league"] == lid and row["season"] == season:
+            if row["league"] == lk and row["season"] == season:
                 row["finish"] = place.get(row["roster_id"])
         if lg.get("draft_id"):
             for p in self.c.get(f"/draft/{lg['draft_id']}/picks") or []:
                 self.rows["drafts"].append({
-                    "season": season, "league": lid, "pick": int(p.get("pick_no") or 0),
+                    "season": season, "league": lk, "pick": int(p.get("pick_no") or 0),
                     "round": int(p.get("round") or 0), "roster_id": p.get("roster_id"),
                     "player": str(p.get("player_id") or ""),
                 })
 
-    def _move(self, season, lid, week, t, kind, pid, rid) -> None:
+    def _move(self, season, lk, week, t, kind, pid, rid) -> None:
         st = t.get("settings") or {}
         self.rows["moves"].append({
-            "season": season, "league": lid, "week": week, "type": t.get("type"), "kind": kind,
+            "season": season, "league": lk, "week": week, "type": t.get("type"), "kind": kind,
             "player": str(pid), "roster_id": int(rid or 0), "bid": st.get("waiver_bid"),
-            "created": t.get("created"), "transaction": str(t.get("transaction_id") or ""),
+            "created": t.get("created"), "transaction": self.key("tx", t.get("transaction_id")),
         })
 
     def widen(self, users: list[str], stepping: list[int], cap: int = 2000) -> list[str]:
@@ -314,7 +320,9 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     for k, df in frames.items():
         df.to_parquet(out / f"{k}.parquet", index=False)
-    for line in report(frames, found, crawl.why, crawl.c.calls, crawl.c.errors):
+    lines = report(frames, found, crawl.why, crawl.c.calls, crawl.c.errors)
+    (out / "report.txt").write_text("\n".join(lines) + "\n")
+    for line in lines:
         print(line)
     return 0
 
