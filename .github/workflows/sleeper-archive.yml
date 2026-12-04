@@ -1,0 +1,58 @@
+# An archive of real leagues from Sleeper's public API (data/sleeper_archive.py).
+# Its own workflow and concurrency group, so a long crawl never holds up the
+# page refreshes. The seed (a Sleeper username, user id or league id) comes from
+# the SLEEPER_SEED secret, or the `seed` input; it is masked and never printed.
+# The log carries aggregates only; the tables are a run artifact (no names kept).
+name: sleeper-archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: Seasons to crawl
+        default: "2022,2023,2024,2025"
+      max_leagues:
+        description: Leagues kept per season
+        default: "50"
+      seed:
+        description: Seed, if the SLEEPER_SEED secret is not set (shows in the run's inputs)
+        default: ""
+
+concurrency:
+  group: sleeper-archive
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Crawl
+        env:
+          SEED_SECRET: ${{ secrets.SLEEPER_SEED }}
+          SEED_INPUT: ${{ inputs.seed }}
+        run: |
+          SLEEPER_SEED="${SEED_SECRET:-$SEED_INPUT}"
+          if [ -n "$SLEEPER_SEED" ]; then echo "::add-mask::$SLEEPER_SEED"; fi
+          export SLEEPER_SEED
+          python -m streamer.data.sleeper_archive --seasons "${{ inputs.seasons }}" \
+            --max-leagues "${{ inputs.max_leagues }}" --out out/sleeper
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sleeper-archive-${{ github.run_id }}
+          path: out/sleeper
+          retention-days: 90
