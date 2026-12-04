@@ -1271,6 +1271,7 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
             scorecard.save(bound, report.scorecard)
         except Exception as exc:  # noqa: BLE001 - grading is a bonus section
             log.warning("scorecard for %s skipped: %s", name, exc)
+    engine = None
     if (snap.rules or {}).get("schedule"):
         if seen is None:
             try:
@@ -1415,6 +1416,12 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
                                                 for t in getattr(snap, "_league_trades", None) or []]
                 except Exception as exc:  # noqa: BLE001 - a bonus section
                     log.warning("trade evaluator for %s skipped: %s", name, exc)
+    try:
+        from .roster import rec_log
+
+        rec_log.record(bound, snap, report, getattr(engine, "model", None), light=light, mine=primary)
+    except Exception as exc:  # noqa: BLE001 - a log must never block the page
+        log.warning("recommendation log for %s skipped: %s", name, exc)
     report.notes.extend(n for n in projected.notes if "not playing" in n)
     report.notes.extend(projected.lock_notes)
     moves = recommend(snap, min_gain=float(bound.raw["roster"]["waiver_min_gain"]))
