@@ -222,8 +222,31 @@ class Crawl:
             "created": t.get("created"), "transaction": str(t.get("transaction_id") or ""),
         })
 
+    def widen(self, users: list[str], stepping: list[int], cap: int = 2000) -> list[str]:
+        """The seed users plus the managers in their leagues of the ``stepping``
+        seasons (the current one included), so that a seed with no league in a
+        past season still leads into it. A league's ``previous_league_id`` (last
+        season's league) adds that league's managers too."""
+        out, seen = list(users), set(users)
+        for uid in list(users):
+            for season in stepping:
+                for lg in self.c.get(f"/user/{uid}/leagues/nfl/{season}") or []:
+                    ids = [str(lg.get("league_id"))]
+                    if lg.get("previous_league_id") and str(lg["previous_league_id"]) != "0":
+                        ids.append(str(lg["previous_league_id"]))
+                    for lid in ids:
+                        for m in self.c.get(f"/league/{lid}/users") or []:
+                            mid = str(m.get("user_id") or "")
+                            if mid and mid not in seen and len(out) < cap:
+                                seen.add(mid)
+                                out.append(mid)
+        return out
+
     def run(self, seed: str) -> dict:
         users = self.seed_users(seed)
+        stepping = sorted(set(self.seasons) | {max(self.seasons) + 1}, reverse=True)
+        users = self.widen(users, stepping)
+        log.info("starting from %d managers", len(users))
         found = {}
         for season in self.seasons:
             leagues = self.discover(users, season)

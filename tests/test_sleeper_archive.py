@@ -71,3 +71,12 @@ def test_the_report_is_aggregates_only():
     lines = sa.report(c.frames(), found, c.why, 10, 0)
     assert any(l.startswith("2024: 1 leagues kept") for l in lines)
     assert "alice" not in " ".join(lines).lower()
+
+
+def test_a_seed_with_only_this_seasons_leagues_still_reaches_past_seasons():
+    f = Fake()
+    f.data["/user/new"] = {"user_id": "u0"}
+    f.data["/user/u0/leagues/nfl/2025"] = [_league("L9", status="in_season") | {"previous_league_id": "L1"}]
+    f.data["/league/L9/users"] = [{"user_id": "u0"}]
+    c = sa.Crawl(f, [2024], max_leagues=5, salt="s")
+    assert c.run("new") == {2024: 1}                                    # via last season's league L1, through u1 and u2
