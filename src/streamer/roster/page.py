@@ -312,7 +312,7 @@ _GAMES = "win chance over your games left"
 _SPOILER_WORDS = (("points of title odds", f"points of {_GAMES}"),
                   ("your title odds", f"your {_GAMES}"),
                   ("title odds", _GAMES),
-                  ("P(title)", "P(win), games left"), ("<th>Title</th>", "<th>Wins</th>"),
+                  ("P(title)", "P(win), games left"), ("in P(win the title)", f"in your {_GAMES}"), ("<th>Title</th>", "<th>Wins</th>"),
                   ("<b>Title</b>", "<b>Wins</b>"), ("<span>title ", "<span>win chance "),
                   ("&middot; title ", "&middot; win chance "), ("(title ", "(win chance "))
 
