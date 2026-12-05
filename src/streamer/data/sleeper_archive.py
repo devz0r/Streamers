@@ -6,8 +6,8 @@
 Sleeper's read-only API (docs.sleeper.com) needs no key but has no league
 search, so leagues are found by walking out from one seed: the seed's
 leagues, the managers in them, their leagues, and so on, breadth first, per
-season. Kept: finished redraft leagues of 8-14 teams with no defensive
-players. For each, everything needed to replay the season as it was played:
+season. Kept: finished redraft leagues of 8-14 teams with playoffs and no
+defensive players. For each, everything needed to replay the season as it was played:
 
 - ``leagues``: size, scoring (points per catch, passing touchdown), lineup
   slots, playoff teams and first playoff week, waiver type (FAAB or rolling);
@@ -106,6 +106,10 @@ def keep(league: dict) -> str | None:
         return "defensive players"
     if (st.get("best_ball") or 0) == 1:
         return "best ball"
+    if not int(st.get("playoff_week_start", 0) or 0) or not int(st.get("playoff_teams", 0) or 0):
+        # Sleeper's own public leagues (12 teams, two games a week, 18 weeks, no
+        # playoffs) were three in four of the first big crawl: not a home league.
+        return "no playoffs"
     return None
 
 

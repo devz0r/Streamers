@@ -48,6 +48,9 @@ def test_keeps_finished_redraft_leagues_without_defensive_players():
     assert sa.keep(_league("a", kind=2)) == "keeper or dynasty"
     assert sa.keep(_league("a", n=16)) == "size"
     assert sa.keep(_league("a", slots=("QB", "LB"))) == "defensive players"
+    no_playoffs = _league("a")
+    no_playoffs["settings"]["playoff_week_start"] = 0
+    assert sa.keep(no_playoffs) == "no playoffs"
 
 
 def test_a_crawl_walks_out_from_the_seed_and_keeps_no_names():
