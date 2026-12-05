@@ -84,3 +84,18 @@ def test_a_recommended_waiver_move_is_always_priced_here(cfg):
     data = add_drop.build(engine, report, n_drops=3, n_skill=1, n_units=0)
     assert "deep" in {a["id"] for a in data["adds"]}
     assert "deep" not in {o.get("id") for o in data["others"]}
+
+
+def test_a_third_quarterback_is_flagged_not_hidden():
+    from types import SimpleNamespace
+
+    from streamer.league.model import PlayerRow, TeamRow
+    from streamer.roster.add_drop import _flag
+
+    qbs = [PlayerRow(player_id=str(i), name=f"Q{i}", position="QB", team="KC", slot="BE") for i in range(2)]
+    rb = PlayerRow(player_id="r", name="R", position="RB", team="KC", slot="BE")
+    me = TeamRow(team_id="0", name="Me", roster=qbs + [rb], is_mine=True)
+    snap = SimpleNamespace(slots={"QB": 1}, my_team=me, teams=[me])
+    new = PlayerRow(player_id="n", name="N", position="QB", team="NO")
+    assert _flag(snap, new, rb) == "third quarterback"
+    assert _flag(snap, new, qbs[1]) == ""                               # a swap of backups

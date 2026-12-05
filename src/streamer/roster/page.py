@@ -1126,6 +1126,7 @@ _PICKUP_JS = """
     if(!r.priced) return '<p class="sub">Not priced: '+esc(a.why)+'.</p>';
     var rows=a.drops.map(function(d){
       var tie=Math.abs(d.title)<=d.noise?' <span class="opp">toss-up</span>':'';
+      if(d.flag) tie+=' <span class="opp">'+esc(d.flag)+': worth it only if a starter is out</span>';
       var who=d.none?'<strong>Add, no drop</strong> <span class="opp">open roster spot</span>':
         'Drop <strong>'+esc(d.name)+'</strong> <span class="opp">'+esc(d.pos)+' '+esc(d.team)+' &middot; '+d.ros.toFixed(1)+'/g</span>';
       return '<li><div>'+who+'</div><div class="fa-fx">Title <b'+cls(d.title)+'>'+pts(d.title)+'</b>'+tie+

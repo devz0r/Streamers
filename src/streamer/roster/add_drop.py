@@ -140,7 +140,8 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
             title = float(won.mean()) - engine.base
             noise = float(np.std(won - engine.base_won) / np.sqrt(len(won)))
             priced.append({**row(d), "title": round(title * 100, 2), "noise": round(2 * noise * 100, 2),
-                           "win": None if (w := win_change(a, d)) is None else round(w * 100, 2)})
+                           "win": None if (w := win_change(a, d)) is None else round(w * 100, 2),
+                           "flag": _flag(snap, a, d)})
         if open_spot and not breaks_limit(me.roster, list(me.roster) + [a], limits):
             won = engine._won([p.player_id for p in me.roster] + [a.player_id])
             noise = float(np.std(won - engine.base_won) / np.sqrt(len(won)))
@@ -148,7 +149,8 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
             priced.append({"id": "", "name": "No drop (open roster spot)", "pos": "", "team": "", "ros": 0.0,
                            "proj": 0.0, "status": "", "none": True,
                            "title": round((float(won.mean()) - engine.base) * 100, 2),
-                           "noise": round(2 * noise * 100, 2), "win": None if w is None else round(w * 100, 2)})
+                           "noise": round(2 * noise * 100, 2), "win": None if w is None else round(w * 100, 2),
+                           "flag": _flag(snap, a, None)})
         if priced:
             priced.sort(key=lambda r: (not r.get("none"), -r["title"]))
             out.append({**row(a), "drops": priced})
@@ -166,6 +168,14 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
 
 
 POSITIONS = ("QB", "RB", "WR", "TE", "DST", "K")
+
+
+def _flag(snap, add, drop) -> str:
+    """A note for a pairing the sanity checks would hold back from a waiver card
+    (here every pairing is shown, so it is flagged instead): a third quarterback."""
+    from .sanity import move_problems
+
+    return "third quarterback" if "third quarterback" in move_problems(snap, add, drop) else ""
 
 
 def _why_not(p: PlayerRow) -> str:
