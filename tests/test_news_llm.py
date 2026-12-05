@@ -104,3 +104,19 @@ def test_grading_counts_a_range_right_when_he_comes_back_inside_it():
     assert g["m1"] == {"players": 2, "covered": 2, "graded": 2, "right": 1, "mean_miss_weeks": 0.0}
     assert g["m2"]["covered"] == 1 and g["m2"]["right"] == 0            # a came back in 13, not 15-16
     assert g["parser"]["covered"] == 1 and g["parser"]["right"] == 0     # b came back in 12, not 11
+
+
+def test_a_model_that_fails_from_the_start_is_given_up_after_three_tries(tmp_cfg, monkeypatch):
+    monkeypatch.setattr(news, "player_items", _items)
+    tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["claude-opus-5-5"]}
+    snap = _snap()
+    players = [snap.my_team.roster[0]] + [PlayerRow(player_id=str(i), name=f"Q{i} Maye", position="QB", team="NE",
+                                                    status="OUT", slot="BE") for i in range(10)]
+    snap.all_players = lambda: players
+    fake = _Fake(_reading())
+    def boom(**kw):
+        fake.calls += 1
+        raise RuntimeError("credit balance is too low")
+    fake.beta.messages.parse = boom
+    news_llm.shadow(snap, tmp_cfg, {p.name.lower(): str(i) for i, p in enumerate(players)}, now=NOW, client=fake)
+    assert fake.calls == 3

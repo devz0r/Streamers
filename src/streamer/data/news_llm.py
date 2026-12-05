@@ -156,7 +156,8 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
     except (OSError, ValueError):
         cache = {}
     news_names = {normalize_name(n.name) for n in getattr(snapshot, "_news", []) if n.tag in ("out", "injury")}
-    rows, lines, asked, cached = [], [], Counter(), Counter()
+    rows, lines, asked, cached, failed = [], [], Counter(), Counter(), Counter()
+    dead: set[str] = set()
     for p in snapshot.all_players():
         if p.position not in ("QB", "RB", "WR", "TE") or p.unsigned:
             continue
@@ -184,13 +185,17 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
             got = cache.get(k)
             cached[model] += got is not None
             if got is None:
-                if asked[model] >= cap:
+                if asked[model] >= cap or model in dead:
                     continue
                 asked[model] += 1
                 try:
                     r = ask(client, model, p.name, p.position, p.team or "", now, week, sched, text)
                 except Exception as exc:  # noqa: BLE001 - a shadow read never blocks the page
-                    log.warning("news read for %s (%s) failed: %s", p.name, model, type(exc).__name__)
+                    log.warning("news read for %s (%s) failed: %s: %s", p.name, model, type(exc).__name__,
+                                str(getattr(exc, "message", exc))[:200])
+                    failed[model] += 1
+                    if failed[model] >= 3 and not any(r["model"] == model for r in rows):
+                        dead.add(model)            # the first calls all fail: a setup problem, not this player
                     continue
                 if r is None:
                     continue
