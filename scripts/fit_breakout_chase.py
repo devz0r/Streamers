@@ -182,7 +182,19 @@ def _report(ev: pd.DataFrame, current: float) -> list[str]:
                    f"held-out log loss {r.now.mean():.4f} -> {r.fit.mean():.4f}, better in "
                    f"{int((r.fit < r.now).sum())} of {len(r)}")
         for pos, g in d.groupby("position"):
-            out.append(f"    {pos}: {len(g)}, taken {g['taken'].mean():.0%}")
+            line = f"    {pos}: {len(g)}, taken {g['taken'].mean():.0%}"
+            if len(g) >= 100:
+                folds = []
+                for se in sorted(g["season"].unique()):
+                    tr, te = g[g["season"] != se], g[g["season"] == se]
+                    if len(te) < 10:
+                        continue
+                    c = fit(tr)
+                    y, a_, n = te["taken"].to_numpy(float), te["activity"].to_numpy(), te["teams"].to_numpy()
+                    folds.append((c, log_loss(p_taken(current, a_, n), y), log_loss(p_taken(c, a_, n), y)))
+                better = sum(f[2] < f[1] for f in folds)
+                line += f"; c fitted {fit(g):.2f}, held out better in {better} of {len(folds)}"
+            out.append(line)
         for faab, g in d.groupby("faab"):
             out.append(f"    {'FAAB' if faab else 'rolling waivers'}: {len(g)}, taken {g['taken'].mean():.0%}")
     return out
