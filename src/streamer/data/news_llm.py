@@ -26,6 +26,7 @@ import hashlib
 import json
 import logging
 import os
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -111,9 +112,8 @@ def ask(client, model: str, name: str, position: str, team: str, today: datetime
     resp = client.beta.messages.parse(
         model=model,
         max_tokens=8000,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
         output_config={"effort": "low"},
+        **({} if "haiku" in model else {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}),
         system=SYSTEM,
         messages=[{"role": "user", "content": user}],
         output_format=Reading,
@@ -146,7 +146,7 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
     from ..roster.players import normalize_name
     from .news import ARTICLE_DAYS, IN_GAME, PLAYER_TYPES, TIMELINE_DAYS, _when, player_items
 
-    model = str(conf.get("model", "claude-opus-5-5"))
+    models = [str(m) for m in conf.get("models") or [conf.get("model", "claude-opus-5-5")]]
     cap = int(conf.get("max_players", 40))
     now = now or datetime.now(UTC)
     week = int(snapshot.week)
@@ -156,7 +156,7 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
     except (OSError, ValueError):
         cache = {}
     news_names = {normalize_name(n.name) for n in getattr(snapshot, "_news", []) if n.tag in ("out", "injury")}
-    rows, lines, asked, cached = [], [], 0, 0
+    rows, lines, asked, cached = [], [], Counter(), Counter()
     for p in snapshot.all_players():
         if p.position not in ("QB", "RB", "WR", "TE") or p.unsigned:
             continue
@@ -177,34 +177,35 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
         items = items[:MAX_ITEMS]
         if not items:
             continue
-        k = _key(str(p.player_id), items, model, week)
-        got = cache.get(k)
-        cached += got is not None
-        if got is None:
-            if asked >= cap:
-                continue
-            asked += 1
-            try:
-                r = ask(client, model, p.name, p.position, p.team or "", now, week,
-                        _schedule_text(cfg, int(snapshot.season), p.team or "", week), _items_text(items))
-            except Exception as exc:  # noqa: BLE001 - a shadow read never blocks the page
-                log.warning("news read for %s failed: %s", p.name, type(exc).__name__)
-                continue
-            if r is None:
-                continue
-            got = r.model_dump()
-            cache[k] = got
+        sched, text = _schedule_text(cfg, int(snapshot.season), p.team or "", week), _items_text(items)
         parser = p.reported_back or [None, None]
-        rows.append({"season": int(snapshot.season), "week": week, "player_id": str(p.player_id),
-                     "nfl_id": getattr(p, "nfl_id", None), "name": p.name, "position": p.position, "team": p.team,
-                     "status": p.status, "parser_lo": parser[0], "parser_hi": parser[1],
-                     "llm_plays": got["plays_this_week"], "llm_season_over": bool(got["season_over"]),
-                     "llm_no_timetable": bool(got["no_timetable"]), "llm_lo": got["back_earliest_week"],
-                     "llm_hi": got["back_latest_week"], "evidence": str(got["evidence"])[:300],
-                     "model": model, "logged_at": now.isoformat()})
-        lines.append(f"{p.name}: parser {parser[0]}-{parser[1]}; model "
-                     + ("season over" if got["season_over"] else "no timetable" if got["no_timetable"]
-                        else f"{got['back_earliest_week']}-{got['back_latest_week']}, plays now {got['plays_this_week']}"))
+        for model in models:
+            k = _key(str(p.player_id), items, model, week)
+            got = cache.get(k)
+            cached[model] += got is not None
+            if got is None:
+                if asked[model] >= cap:
+                    continue
+                asked[model] += 1
+                try:
+                    r = ask(client, model, p.name, p.position, p.team or "", now, week, sched, text)
+                except Exception as exc:  # noqa: BLE001 - a shadow read never blocks the page
+                    log.warning("news read for %s (%s) failed: %s", p.name, model, type(exc).__name__)
+                    continue
+                if r is None:
+                    continue
+                got = r.model_dump()
+                cache[k] = got
+            rows.append({"season": int(snapshot.season), "week": week, "player_id": str(p.player_id),
+                         "nfl_id": getattr(p, "nfl_id", None), "name": p.name, "position": p.position,
+                         "team": p.team, "status": p.status, "parser_lo": parser[0], "parser_hi": parser[1],
+                         "llm_plays": got["plays_this_week"], "llm_season_over": bool(got["season_over"]),
+                         "llm_no_timetable": bool(got["no_timetable"]), "llm_lo": got["back_earliest_week"],
+                         "llm_hi": got["back_latest_week"], "evidence": str(got["evidence"])[:300],
+                         "model": model, "logged_at": now.isoformat()})
+            lines.append(f"{p.name} [{model}]: parser {parser[0]}-{parser[1]}; model "
+                         + ("season over" if got["season_over"] else "no timetable" if got["no_timetable"]
+                            else f"{got['back_earliest_week']}-{got['back_latest_week']}, plays now {got['plays_this_week']}"))
     try:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps(cache, sort_keys=True))
@@ -212,7 +213,9 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
             _record(cfg.results_dir / LOG, rows)
     except Exception as exc:  # noqa: BLE001 - a log; never block the page
         log.warning("news read log not written: %s", exc)
-    lines.append(f"news read by a language model: {len(rows)} players ({asked} asked, {cached} from the cache)")
+    for model in models:
+        lines.append(f"news read by {model}: {sum(r['model'] == model for r in rows)} players "
+                     f"({asked[model]} asked, {cached[model]} from the cache)")
     return lines
 
 
@@ -222,7 +225,10 @@ def _record(path, rows: list[dict]) -> None:
     if path.exists():
         old = pd.read_parquet(path)
         day = new["logged_at"].str[:10].iloc[0]
-        same = old["logged_at"].astype(str).str[:10].eq(day) & old["player_id"].isin(set(new["player_id"]))
+        if "model" not in old:
+            old["model"] = None
+        pairs = set(zip(new["player_id"], new["model"]))
+        same = old["logged_at"].astype(str).str[:10].eq(day) & [(a, b) in pairs for a, b in zip(old["player_id"], old["model"])]
         new = pd.concat([old[~same], new], ignore_index=True)
     new.to_parquet(path, index=False)
 
@@ -230,7 +236,7 @@ def _record(path, rows: list[dict]) -> None:
 # -- grading -------------------------------------------------------------
 
 def grade(log_df: pd.DataFrame, played: dict[tuple[str, int], bool], last_week: int) -> dict:
-    """Both readings against the week each player next played.
+    """The parser's and each model's readings against the week each player next played.
 
     For each player, his first logged reading (the earliest notice each
     source gave) and the first week after it in which he played. A reading
@@ -239,34 +245,42 @@ def grade(log_df: pd.DataFrame, played: dict[tuple[str, int], bool], last_week: 
     over: he did not play again through ``last_week``). Only players whose
     outcome is known count (back already, or out through ``last_week``
     with a range that ended before it)."""
-    out = {}
-    first = log_df.sort_values("logged_at").drop_duplicates(["player_id"], keep="first")
-    for src in ("parser", "llm"):
-        covered = right = known = 0
-        miss = []
-        for r in first.itertuples():
-            nid = r.nfl_id
-            if not nid:
-                continue
-            back = next((w for w in range(int(r.week), last_week + 1) if played.get((nid, w))), None)
-            lo, hi = getattr(r, f"{src}_lo"), getattr(r, f"{src}_hi")
-            season_over = (src == "llm" and bool(r.llm_season_over)) or (src == "parser" and lo == 99)
-            if season_over:
-                covered += 1
-                known += 1
-                right += back is None
-                continue
-            if lo is None or pd.isna(lo):
-                continue
-            covered += 1
-            lo, hi = int(lo), int(hi if hi is not None and not pd.isna(hi) else lo)
-            if back is None and hi >= last_week:
-                continue                                         # still out, range not over: unknown
-            known += 1
-            ok = back is not None and lo <= back <= hi
-            right += ok
-            if back is not None:
-                miss.append(back - (lo + hi) / 2)
-        out[src] = {"players": int(len(first)), "covered": covered, "graded": known,
-                    "right": right, "mean_miss_weeks": float(pd.Series(miss).abs().mean()) if miss else None}
+    log_df = log_df.sort_values("logged_at")
+    out = {"parser": _grade(log_df.drop_duplicates(["player_id"], keep="first"), "parser", played, last_week)}
+    models = [m for m in log_df["model"].dropna().unique()] if "model" in log_df else []
+    for m in models:
+        first = log_df[log_df["model"] == m].drop_duplicates(["player_id"], keep="first")
+        out[m] = _grade(first, "llm", played, last_week)
+    if not models:
+        out["llm"] = _grade(log_df.drop_duplicates(["player_id"], keep="first"), "llm", played, last_week)
     return out
+
+
+def _grade(first: pd.DataFrame, src: str, played: dict, last_week: int) -> dict:
+    covered = right = known = 0
+    miss = []
+    for r in first.itertuples():
+        nid = r.nfl_id
+        if not nid:
+            continue
+        back = next((w for w in range(int(r.week), last_week + 1) if played.get((nid, w))), None)
+        lo, hi = getattr(r, f"{src}_lo"), getattr(r, f"{src}_hi")
+        season_over = (src == "llm" and bool(r.llm_season_over)) or (src == "parser" and lo == 99)
+        if season_over:
+            covered += 1
+            known += 1
+            right += back is None
+            continue
+        if lo is None or pd.isna(lo):
+            continue
+        covered += 1
+        lo, hi = int(lo), int(hi if hi is not None and not pd.isna(hi) else lo)
+        if back is None and hi >= last_week:
+            continue                                         # still out, range not over: unknown
+        known += 1
+        ok = back is not None and lo <= back <= hi
+        right += ok
+        if back is not None:
+            miss.append(back - (lo + hi) / 2)
+    return {"players": int(len(first)), "covered": covered, "graded": known, "right": right,
+            "mean_miss_weeks": float(pd.Series(miss).abs().mean()) if miss else None}

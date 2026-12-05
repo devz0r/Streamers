@@ -54,6 +54,7 @@ def test_off_without_a_key(tmp_cfg, monkeypatch):
 
 def test_reads_logs_beside_the_parser_and_caches(tmp_cfg, monkeypatch):
     monkeypatch.setattr(news, "player_items", _items)
+    tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["claude-opus-5-5"]}
     fake = _Fake(_reading())
     lines = news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
     assert fake.calls == 1 and "no timetable" in lines[0]
@@ -71,14 +72,35 @@ def test_a_declined_read_is_skipped(tmp_cfg, monkeypatch):
     assert "0 players" in lines[-1] and not (tmp_cfg.results_dir / news_llm.LOG).exists()
 
 
+def test_each_model_reads_the_same_news_and_is_logged_separately(tmp_cfg, monkeypatch):
+    monkeypatch.setattr(news, "player_items", _items)
+    tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["claude-opus-5-5", "claude-haiku-5-5"]}
+    seen = []
+    fake = _Fake(_reading())
+    inner = fake.beta.messages.parse
+    fake.beta.messages.parse = lambda **kw: (seen.append(kw), inner(**kw))[1]
+    lines = news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
+    assert fake.calls == 2 and [k["model"] for k in seen] == ["claude-opus-5-5", "claude-haiku-5-5"]
+    assert "fallbacks" in seen[0] and "fallbacks" not in seen[1]        # Haiku has no server-side fallback
+    df = pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG)
+    assert sorted(df["model"]) == ["claude-haiku-5-5", "claude-opus-5-5"]
+    assert sum("news read by" in l for l in lines) == 2
+    news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
+    assert fake.calls == 2 and len(pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG)) == 2
+
+
 def test_grading_counts_a_range_right_when_he_comes_back_inside_it():
+    base = {"week": 10, "logged_at": "2026-11-10"}
     log = pd.DataFrame([
-        {"player_id": "1", "nfl_id": "a", "week": 10, "parser_lo": None, "parser_hi": None, "llm_lo": 12,
-         "llm_hi": 14, "llm_season_over": False, "logged_at": "2026-11-10"},
-        {"player_id": "2", "nfl_id": "b", "week": 10, "parser_lo": 11, "parser_hi": 11, "llm_lo": None,
-         "llm_hi": None, "llm_season_over": True, "logged_at": "2026-11-10"},
+        {**base, "player_id": "1", "nfl_id": "a", "parser_lo": None, "parser_hi": None, "llm_lo": 12, "llm_hi": 14,
+         "llm_season_over": False, "model": "m1"},
+        {**base, "player_id": "2", "nfl_id": "b", "parser_lo": 11, "parser_hi": 11, "llm_lo": None, "llm_hi": None,
+         "llm_season_over": True, "model": "m1"},
+        {**base, "player_id": "1", "nfl_id": "a", "parser_lo": None, "parser_hi": None, "llm_lo": 15, "llm_hi": 16,
+         "llm_season_over": False, "model": "m2"},
     ])
     played = {("a", 13): True, ("b", 12): True}
     g = news_llm.grade(log, played, last_week=14)
-    assert g["llm"] == {"players": 2, "covered": 2, "graded": 2, "right": 1, "mean_miss_weeks": 0.0}
+    assert g["m1"] == {"players": 2, "covered": 2, "graded": 2, "right": 1, "mean_miss_weeks": 0.0}
+    assert g["m2"]["covered"] == 1 and g["m2"]["right"] == 0            # a came back in 13, not 15-16
     assert g["parser"]["covered"] == 1 and g["parser"]["right"] == 0     # b came back in 12, not 11

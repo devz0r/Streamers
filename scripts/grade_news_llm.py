@@ -48,20 +48,21 @@ def main(argv: list[str]) -> int:
         last = int(hist["week"].max()) - 1 if len(hist) else 0          # the newest week may still be under way
         played = {(str(r.player_id), int(r.week)): True for r in hist.itertuples()}
         g = news_llm.grade(df, played, last)
-        print(f"{profile} {season}, games through week {last}: {g['parser']['players']} players read")
-        for src, label in (("parser", "phrase parser"), ("llm", "language model")):
-            s = g[src]
-            miss = "" if s["mean_miss_weeks"] is None else f", off by {s['mean_miss_weeks']:.1f} weeks on average"
-            print(f"  {label}: a timeline for {s['covered']}; settled {s['graded']}, right {s['right']}{miss}")
-        wk = df.sort_values("logged_at").drop_duplicates(["player_id", "week"], keep="last")
-        wk = wk[wk["week"] <= last].dropna(subset=["nfl_id"])
-        if len(wk):
-            did = [played.get((n, int(w)), False) for n, w in zip(wk["nfl_id"], wk["week"])]
-            said = wk["llm_plays"].isin(["yes", "likely"])
-            tag = ~wk["status"].astype(str).str.upper().isin(["O", "OUT", "D", "DOUBTFUL", "IR", "INJURY_RESERVE", "PUP", "NA"])
-            right_m = sum(a == b for a, b in zip(said, did))
-            right_t = sum(a == b for a, b in zip(tag, did))
-            print(f"  plays this week ({len(wk)} player-weeks): model right {right_m}, platform tag right {right_t}")
+        print(f"{profile} {season}, games through week {last}")
+        for src, s_ in g.items():
+            label = "phrase parser" if src == "parser" else src
+            miss = "" if s_["mean_miss_weeks"] is None else f", off by {s_['mean_miss_weeks']:.1f} weeks on average"
+            print(f"  {label}: {s_['players']} players read, a timeline for {s_['covered']}; "
+                  f"settled {s_['graded']}, right {s_['right']}{miss}")
+        for m in [x for x in df["model"].dropna().unique()]:
+            wk = df[df["model"] == m].sort_values("logged_at").drop_duplicates(["player_id", "week"], keep="last")
+            wk = wk[wk["week"] <= last].dropna(subset=["nfl_id"])
+            if len(wk):
+                did = [played.get((n, int(w)), False) for n, w in zip(wk["nfl_id"], wk["week"])]
+                said = wk["llm_plays"].isin(["yes", "likely"])
+                tag = ~wk["status"].astype(str).str.upper().isin(["O", "OUT", "D", "DOUBTFUL", "IR", "INJURY_RESERVE", "PUP", "NA"])
+                print(f"  plays this week, {m} ({len(wk)} player-weeks): model right "
+                      f"{sum(a == b for a, b in zip(said, did))}, platform tag right {sum(a == b for a, b in zip(tag, did))}")
     return 0
 
 
