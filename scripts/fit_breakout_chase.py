@@ -100,7 +100,14 @@ def events(leagues: pd.DataFrame, teams: pd.DataFrame, weeks: pd.DataFrame, move
             continue
         s["pts"] = points(s, lg.rec, lg.pass_td)
         s = s.sort_values("week")
-        s["before"] = s.groupby("sleeper")["pts"].transform(lambda x: x.shift().expanding().mean())
+        g = s.groupby("sleeper")
+        s["before"] = g["pts"].transform(lambda x: x.shift().expanding().mean())
+        s["games_before"] = g.cumcount()
+        s["prev_pts"] = g["pts"].shift()
+        s["prev_week"] = g["week"].shift()
+        s["opp"] = s["carries"].fillna(0) + s["targets"].fillna(0)
+        s["opp_before"] = g["opp"].transform(lambda x: x.shift().expanding().mean())
+        s["prev_opp"] = g["opp"].shift()
         last = (lg.playoff_week_start or 15) - 2
         for r in s[(s["week"] <= last) & (s["pts"] >= min(THRESHOLDS))].itertuples(index=False):
             w = int(r.week)
@@ -110,7 +117,13 @@ def events(leagues: pd.DataFrame, teams: pd.DataFrame, weeks: pd.DataFrame, move
                 continue
             if not (pd.isna(r.before) or r.before < OBSCURE):
                 continue
+            seen = r.games_before >= 2                              # he has a record: not week 1 or a debut
+            twice = seen and r.prev_week == w - 1 and r.prev_pts >= min(THRESHOLDS) and r.sleeper not in \
+                on.get((lg.season, lg.league, w - 1), {r.sleeper})
+            role = seen and r.position in ("RB", "WR", "TE") and r.opp >= 12 and r.prev_week == w - 1 \
+                and r.prev_opp >= 12 and (r.opp_before or 0) < 7
             rows.append({"season": lg.season, "league": lg.league, "week": w, "position": r.position,
+                         "seen": bool(seen), "twice": bool(twice), "role": bool(role),
                          "pts": float(r.pts), "teams": int(lg.teams), "faab": int(lg.waiver_type) == 2,
                          "activity": act.get((lg.season, lg.league, w), 0.6),
                          "taken": r.sleeper in nxt, "taken2": bool(nxt2) and (r.sleeper in nxt or r.sleeper in nxt2)})
@@ -131,7 +144,22 @@ def fit(d: pd.DataFrame) -> float:
     return float(GRID[int(np.argmin([log_loss(p_taken(c, a, n), y) for c in GRID]))])
 
 
+#: Which breakouts: every big week from obscurity; one with at least two earlier
+#: games; two big weeks in a row, on no roster both times; a role that jumped
+#: (12+ carries and targets two weeks running, from under 7 a game).
+KINDS = {"any big week": None, "with a record": "seen", "two in a row": "twice", "role jump": "role"}
+
+
 def report(ev: pd.DataFrame, current: float = 0.35) -> list[str]:
+    out = []
+    for kind, col in KINDS.items():
+        out.append(f"== {kind}")
+        sub = ev if col is None else ev[ev[col]]
+        out += _report(sub, current)
+    return out
+
+
+def _report(ev: pd.DataFrame, current: float) -> list[str]:
     out = []
     for t in THRESHOLDS:
         d = ev[ev["pts"] >= t]

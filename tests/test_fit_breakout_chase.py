@@ -24,13 +24,13 @@ def _toy():
                           for w in range(1, 6)])
     stats = pd.DataFrame([
         # x: obscure, 22 in week 3 while unrostered, rostered from week 4 -> taken
-        {"player_id": "gx", "position": "WR", "season": 2024, "week": 1, "fantasy_points": 2.0, "receptions": 1, "passing_tds": 0},
-        {"player_id": "gx", "position": "WR", "season": 2024, "week": 3, "fantasy_points": 16.0, "receptions": 6, "passing_tds": 0},
+        {"player_id": "gx", "position": "WR", "season": 2024, "week": 1, "fantasy_points": 2.0, "receptions": 1, "passing_tds": 0, "carries": 0, "targets": 2},
+        {"player_id": "gx", "position": "WR", "season": 2024, "week": 3, "fantasy_points": 16.0, "receptions": 6, "passing_tds": 0, "carries": 0, "targets": 9},
         # y: obscure, 18 in week 2, never rostered -> not taken
-        {"player_id": "gy", "position": "RB", "season": 2024, "week": 2, "fantasy_points": 15.0, "receptions": 3, "passing_tds": 0},
+        {"player_id": "gy", "position": "RB", "season": 2024, "week": 2, "fantasy_points": 15.0, "receptions": 3, "passing_tds": 0, "carries": 14, "targets": 4},
         # z: a starter (20 a game before): not from obscurity, left out
-        {"player_id": "gz", "position": "RB", "season": 2024, "week": 1, "fantasy_points": 20.0, "receptions": 0, "passing_tds": 0},
-        {"player_id": "gz", "position": "RB", "season": 2024, "week": 2, "fantasy_points": 20.0, "receptions": 0, "passing_tds": 0},
+        {"player_id": "gz", "position": "RB", "season": 2024, "week": 1, "fantasy_points": 20.0, "receptions": 0, "passing_tds": 0, "carries": 20, "targets": 0},
+        {"player_id": "gz", "position": "RB", "season": 2024, "week": 2, "fantasy_points": 20.0, "receptions": 0, "passing_tds": 0, "carries": 20, "targets": 0},
     ])
     return leagues, teams, weeks, moves, stats, {"x": "gx", "y": "gy", "z": "gz"}
 
@@ -54,3 +54,9 @@ def test_the_fit_recovers_the_claim_rate_it_was_drawn_with():
     d = pd.DataFrame({"activity": rng.uniform(0.3, 0.9, n), "teams": rng.choice([10, 12], n)})
     d["taken"] = rng.random(n) < fbc.p_taken(0.2, d["activity"].to_numpy(), d["teams"].to_numpy())
     assert abs(fbc.fit(d) - 0.2) <= 0.03
+
+
+def test_stricter_breakouts_need_a_record_and_a_second_week():
+    ev = fbc.events(*_toy()).set_index(["position", "week"])
+    assert not ev.loc[("RB", 1), "seen"] and not ev.loc[("WR", 3), "seen"]     # x had one earlier game
+    assert not ev["twice"].any() and not ev["role"].any()
