@@ -148,12 +148,16 @@ class TitleMove:
         return self.p_now - max(self.p_wait, self.p_base) - self.priority_cost
 
 
-#: Of the active managers, the share who would put in a claim for any one
-#: breakout (they need the position and have a spot to open). An assumption,
-#: stated on the page: about 2-3 rival claims for a real breakout in an
-#: active ten-team league. Failed claims are not published, so it cannot be
-#: fitted from transaction logs.
-CLAIM_INTEREST = 0.35
+#: Of the active managers, the share who claim any one breakout, by position.
+#: Fitted on 2,000 real Sleeper leagues, 2022-2025 (scripts/fit_breakout_chase.py,
+#: DECISIONS.md "How hard managers chase a breakout"): a player on no roster
+#: who scored 20+ from under 8 a game, with two or more earlier games, was on a
+#: roster the next week 50% of the time at back, 44% at receiver, 30% at tight
+#: end and 9% at quarterback -- so one claim at most, not the 2-3 that the old
+#: assumption (0.35 at every position) drew. Held out by season, better in 3 or
+#: 4 of 4 at each position. ``CLAIM_INTEREST`` is every position together.
+CLAIM_INTEREST = 0.07
+CLAIM_INTEREST_BY_POS = {"QB": 0.01, "RB": 0.12, "WR": 0.09, "TE": 0.06}
 
 
 #: Chance a rival puts in a claim this week for a free agent who would start
@@ -203,16 +207,18 @@ def would_start(x: PlayerRow, roster: list[PlayerRow], slots: dict[str, int]) ->
     return False
 
 
-def league_activity(snapshot: LeagueSnapshot) -> float:
+def league_activity(snapshot: LeagueSnapshot, position: str | None = None) -> float:
     """Chance a given rival claims a breakout: the share of teams that have
-    made at least one pickup a week so far (clipped to 0.3-0.9), times
-    :data:`CLAIM_INTEREST`."""
+    made at least one pickup a week so far (clipped to 0.3-0.9), times the
+    claim rate at his position (:data:`CLAIM_INTEREST_BY_POS`, else
+    :data:`CLAIM_INTEREST`)."""
+    rate = CLAIM_INTEREST_BY_POS.get(position, CLAIM_INTEREST) if position else CLAIM_INTEREST
     weeks = max(int(snapshot.week) - 1, 1)
     teams = snapshot.teams
     if not teams or all(t.acquisitions is None for t in teams):
-        return 0.6 * CLAIM_INTEREST
+        return 0.6 * rate
     active = sum(1 for t in teams if (t.acquisitions or 0) >= weeks)
-    return float(np.clip(active / len(teams), 0.3, 0.9)) * CLAIM_INTEREST
+    return float(np.clip(active / len(teams), 0.3, 0.9)) * rate
 
 
 def p_win_claim(rank: int, n_teams: int, activity: float) -> float:
@@ -649,7 +655,7 @@ class TitleEngine:
             return self._claimant_cache[add.player_id]
         # Keyed on who he is, not where he sits in the player list.
         rng = np.random.default_rng([self._seed, 7, zlib.crc32(str(add.player_id).encode())])
-        claims = rng.random((self.model.n, self.n_teams)) < self.activity
+        claims = rng.random((self.model.n, self.n_teams)) < league_activity(self.snapshot, add.position)
         claims[:, self.mine] = False
         masked = np.where(claims, self.ranks[None, :], np.inf)
         who = np.where(claims.any(axis=1), masked.argmin(axis=1), -1)

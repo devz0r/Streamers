@@ -732,7 +732,8 @@ def _title_moves(report: MatchupReport) -> str:
             "your priority beats the other managers who also want him), less what your waiver priority "
             "is worth on future claims. Passing is not free: if he breaks out, a rival claims him, and "
             "what that does to your title odds is counted. Each move is priced on its own; make one, then refresh. "
-            "Assumes about a third of active managers chase any one breakout. Injured free agents are "
+            "How many rivals chase a breakout is measured on 2,000 real leagues: about one claim for a back or "
+            "receiver, fewer for a tight end, almost none for a quarterback. Injured free agents are "
             "priced as IR stashes: no roster spot until he is back, with the chance he never is.</p>")
     if not moves:
         return head + '<p class="sub">No free agent raises your title odds enough to be worth a move.</p>'

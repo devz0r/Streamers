@@ -424,3 +424,15 @@ def test_spoiler_mode_counts_a_defence_for_this_week_only(cfg):
     assert later
     a, b = engine._my_scores(roster), engine._my_scores(roster + ["dst"])
     assert np.allclose(a[:, later], b[:, later])                       # streamed after this week
+
+
+def test_rivals_chase_a_breakout_back_far_more_than_a_quarterback():
+    from streamer.roster.title_moves import CLAIM_INTEREST_BY_POS, league_activity
+
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    for t in snap.teams:
+        t.acquisitions = 10
+    rb, qb = league_activity(snap, "RB"), league_activity(snap, "QB")
+    assert rb == pytest.approx(0.9 * CLAIM_INTEREST_BY_POS["RB"]) and qb < rb / 5
+    teams = len(snap.teams)
+    assert 1 - (1 - qb) ** (teams - 1) < 0.1                            # a quarterback's breakout is rarely claimed
