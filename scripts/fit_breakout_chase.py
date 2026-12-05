@@ -40,7 +40,7 @@ import pandas as pd
 SKILL = ("QB", "RB", "WR", "TE")
 THRESHOLDS = (15.0, 20.0, 25.0)
 OBSCURE = 8.0
-GRID = np.round(np.arange(0.05, 1.001, 0.01), 2)
+GRID = np.round(np.arange(0.005, 1.001, 0.005), 3)
 
 
 def points(stats: pd.DataFrame, rec: float, pass_td: float) -> pd.Series:
