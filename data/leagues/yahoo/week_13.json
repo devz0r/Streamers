@@ -36,7 +36,7 @@
             "QB"
           ],
           "on_bye": false,
-          "platform_projection": 24.47,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 100.0,
           "projection": null,
@@ -261,7 +261,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 19.37,
           "season_avg": null,
           "percent_owned": 100.0,
           "projection": null,
@@ -411,7 +411,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 9.64,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 90.0,
           "projection": null,
@@ -561,7 +561,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 10.35,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 79.0,
           "projection": null,
@@ -1086,7 +1086,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 0.0,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 37.0,
           "projection": null,
@@ -1234,7 +1234,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": 8.87,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 97.0,
           "projection": null,
@@ -1474,7 +1474,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 13.17,
           "season_avg": null,
           "percent_owned": 99.0,
           "projection": null,
@@ -1924,7 +1924,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 5.55,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 9.0,
           "projection": null,
@@ -1998,7 +1998,7 @@
             "QB"
           ],
           "on_bye": false,
-          "platform_projection": 18.86,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 68.0,
           "projection": null,
@@ -3435,7 +3435,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 5.75,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 32.0,
           "projection": null,
@@ -4647,7 +4647,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 6.54,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 5.0,
           "projection": null,
@@ -4795,7 +4795,7 @@
             "K"
           ],
           "on_bye": false,
-          "platform_projection": 9.17,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 93.0,
           "projection": null,
@@ -5484,7 +5484,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 10.7,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 87.0,
           "projection": null,
@@ -5783,7 +5783,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 7.72,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 31.0,
           "projection": null,
@@ -6007,7 +6007,7 @@
             "K"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 8.3,
           "season_avg": null,
           "percent_owned": 85.0,
           "projection": null,
@@ -6246,7 +6246,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 14.77,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 95.0,
           "projection": null,
@@ -6396,7 +6396,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 19.03,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 100.0,
           "projection": null,
@@ -6546,7 +6546,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 12.49,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 92.0,
           "projection": null,
@@ -6621,7 +6621,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 14.39,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 98.0,
           "projection": null,
@@ -7758,7 +7758,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 9.3,
           "season_avg": null,
           "percent_owned": 95.0,
           "projection": null,
@@ -7908,7 +7908,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 11.27,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 70.0,
           "projection": null,
@@ -8133,7 +8133,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 9.03,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 60.0,
           "projection": null,
@@ -8432,7 +8432,7 @@
             "K"
           ],
           "on_bye": false,
-          "platform_projection": 8.76,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 88.0,
           "projection": null,
@@ -8971,7 +8971,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 5.54,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 1.0,
           "projection": null,
@@ -9046,7 +9046,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 16.18,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 98.0,
           "projection": null,
@@ -9569,7 +9569,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": 5.73,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 9.0,
           "projection": null,
@@ -9734,7 +9734,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 10.52,
           "season_avg": null,
           "percent_owned": 94.0,
           "projection": null,
@@ -10102,7 +10102,7 @@
           "name": "Ollie Gordon II",
           "position": "RB",
           "team": "MIA",
-          "status": "",
+          "status": "Q",
           "slot": "FLEX",
           "eligible_slots": [
             "RB",
@@ -10558,7 +10558,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 0.0,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 63.0,
           "projection": null,
@@ -10871,7 +10871,7 @@
             "QB"
           ],
           "on_bye": false,
-          "platform_projection": 20.56,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 71.0,
           "projection": null,
@@ -10946,7 +10946,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 8.99,
           "season_avg": null,
           "percent_owned": 52.0,
           "projection": null,
@@ -11548,7 +11548,7 @@
           "on_bye": false,
           "platform_projection": 0.0,
           "season_avg": null,
-          "percent_owned": 31.0,
+          "percent_owned": 30.0,
           "projection": null,
           "projection_sd": null,
           "projection_source": "",
@@ -12083,7 +12083,7 @@
             "QB"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 22.51,
           "season_avg": null,
           "percent_owned": 100.0,
           "projection": null,
@@ -12308,7 +12308,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 9.27,
           "season_avg": null,
           "percent_owned": 85.0,
           "projection": null,
@@ -12533,7 +12533,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 13.91,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 96.0,
           "projection": null,
@@ -12910,7 +12910,7 @@
           "on_bye": true,
           "platform_projection": null,
           "season_avg": null,
-          "percent_owned": 32.0,
+          "percent_owned": 31.0,
           "projection": null,
           "projection_sd": null,
           "projection_source": "",
@@ -13058,7 +13058,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 3.76,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 32.0,
           "projection": null,
@@ -13364,13 +13364,13 @@
           "name": "Jayden Daniels",
           "position": "QB",
           "team": "WAS",
-          "status": "O",
+          "status": "Q",
           "slot": "QB",
           "eligible_slots": [
             "QB"
           ],
           "on_bye": false,
-          "platform_projection": 0.0,
+          "platform_projection": 22.97,
           "season_avg": null,
           "percent_owned": 97.0,
           "projection": null,
@@ -13445,7 +13445,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 16.94,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 100.0,
           "projection": null,
@@ -13670,7 +13670,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 12.75,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 91.0,
           "projection": null,
@@ -13745,7 +13745,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 7.36,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 23.0,
           "projection": null,
@@ -14120,7 +14120,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 7.9,
           "season_avg": null,
           "percent_owned": 35.0,
           "projection": null,
@@ -14493,7 +14493,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": 8.55,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 76.0,
           "projection": null,
@@ -14883,7 +14883,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 0.0,
+          "platform_projection": null,
           "season_avg": null,
           "percent_owned": 14.0,
           "projection": null,
@@ -16095,7 +16095,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 5.36,
           "season_avg": null,
           "percent_owned": 5.0,
           "projection": null,
@@ -16170,7 +16170,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 0.0,
           "season_avg": null,
           "percent_owned": 99.0,
           "projection": null,
@@ -16245,7 +16245,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 7.05,
           "season_avg": null,
           "percent_owned": 46.0,
           "projection": null,
@@ -16917,7 +16917,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 9.03,
           "season_avg": null,
           "percent_owned": 82.0,
           "projection": null,
@@ -17064,6 +17064,80 @@
   ],
   "free_agents": [
     {
+      "player_id": "40889",
+      "name": "Michael Penix Jr.",
+      "position": "QB",
+      "team": "ATL",
+      "status": "Q",
+      "slot": "FA",
+      "eligible_slots": [
+        "QB"
+      ],
+      "on_bye": false,
+      "platform_projection": null,
+      "season_avg": null,
+      "percent_owned": 18.0,
+      "projection": null,
+      "projection_sd": null,
+      "projection_source": "",
+      "ros_value": null,
+      "ros_prev": null,
+      "ros_prev_model_changed": false,
+      "backfield_share": null,
+      "takeover_share": null,
+      "depth_order": null,
+      "games_missed": 0,
+      "injury_ctx": null,
+      "prop_lines": null,
+      "photo": "",
+      "fp_play": null,
+      "schedule": {},
+      "season_loss": null,
+      "hazard_mult": null,
+      "return_week": null,
+      "reported_back": null,
+      "return_chance": null,
+      "reported_share": null,
+      "reported_note": "",
+      "signing_team": null,
+      "signing_odds": null,
+      "signing_wait": 0,
+      "signing_share": null,
+      "news": "",
+      "inherited_ros": 0.0,
+      "model_projection": null,
+      "vegas_points": null,
+      "vegas_stats": {},
+      "vegas_filled": [],
+      "vegas_books": 0,
+      "nfl_opponent": null,
+      "role": "",
+      "play_probability": 1.0,
+      "practice": "",
+      "outcome_sd": null,
+      "ros_sd": null,
+      "experience": null,
+      "signals": [],
+      "usage": "",
+      "locked": false,
+      "actual_points": null,
+      "nfl_id": null,
+      "pre_market_projection": null,
+      "starter_call": "",
+      "stat_projection": {},
+      "market_weight": 0.0,
+      "consensus_weight": 0.0,
+      "ecr_ros_pos_rank": null,
+      "ecr_week_pos_rank": null,
+      "fp_projection": null,
+      "sleeper_projection": null,
+      "sleeper_weight": 0.0,
+      "pre_platform_projection": null,
+      "platform_catch_up": 0.0,
+      "kickoff": null,
+      "on_waivers": true
+    },
+    {
       "player_id": "41043",
       "name": "Spencer Rattler",
       "position": "QB",
@@ -17209,7 +17283,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "32676",
@@ -18570,7 +18644,7 @@
       "on_bye": false,
       "platform_projection": null,
       "season_avg": null,
-      "percent_owned": 1.0,
+      "percent_owned": 2.0,
       "projection": null,
       "projection_sd": null,
       "projection_source": "",
@@ -18629,7 +18703,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "40877",
@@ -19829,7 +19903,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "42386",
@@ -19904,7 +19978,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "32123",
@@ -20054,7 +20128,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "42768",
@@ -20279,7 +20353,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "32727",
@@ -20729,7 +20803,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "32843",
@@ -21404,7 +21478,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "34084",
@@ -21554,7 +21628,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "42773",
@@ -22079,7 +22153,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "31884",
@@ -22545,7 +22619,7 @@
       "on_bye": false,
       "platform_projection": null,
       "season_avg": null,
-      "percent_owned": 2.0,
+      "percent_owned": 3.0,
       "projection": null,
       "projection_sd": null,
       "projection_source": "",
@@ -23129,7 +23203,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "33265",
@@ -24179,7 +24253,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": false
+      "on_waivers": true
     },
     {
       "player_id": "41944",
@@ -25170,7 +25244,7 @@
       "on_bye": false,
       "platform_projection": null,
       "season_avg": null,
-      "percent_owned": 3.0,
+      "percent_owned": 4.0,
       "projection": null,
       "projection_sd": null,
       "projection_source": "",
@@ -25304,7 +25378,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "32814",
@@ -25454,7 +25528,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "42681",
@@ -25604,7 +25678,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "29360",
@@ -25679,7 +25753,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "42117",
@@ -25754,7 +25828,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "42812",
@@ -25829,7 +25903,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "42695",
@@ -25904,7 +25978,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "42709",
@@ -25979,7 +26053,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "34027",
@@ -26130,7 +26204,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "41205",
@@ -26280,7 +26354,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "33469",
@@ -26355,7 +26429,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "34185",
@@ -26430,7 +26504,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "40780",
@@ -26580,7 +26654,7 @@
       "pre_platform_projection": null,
       "platform_catch_up": 0.0,
       "kickoff": null,
-      "on_waivers": true
+      "on_waivers": false
     },
     {
       "player_id": "42278",
@@ -28165,81 +28239,6 @@
       "slot": "FA",
       "eligible_slots": [
         "WR",
-        "FLEX"
-      ],
-      "on_bye": false,
-      "platform_projection": null,
-      "season_avg": null,
-      "percent_owned": 0.0,
-      "projection": null,
-      "projection_sd": null,
-      "projection_source": "",
-      "ros_value": null,
-      "ros_prev": null,
-      "ros_prev_model_changed": false,
-      "backfield_share": null,
-      "takeover_share": null,
-      "depth_order": null,
-      "games_missed": 0,
-      "injury_ctx": null,
-      "prop_lines": null,
-      "photo": "",
-      "fp_play": null,
-      "schedule": {},
-      "season_loss": null,
-      "hazard_mult": null,
-      "return_week": null,
-      "reported_back": null,
-      "return_chance": null,
-      "reported_share": null,
-      "reported_note": "",
-      "signing_team": null,
-      "signing_odds": null,
-      "signing_wait": 0,
-      "signing_share": null,
-      "news": "",
-      "inherited_ros": 0.0,
-      "model_projection": null,
-      "vegas_points": null,
-      "vegas_stats": {},
-      "vegas_filled": [],
-      "vegas_books": 0,
-      "nfl_opponent": null,
-      "role": "",
-      "play_probability": 1.0,
-      "practice": "",
-      "outcome_sd": null,
-      "ros_sd": null,
-      "experience": null,
-      "signals": [],
-      "usage": "",
-      "locked": false,
-      "actual_points": null,
-      "nfl_id": null,
-      "pre_market_projection": null,
-      "starter_call": "",
-      "stat_projection": {},
-      "market_weight": 0.0,
-      "consensus_weight": 0.0,
-      "ecr_ros_pos_rank": null,
-      "ecr_week_pos_rank": null,
-      "fp_projection": null,
-      "sleeper_projection": null,
-      "sleeper_weight": 0.0,
-      "pre_platform_projection": null,
-      "platform_catch_up": 0.0,
-      "kickoff": null,
-      "on_waivers": false
-    },
-    {
-      "player_id": "33357",
-      "name": "Reggie Gilliam",
-      "position": "RB",
-      "team": "NE",
-      "status": "",
-      "slot": "FA",
-      "eligible_slots": [
-        "RB",
         "FLEX"
       ],
       "on_bye": false,
@@ -31350,7 +31349,7 @@
     "my_points": 0.0,
     "opp_points": 0.0
   },
-  "synced_at": "2026-12-06T21:15:58.606252+00:00",
+  "synced_at": "2026-12-06T22:04:11.712869+00:00",
   "extra": {
     "source": "yahoo-web"
   },
