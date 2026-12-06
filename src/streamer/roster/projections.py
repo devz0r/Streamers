@@ -1539,6 +1539,17 @@ def project_snapshot(
     except Exception as exc:  # noqa: BLE001 - a refinement; never block a projection
         log.warning("game context unavailable: %s", exc)
         context = {}
+    # Rain and wind at kickoff (weather_skill), for games about to start.
+    try:
+        from . import weather_skill
+
+        weather = weather_skill.factors(snapshot, cfg, allow_network, now=now)
+        if weather:
+            log.info("weather at kickoff: %s", "; ".join(f"{t} {f:+.0%}" for t, (f, _n) in
+                                                          ((t, (v[0] - 1, v[1])) for t, v in sorted(weather.items()))))
+    except Exception as exc:  # noqa: BLE001 - a refinement; never block a projection
+        log.warning("weather at kickoff unavailable: %s", exc)
+        weather = {}
     # A clearly worse quarterback this week, for his receivers (qb_change).
     from . import qb_change
 
@@ -1713,6 +1724,11 @@ def project_snapshot(
                     mean *= ctx[0]
                     if ctx[1]:
                         p.signals.append(ctx[1])
+                wx = weather.get(normalize_team(p.team)) if p.team else None
+                if wx is not None and p.position in weather_skill.SKILL:
+                    mean *= wx[0]
+                    if wx[1]:
+                        p.signals.append(wx[1])
                 if abs(share - 1.0) >= 0.08:
                     work, group = ("backfield work", "backs") if p.position == "RB" else ("targets", "receivers")
                     p.signals.append(f"{'more' if share > 1 else 'less'} of his team's {work} this week: "
