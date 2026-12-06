@@ -27538,8 +27538,8 @@
       "player_id": "4429275",
       "name": "Trey Benson",
       "position": "RB",
-      "team": "NYG",
-      "status": "",
+      "team": "ARI",
+      "status": "INJURY_RESERVE",
       "slot": "FA",
       "eligible_slots": [
         "FLEX",
@@ -27548,9 +27548,9 @@
         "WR/RB"
       ],
       "on_bye": false,
-      "platform_projection": 4.75,
-      "season_avg": 0.67,
-      "percent_owned": 0.1,
+      "platform_projection": 0.0,
+      "season_avg": 0.0,
+      "percent_owned": 0.09,
       "projection": null,
       "projection_sd": null,
       "projection_source": "",
@@ -71676,7 +71676,7 @@
     "my_points": 0.0,
     "opp_points": 6.4
   },
-  "synced_at": "2026-12-06T03:34:51.097116+00:00",
+  "synced_at": "2026-12-06T04:09:29.095654+00:00",
   "extra": {
     "nfl_week": 13,
     "current_week": 13
