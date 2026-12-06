@@ -1873,6 +1873,11 @@ def _b64(values: np.ndarray) -> str:
     return base64.b64encode(np.round(values * 10).clip(-32000, 32000).astype("<i2").tobytes()).decode()
 
 
+def _b64_bits(flags: np.ndarray) -> str:
+    """True/false per simulated week, eight to a byte (lowest bit first), base64."""
+    return base64.b64encode(np.packbits(np.asarray(flags, dtype=bool), bitorder="little").tobytes()).decode()
+
+
 def _editor(snapshot: LeagueSnapshot, opt, key: str = "") -> str:
     """Try any lineup by hand and see P(win) and the projection move.
 
@@ -1881,7 +1886,7 @@ def _editor(snapshot: LeagueSnapshot, opt, key: str = "") -> str:
     scored here is scored exactly as the optimiser scored it, just with
     fewer draws. Players whose game has kicked off cannot be moved.
     """
-    from .lineup import _eligible, win_shrink
+    from .lineup import _eligible, _in_time, _kick, win_shrink
 
     if opt.samples is None or not opt.sample_ids or opt.opp_samples is None:
         return ""
@@ -1898,8 +1903,29 @@ def _editor(snapshot: LeagueSnapshot, opt, key: str = "") -> str:
         pools = {slot: [idx[p.player_id] for p in ps if p.player_id in idx] for slot, ps in lu.starters.items()}
         return [pools.get(slot, []).pop(0) if pools.get(slot) else -1 for slot in slots]
 
+    # Late swaps, as the optimiser counts them (lineup.swap_plan): where a
+    # questionable starter sits, the best bench player eligible for his slot
+    # whose own game has not started takes his place, one cover per starter.
+    # Per questionable player: his sit draws, and per slot the roster players
+    # who could cover him, best first (free agents and flex reshuffles are not
+    # in the browser's copy).
+    sits = getattr(opt, "sample_sits", None)
+    cover, sit_cols = {}, {}
+    if sits is not None and len(sits):
+        ranked = sorted(players, key=lambda p: -p.week_value)
+        for i, x in enumerate(players):
+            q = float(x.play_probability if x.play_probability is not None else 1.0)
+            kx = _kick(x)
+            col = np.asarray(sits[:, i], dtype=bool)
+            if x.locked or q >= 1.0 or q <= 0.0 or kx is None or not col.any():
+                continue
+            per = {slot: [idx[c.player_id] for c in ranked if c is not x and not c.locked and not c.in_ir_slot
+                          and _in_time(c, kx) and _eligible(c, slot)] for slot in dict.fromkeys(slots)}
+            if any(per.values()):
+                cover[i] = per
+                sit_cols[i] = _b64_bits(col)
     data = {
-        "slots": slots,
+        "slots": slots, "cover": cover, "sits": sit_cols,
         "players": [{
             "n": p.name, "pos": p.position, "tm": p.team or "", "p": round(p.week_value, 1),
             "el": [s for s in dict.fromkeys(slots) if _eligible(p, s)],
@@ -1954,17 +1980,24 @@ function nppf(p){var a=[-39.69683,220.9461,-275.9285,138.3578,-30.66480,2.506628
  if(p>1-0.02425){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((e[0]*q+e[1])*q+e[2])*q+e[3])*q+1);}
  q=p-0.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);}
 function cal(p){p=Math.min(Math.max(p,1e-6),1-1e-6);return D.k?ncdf(D.k*nppf(p)):p;}
-function score(ch){var w=0;for(var r=0;r<n;r++){var t=0,o=r*m;for(var j=0;j<ch.length;j++)t+=S[o+ch[j]];w+=t>O[r]?1:(t===O[r]?0.5:0);}return cal(w/n);}
+function bits(b){var s=atob(b),u=new Uint8Array(n);for(var r=0;r<n;r++)u[r]=(s.charCodeAt(r>>3)>>(r&7))&1;return u;}
+var SIT={};Object.keys(D.sits||{}).forEach(function(i){SIT[i]=bits(D.sits[i]);});
+// Each questionable starter's cover in this lineup: the first eligible bench player not already starting or covering.
+function covers(ch,slotOf){var used={},out=[];ch.forEach(function(i){used[i]=1;});
+  ch.forEach(function(i){var c=D.cover&&D.cover[i];if(!c)return;var l=c[slotOf[i]]||[];
+    for(var k=0;k<l.length;k++){if(!used[l[k]]){used[l[k]]=1;out.push([i,l[k]]);break;}}});return out;}
+function score(ch,slotOf){var cv=covers(ch,slotOf||{}),w=0;for(var r=0;r<n;r++){var t=0,o=r*m;for(var j=0;j<ch.length;j++)t+=S[o+ch[j]];
+  for(var c=0;c<cv.length;c++)if(SIT[cv[c][0]][r])t+=S[o+cv[c][1]];w+=t>O[r]?1:(t===O[r]?0.5:0);}return cal(w/n);}
 function calc(){
-  var ch=[],seen={},dup=false,pts=0;
-  sel.forEach(function(s){var v=+s.value;if(v<0)return;if(seen[v])dup=true;seen[v]=1;ch.push(v);pts+=D.players[v].p;});
+  var ch=[],seen={},dup=false,pts=0,slotOf={};
+  sel.forEach(function(s,k){var v=+s.value;if(v<0)return;if(seen[v])dup=true;seen[v]=1;ch.push(v);slotOf[v]=D.slots[k];pts+=D.players[v].p;});
   if(dup){out.textContent='A player is picked twice.';return;}
-  var p=score(ch),txt='P(win) '+(p*100).toFixed(1)+'%  ·  projected '+pts.toFixed(1);
+  var p=score(ch,slotOf),txt='P(win) '+(p*100).toFixed(1)+'%  ·  projected '+pts.toFixed(1);
   if(base!==null)txt+='  ('+((p-base)*100>=0?'+':'')+((p-base)*100).toFixed(1)+' vs best P(win))';
-  out.textContent=txt+'  —  from '+n.toLocaleString()+' of the simulated weeks, so ±0.7.';}
+  out.textContent=txt+'  —  from '+n.toLocaleString()+' of the simulated weeks, so ±0.7; a questionable starter who sits is replaced from your bench, as the recommendation counts it (a free-agent cover is not).';}
 function load(k){var pr=D.presets[k]||[];sel.forEach(function(s,i){if(!s.disabled)s.value=(pr[i]===undefined?-1:pr[i]);});calc();}
 root.querySelectorAll('button[data-p]').forEach(function(b){b.addEventListener('click',function(){load(b.getAttribute('data-p'));});});
-var bw=D.presets.win.filter(function(v){return v>=0;});base=score(bw);
+var bw=[],bs={};D.presets.win.forEach(function(v,k){if(v>=0){bw.push(v);bs[v]=D.slots[k];}});base=score(bw,bs);
 load('set');
 })();
 """
