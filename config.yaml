@@ -531,7 +531,7 @@ roster:
   # Rain and wind at kickoff on our model's weekly number (roster/weather_skill.py),
   # for outdoor games starting within max_days. Fitted on the 2022-2025 replay;
   # DECISIONS.md "Weather in the weekly projection".
-  weather_skill: {enabled: false, rain: 0.90, wind: 0.947, rain_mm: 1.0, wind_mph: 15, max_days: 2}
+  weather_skill: {enabled: true, rain: 0.90, wind: 0.947, rain_mm: 1.0, wind_mph: 15, max_days: 2}
   # Rest-of-season comparisons (roster/comps.py): the season value moves this
   # share of the way to how the k players most like him at the same point of
   # past seasons finished. Weeks 3-10, players without an out/IR tag.
