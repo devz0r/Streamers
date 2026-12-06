@@ -85,17 +85,48 @@ def panel(cache: Path) -> pd.DataFrame:
 
 
 POOLED = False
+#: With ``--groups``: one multiplier per bin for backs, one for pass-catchers (QB/WR/TE).
+GROUPS = None
 
 
 def fit(d: pd.DataFrame, bins: list[str]) -> dict[str, dict[str, float]]:
     """Per position and bin; with ``POOLED``, one multiplier per bin for every
     position (each position's calm-dry ratio as its own base)."""
+    if GROUPS:
+        out = {}
+        for members in GROUPS:
+            sub = fit_pooled(d[d["position"].isin(members)], bins, members)
+            for pos in members:
+                out[pos] = dict(sub)
+        return out
     if POOLED:
+        return {pos: dict(fit_pooled(d, bins, POS)) for pos in POS}
+    out = {}
+    for pos in POS:
+        x = d[d["position"] == pos]
+        calm = x[x["outdoor"] & (x[bins].sum(axis=1) == 0)]
+        base = calm["pts"].sum() / calm["proj"].sum()
+        out[pos] = {}
+        for b in bins:
+            y = x[x[b] > 0]
+            if len(y) == 0:
+                out[pos][b] = 1.0
+                continue
+            raw = (y["pts"].sum() / y["proj"].sum()) / base
+            out[pos][b] = float(1.0 + (raw - 1.0) * len(y) / (len(y) + K))
+    return out
+
+
+def fit_pooled(d: pd.DataFrame, bins: list[str], members) -> dict[str, float]:
+    """One multiplier per bin across ``members`` (each position's calm-dry ratio as its own base)."""
+    if True:
         num = {b: 0.0 for b in bins}
         den = {b: 0.0 for b in bins}
         n = {b: 0 for b in bins}
-        for pos in POS:
+        for pos in members:
             x = d[d["position"] == pos]
+            if x.empty:
+                continue
             calm = x[x["outdoor"] & (x[bins].sum(axis=1) == 0)]
             base = calm["pts"].sum() / calm["proj"].sum()
             for b in bins:
@@ -103,8 +134,10 @@ def fit(d: pd.DataFrame, bins: list[str]) -> dict[str, dict[str, float]]:
                 num[b] += y["pts"].sum()
                 den[b] += y["proj"].sum() * base
                 n[b] += len(y)
-        one = {b: (float(1.0 + (num[b] / den[b] - 1.0) * n[b] / (n[b] + K)) if den[b] else 1.0) for b in bins}
-        return {pos: dict(one) for pos in POS}
+        return {b: (float(1.0 + (num[b] / den[b] - 1.0) * n[b] / (n[b] + K)) if den[b] else 1.0) for b in bins}
+
+
+def _unused(d, bins):
     out = {}
     for pos in POS:
         x = d[d["position"] == pos]
@@ -135,11 +168,13 @@ def main(argv: list[str]) -> int:
     ap.add_argument("cache")
     ap.add_argument("--forecast")
     ap.add_argument("--pooled", action="store_true", help="one multiplier per bin for every position, wind 15+ merged")
+    ap.add_argument("--groups", action="store_true", help="with --pooled: backs and pass-catchers apart")
     a = ap.parse_args(argv)
     import grade_weather_bins as gwb
 
-    global POOLED
+    global POOLED, GROUPS
     POOLED = a.pooled
+    GROUPS = (("RB",), ("QB", "WR", "TE")) if a.groups else None
     bins = list(gwb.BINS)
     base = panel(Path(a.cache))
     rec = bins_recorded()
