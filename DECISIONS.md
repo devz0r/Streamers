@@ -6069,3 +6069,15 @@ The "Try a pickup" table prices every pairing on purpose, so a third quarterback
 
 ### "Try a lineup" counts the late swap, like the recommendation
 The box scored a lineup on the stored draws with a questionable starter who sat scoring 0, while the recommended lineup's P(win) counts putting a bench player in for him at inactives (`lineup._swap_totals`). So the same lineup read lower in the box (Let Kevin Cook, week 13: 49.5% against 53%, with DeVonta Smith questionable). The box now gets each questionable player's sit draws and, per slot, the roster players who could cover him (eligible, not locked or on IR, game not yet started by his inactives), and adds the first one not already starting or covering -- the same rule as `swap_plan`, without the free-agent covers and flex reshuffles, which it says. Its "vs best P(win)" baseline is scored the same way. A test runs the box's own script in node and matches it to the draws scored in Python (0.483 before, 0.655 after, on a 50% questionable starter with a 9-point bench cover).
+
+### Weather and skill players, by kind of weather (ten seasons of recorded weather)
+"Weather and skill players: tested, no" rested on four seasons of archived forecasts, about 37 rain games and one wind threshold. `scripts/grade_weather_bins.py` uses what was recorded at every outdoor or open-roof game, 2016-2025 (1,878 games: nflverse's kickoff wind and temperature, and the play-by-play's weather line for rain, snow and missing wind), in bins: wind 15-19 mph (159 games), 20+ (42), rain (123), snow (22), below freezing (88). Players averaging 6+ over their last five games. Points beyond the betting line (residual on trailing average, after the team's implied total), held out by season over ten seasons:
+
+| | rain | wind 15-19 | wind 20+ | snow | freezing | MAE | seasons better |
+|---|---|---|---|---|---|---|---|
+| QB | -2.07 | -1.50 | -0.97 | -0.65 | -1.49 | 6.587 -> 6.567 | 8 of 10 |
+| WR | -1.28 | -0.73 | -0.64 | -0.72 | -0.59 | 6.111 -> 6.107 | 8 of 10 |
+| TE | -1.11 | -0.77 | -1.90 | -0.99 | -0.62 | 5.306 -> 5.288 | 10 of 10 |
+| RB | -0.62 | -0.48 | +0.61 | +0.85 | +0.19 | 6.124 -> 6.125 | 4 of 10 |
+
+Teams do run more (20+ mph wind: -2.6 passes, +2.2 runs a game; rain -1.8/+1.8; snow -4.8/+2.9, against 36.5 and 25.8 in calm dry games) but the backs' points do not rise. So the earlier "no" was too small a sample for passers and pass-catchers: bad weather costs a QB 1-2 points, a WR or TE about 1, beyond what the game total prices; backs nothing either way. The whole-season gain is small (few games), the gain in the games it touches is not. Not yet in the projections: the test used recorded weather, production would use the forecast (a weaker signal), so the next step is a held-out test of a forecast-based adjustment for QB/WR/TE in the weekly number.
