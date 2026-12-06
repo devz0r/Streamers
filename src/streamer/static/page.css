@@ -256,6 +256,10 @@ button:focus-visible, select:focus-visible, input:focus-visible, label:focus-vis
 .chips button { font: 650 12.5px var(--font); color: var(--muted); background: var(--panel); border: 1px solid var(--line);
   border-radius: 999px; padding: 5px 12px; cursor: pointer; }
 .chips button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.ad-tries { margin: 4px 0 8px; }
+.ad-tries button { text-align: left; }
+.ad-tries button.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.ad-tries button.on .opp { color: inherit; }
 .hide { display: none !important; }
 .nomatch { color: var(--muted); font-size: 13.5px; padding: 14px 4px; }
 

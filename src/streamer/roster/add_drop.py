@@ -157,14 +157,14 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
     out.sort(key=lambda r: -max(d["title"] for d in r["drops"]))
     base_win = None if week is None else float(week[5].mean())
     priced = {a["id"] for a in out}
-    others = [{"name": p.name, "pos": p.position, "team": p.team or "", "status": p.status or "",
+    others = [{"id": p.player_id, "name": p.name, "pos": p.position, "team": p.team or "", "status": p.status or "",
                "ros": round(float(p.ros_value or 0.0), 1), "proj": round(float(p.projection or 0.0), 1),
                "why": _why_not(p), "tr": payload(p), "chg": payload(p)[0] if payload(p) else None}
               for p in snap.free_agents if p.player_id not in priced and p.position in POSITIONS]
     others.sort(key=lambda r: -r["ros"])
     return {"base": {"title": round(engine.base * 100, 1),
                      "win": None if base_win is None else round(base_win * 100, 1)},
-            "adds": out, "others": others, "open_spot": open_spot}
+            "adds": out, "others": others, "open_spot": open_spot, "team": str(me.team_id)}
 
 
 POSITIONS = ("QB", "RB", "WR", "TE", "DST", "K")

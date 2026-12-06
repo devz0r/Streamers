@@ -291,7 +291,7 @@ def test_the_page_script_prices_a_pickup_exactly_as_python_does(pickup_league, t
         assert js["legal"] == py["legal"]
 
 
-def test_after_the_deadline_the_evaluator_prices_pickups_only(pickup_league):
+def test_pickups_live_in_the_free_agent_list_and_the_data_stays_after_the_deadline(pickup_league):
     from types import SimpleNamespace
 
     from streamer.roster.page import _trade_evaluator
@@ -299,8 +299,10 @@ def test_after_the_deadline_the_evaluator_prices_pickups_only(pickup_league):
     snap, data = pickup_league
     open_ = _trade_evaluator(SimpleNamespace(trade_eval=dict(data, closed=False), snapshot=snap))
     shut = _trade_evaluator(SimpleNamespace(trade_eval=dict(data, closed=True), snapshot=snap))
-    assert 'class="te-add"' in open_ and 'class="te-trade">' in open_
-    assert "Evaluate a pickup</strong>" in shut and 'class="te-trade" hidden>' in shut
+    assert 'class="te-add"' not in open_ and 'class="te-trade">' in open_ and "Evaluate a trade</strong>" in open_
+    # After the deadline: no box, only the data (and the script) the free-agent list prices pickups with.
+    assert shut.startswith('<div id="te-espn" hidden>') and 'class="te-data"' in shut
+    assert "StreamerTrade.mount" not in shut and "<details" not in shut
 
 
 def test_this_weeks_win_chance_moves_with_the_pickup_and_matches_the_script(pickup_league, tmp_path):

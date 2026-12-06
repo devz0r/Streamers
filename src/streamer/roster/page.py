@@ -1121,9 +1121,45 @@ _PICKUP_JS = """
   var all=data.adds.map(function(a){return {p:a,priced:true};}).concat((data.others||[]).map(function(a){return {p:a,priced:false};}));
   all.forEach(function(r,i){r.i=i; r.k=norm(r.p.name+' '+r.p.team+' '+r.p.pos);});
   function chip(p){var k=(p==='DST'?'DST':p); return '<span class="pc pc-'+esc(k)+'">'+esc(p==='DST'?'D/ST':p)+'</span>';}
+  // Any drop for any free agent: the trade evaluator's season simulation
+  // (StreamerTrade.evaluatePickup), read from its data on this page; only when
+  // it is the same team's (another team's view may carry none).
+  var tried={};
+  function engine(){
+    if(engine.ok!==undefined) return engine.ok;
+    engine.ok=false;
+    try{
+      var host=document.getElementById(id.replace(/^ad-/,'te-')), t=host&&host.querySelector('.te-data');
+      if(t&&window.StreamerTrade){
+        var D=JSON.parse(t.textContent), me=D.teams.filter(function(x){return x.me;})[0];
+        if(me&&(!data.team||String(me.id)===String(data.team))){engine.D=D;engine.me=me;engine.sim=new StreamerTrade.Sim(D);engine.ok=true;}
+      }
+    }catch(e){engine.ok=false;}
+    return engine.ok;
+  }
+  function pct(x){return (x*100).toFixed(1)+'%';}
+  function tryAny(a){
+    if(!a.id||!engine()) return '';
+    var D=engine.D,P=D.players;
+    if(!P[a.id]) return '<p class="sub">Any drop: not in the season simulation (only free agents it prices are).</p>';
+    var mine=engine.me.r.filter(function(pid){return P[pid]&&({QB:1,RB:1,WR:1,TE:1})[P[pid].pos];})
+      .sort(function(x,y){return P[x].o-P[y].o;});
+    var got=tried[a.id];
+    var btns=mine.map(function(pid){var q=P[pid];
+      return '<button type="button" class="ad-try'+(got&&got.drop===pid?' on':'')+'" data-add="'+esc(a.id)+'" data-drop="'+esc(pid)+'">'+
+        esc(q.n)+' <span class="opp">'+esc(q.pos)+' &middot; '+q.o.toFixed(1)+'/g'+(q.ir?' &middot; IR':'')+'</span></button>';}).join(' ');
+    var res='';
+    if(got){var r=got.r,t=(r.title_me[1]-r.title_me[0])*100;
+      res='<p class="sub"><b>Drop '+esc(P[got.drop].n)+'</b>: '+(r.win_me?'this week <b>'+pct(r.win_me[0])+' &rarr; '+pct(r.win_me[1])+'</b> &middot; ':'')+
+        'title <b'+cls(t)+'>'+pct(r.title_me[0])+' &rarr; '+pct(r.title_me[1])+' ('+pts(t)+')</b> &middot; playoffs '+
+        pct(r.playoffs_me[0])+' &rarr; '+pct(r.playoffs_me[1])+' &middot; '+pts(r.shift_me)+' points a week the rest of the way'+
+        (r.legal?'':' &middot; <b>leaves you short at a position you must fill</b>')+
+        '. <span class="opp">1,000 seasons drawn in your browser: rougher than the lines above.</span></p>';}
+    return '<p class="sub"><b>Or try him for any of your players</b> (least valuable first):</p><div class="chips ad-tries">'+btns+'</div>'+res;
+  }
   function detail(r){
     var a=r.p;
-    if(!r.priced) return '<p class="sub">Not priced: '+esc(a.why)+'.</p>';
+    if(!r.priced) return '<p class="sub">Not priced ahead: '+esc(a.why)+'.</p>'+tryAny(a);
     var rows=a.drops.map(function(d){
       var tie=Math.abs(d.title)<=d.noise?' <span class="opp">toss-up</span>':'';
       if(d.flag) tie+=' <span class="opp">'+esc(d.flag)+': worth it only if a starter is out</span>';
@@ -1132,7 +1168,7 @@ _PICKUP_JS = """
       return '<li><div>'+who+'</div><div class="fa-fx">Title <b'+cls(d.title)+'>'+pts(d.title)+'</b>'+tie+
         ' &middot; This week <b'+cls(d.win)+'>'+pts(d.win)+'</b></div></li>';
     }).join('');
-    return '<ul class="fa-drops">'+rows+'</ul>';
+    return '<ul class="fa-drops">'+rows+'</ul>'+tryAny(a);
   }
   function render(){
     var q=norm(box.value).trim(), words=q?q.split(/ +/):[];
@@ -1161,7 +1197,12 @@ _PICKUP_JS = """
   box.addEventListener('input',function(){limit=30;render();});
   more.addEventListener('click',function(){limit+=30;render();});
   function toggle(tr){var i=+tr.getAttribute('data-i'); open=(open===i)?null:i; render();}
-  body.addEventListener('click',function(e){var tr=e.target.closest('tr.fa-row'); if(tr) toggle(tr);});
+  body.addEventListener('click',function(e){
+    var b=e.target.closest('button.ad-try');
+    if(b){var add=b.getAttribute('data-add'),drop=b.getAttribute('data-drop');
+      if(engine()){tried[add]={drop:drop,r:StreamerTrade.evaluatePickup(engine.D,add,drop,engine.sim)};render();}
+      return;}
+    var tr=e.target.closest('tr.fa-row'); if(tr) toggle(tr);});
   body.addEventListener('keydown',function(e){var tr=e.target.closest('tr.fa-row'); if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(tr);}});
   render();
 })
@@ -1257,18 +1298,16 @@ def _trade_evaluator(report: MatchupReport) -> str:
     closed = bool(data.get("closed"))
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     script = SCRIPT.read_text(encoding="utf-8").replace("</", "<\\/")
+    if closed:
+        # Trading has closed: no trade half to show. The data stays for the
+        # free-agent list, which prices any pickup against any drop with it.
+        return (f'<div id="{uid}" hidden><script type="application/json" class="te-data">{payload}</script>'
+                f"<script>{script}</script></div>")
     return (
-        f'<details class="card" id="{uid}"><summary><strong>'
-        + ("Evaluate a pickup" if closed else "Evaluate a trade or a pickup") + "</strong> "
-        + ('<span class="opp">any free agent for any of your players: title and playoff odds '
-           "(trading has closed)</span>" if closed else
-           '<span class="opp">any players between any two teams, or any free agent for any of yours: '
-           "title odds, lineups and his answer</span>")
-        + "</summary>"
-        '<p class="sub"><b>Try a pickup:</b> add <select class="te-add" aria-label="Free agent to add"></select> '
-        'and drop <select class="te-drop" aria-label="Your player to drop"></select></p>'
-        '<p class="sub te-pick-out"></p>'
-        f'<div class="te-trade"{" hidden" if closed else ""}>'
+        f'<details class="card" id="{uid}"><summary><strong>Evaluate a trade</strong> '
+        '<span class="opp">any players between any two teams: title odds, lineups and his answer '
+        "(a pickup: open him in the free-agent list)</span></summary>"
+        '<div class="te-trade">'
         '<p class="sub"><select class="te-side" aria-label="Giving team"></select> trades with '
         '<select class="te-partner" aria-label="Other team"></select></p>'
         '<div class="te-cols"><fieldset><legend>You give</legend><div class="te-give"></div></fieldset>'
