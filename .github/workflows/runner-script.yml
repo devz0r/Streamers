@@ -1,0 +1,39 @@
+# Run one script from scripts/ on the runner, for what the sandbox cannot reach
+# (Open-Meteo, nflverse's downloads). Its own concurrency group, so it never
+# holds up a page refresh. The scripts print aggregates or public data only.
+name: runner-script
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: scripts/<name>.py
+        default: "fetch_weather_forecasts"
+
+concurrency:
+  group: runner-script
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Run
+        run: python "scripts/${{ inputs.script }}.py"
