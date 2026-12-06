@@ -572,9 +572,27 @@ def _n(word: str) -> int:
     return int(word) if word.isdigit() else _NUMS.get(word.replace(" of", ""), 0)
 
 
+#: The name an "out" is said of: the capitalised word just before it, past a
+#: bracketed injury and "is/was/has been" ("with Skattebo ruled out", "after Cam
+#: Skattebo (calf) was ruled out").
+_SUBJECT = re.compile(r"([A-Z][\w'.-]+)(?:\s*\([^)]*\))?\s+(?:(?:is|was|has been|had been|been|being|gets?|got)\s+)?$")
+_NOT_NAMES = {"Sunday", "Monday", "Thursday", "Saturday", "Friday", "Week", "He", "His", "The", "Also", "Officially"}
+
+
 def _someone_else(sentence: str, pos: int, last: str | None) -> bool:
+    """Whether the "out" at ``pos`` is another player's: a "Name (injury)" before
+    it, or another name just before it ("Singletary ... with Skattebo ruled
+    out" set Devin Singletary out)."""
+    if not last:
+        return False
     tagged = list(_TAGGED.finditer(sentence[:pos]))
-    return bool(last and tagged and re.sub(r"'s?$", "", tagged[-1].group(1)) != last)
+    if tagged and re.sub(r"'s?$", "", tagged[-1].group(1)) != last:
+        return True
+    m = _SUBJECT.search(sentence[:pos])
+    if m:
+        word = re.sub(r"'s?$", "", m.group(1))
+        return word != last and word not in _NOT_NAMES
+    return False
 
 
 def timeline(text: str, last: str | None = None) -> tuple[int, int] | str | None:

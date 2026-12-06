@@ -253,3 +253,15 @@ def test_stage_odds_move_to_what_the_sightings_did_once_there_are_enough(tmp_pat
 ])
 def test_a_teammates_out_tag_is_not_his(head, last, tag):
     assert news.tag_of(head, last) == tag
+
+
+def test_an_out_said_of_the_name_just_before_it_is_that_players():
+    from streamer.data.news import tag_of
+
+    # Week 13: "with Skattebo ruled out" set Devin Singletary out ahead of the platform.
+    assert tag_of("Singletary figures to handle large workload with Skattebo ruled out", "Singletary") != "out"
+    assert tag_of("Singletary in line for big workload after Cam Skattebo was ruled out", "Singletary") != "out"
+    assert tag_of("Singletary ruled out for Sunday", "Singletary") == "out"
+    assert tag_of("Singletary officially ruled out", "Singletary") == "out"
+    assert tag_of("Singletary (ankle) ruled out Sunday", "Singletary") == "out"
+    assert tag_of("Singletary is ruled out against 49ers", "Singletary") == "out"
