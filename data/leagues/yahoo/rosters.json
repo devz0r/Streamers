@@ -113,6 +113,7 @@
   },
   "2": {
    "100009": "Packers",
+   "100013": "Raiders",
    "28442": "Ameer Abdullah",
    "29279": "Derrick Henry",
    "31868": "Deebo Samuel Sr.",
@@ -126,8 +127,7 @@
    "40707": "Emanuel Wilson",
    "40908": "Ladd McConkey",
    "41840": "Tre' Harris",
-   "41877": "Harold Fannin Jr.",
-   "42691": "Sam Roush"
+   "41877": "Harold Fannin Jr."
   },
   "3": {
    "100014": "Rams",
@@ -185,7 +185,7 @@
    "9265": "Matthew Stafford"
   },
   "6": {
-   "100034": "Texans",
+   "100023": "Steelers",
    "26699": "Keenan Allen",
    "27535": "Mike Evans",
    "28534": "Stefon Diggs",
