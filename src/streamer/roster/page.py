@@ -287,10 +287,11 @@ def team_sections(
     streams = _streams(report)
     if report.title_moves is not None:
         streams = _move_cards(report, stream_moves, "D/ST and K streams") + streams
+    streams = _unit_table(report) + streams
     out["streams"] = streams
 
     # -- season ------------------------------------------------------------
-    season = _season(report) + _path(report) + _stakes(report)
+    season = _season(report) + _seeding(report) + _path(report) + _stakes(report)
     if season:
         out["season"] = season
 
@@ -1337,6 +1338,77 @@ def _path(report: MatchupReport) -> str:
         f" That is a floor: the seasons are simulated with the points you really scored, so winning out is credited"
         f" with the wins but not the extra points that win the tiebreak (total points break ties here).</p>"
         + root + "</details>")
+
+
+def _seeding(report: MatchupReport) -> str:
+    """For a team that is in with games left: where it will seed, what the bye
+    and each seed are worth, and what each game and each week's points are."""
+    sd = getattr(report, "seeding", None)
+    if sd is None or not sd.games:
+        return ""
+    odds = ", ".join(f"{s}: {p:.0%}" for s, p in sd.seed_odds.items() if p >= 0.005)
+    head = (f'<p class="sub">You are in. What is left is the seed: <b>{sd.p_bye:.0%}</b> to get a bye '
+            f"(seeds 1&ndash;{sd.byes}), by seed {_e(odds)}. Title odds now are what these add up to.</p>"
+            if sd.byes else f'<p class="sub">You are in. Seed odds: {_e(odds)}.</p>')
+    games = "".join(
+        f"<tr><td>Wk {g.week}</td><td class='unit'>{_e(g.opponent)}</td><td>{g.p_win:.0%}</td>"
+        f"<td>{g.bye_win:.0%}</td><td>{g.bye_loss:.0%}</td><td>{g.title_win:.1%}</td><td>{g.title_loss:.1%}</td>"
+        f"<td>{(g.title_win - g.title_loss) * 100:+.1f}</td></tr>" for g in sd.games)
+    seeds = ""
+    if sd.title_by_seed:
+        seeds = ("<p class='sub'>What a seed is worth (the other teams in the order they finished): "
+                 + ", ".join(f"seed {s} <b>{p:.1%}</b>" for s, p in sd.title_by_seed.items()) + ".</p>")
+    first = ""
+    if sd.first_round:
+        first = ("<p class='sub'>Without a bye your first game is against: "
+                 + "; ".join(f"{_e(n)} ({share:.0%} of seasons, you win {pw:.0%})" for n, share, pw in sd.first_round)
+                 + ".</p>")
+    weeks = ""
+    if sd.week_value:
+        weeks = (f"<p class='sub'>What {sd.points:.0f} more points from your lineup are worth in each week, in points of "
+                 "title odds: " + ", ".join(f"week {k} <b>{v * 100:+.1f}</b>" for k, v in sorted(sd.week_value.items()))
+                 + ". A week where a bye or the bracket makes your points count for less is a week to rest a "
+                 "risky stream, not to chase.</p>")
+    return (
+        "<details open><summary>Your seed</summary>" + head
+        + '<div class="scroll"><table><thead><tr><th>Week</th><th class="unit">Opponent</th><th>Win</th>'
+        "<th>Bye if W</th><th>if L</th><th>Title if W</th><th>if L</th><th>Swing</th></tr></thead>"
+        f"<tbody>{games}</tbody></table></div>" + seeds + first + weeks
+        + f'<p class="sub">From {sd.n_sims:,} simulated seasons; each game is flipped with everything else as it fell.</p>'
+        "</details>")
+
+
+def _unit_table(report: MatchupReport) -> str:
+    """Defences and kickers by playoff week, yours beside the best on the wire."""
+    t = getattr(report, "unit_table", None)
+    if not t:
+        return ""
+    weeks = t["weeks"]
+    head = "".join(f"<th>Wk {k}</th>" for k in weeks)
+    wts = t["weights"]
+    top = max(wts.values()) if wts and max(wts.values()) > 0 else 0.0
+    blocks = []
+    for pos, label in (("DST", "Defences"), ("K", "Kickers")):
+        rows = []
+        for r in sorted((r for r in t["rows"] if r["pos"] == pos), key=lambda r: (not r["mine"], -r["score"])):
+            cells = "".join(("<td><b>%.1f</b></td>" if k in r["best"] else "<td>%.1f</td>") % v
+                            for k, v in zip(weeks, r["levels"]))
+            own = f"{r['rostered']:.0f}%" if r["rostered"] is not None else "&ndash;"
+            tag = " <span class='opp'>(yours)</span>" if r["mine"] else ""
+            rows.append(f"<tr><td class='unit'>{_e(r['name'])}{tag}</td><td>{own}</td>{cells}<td>{r['score']:.1f}</td></tr>")
+        if rows:
+            blocks.append(f"<p class='sub'><strong>{label}</strong></p><div class='scroll'><table><thead><tr>"
+                          f"<th class='unit'>Unit</th><th>Owned</th>{head}<th>Weighted</th></tr></thead>"
+                          f"<tbody>{''.join(rows)}</tbody></table></div>")
+    if not blocks:
+        return ""
+    weight = (" Weighted by what a point is worth in each week to your title odds ("
+              + ", ".join(f"week {k} {v / top:.0%}" for k, v in wts.items()) + " of the best week).") if top else ""
+    return ("<h3>Playoff weeks: defences and kickers</h3>"
+            '<p class="sub">Each free agent\'s projected points for the playoff weeks (season level times that week\'s '
+            "schedule), yours first. Bold is the best on the wire for that week: a unit that is only good in one "
+            "week is a stream for that week, not a stash." + _e(weight) + " Projections three weeks out are "
+            "rough: trust the order more than the gaps.</p>" + "".join(blocks))
 
 
 def _stakes(report: MatchupReport) -> str:

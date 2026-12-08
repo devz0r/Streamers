@@ -594,3 +594,45 @@ def test_a_backup_quarterback_plays_to_his_offence_not_to_his_starter():
     finally:
         projections.IMPLIED.clear()
         projections.IMPLIED.update(saved)
+
+
+def test_seeding_for_a_team_that_is_in(cfg):
+    snap = _league([1.6, 1.0, 0.9, 0.8, 1.0, 0.95])
+    snap.rules["playoff_teams"] = 6                     # 8 slots: seeds 1-2 get a bye
+    snap.week = 9
+    m = SeasonModel(snap, cfg, n_sims=1500)
+    sd = m.seeding("0")
+    assert sd.byes == 2
+    assert sum(sd.seed_odds.values()) == pytest.approx(sd.p_playoffs)
+    assert sd.p_bye == pytest.approx(sd.seed_odds[1] + sd.seed_odds[2])
+    assert [g.week for g in sd.games] == [9, 10]
+    g = sd.games[0]
+    assert g.bye_win >= g.bye_loss and g.title_win >= g.title_loss
+    # A bye seed is worth more than a first-round seed, all else as it fell.
+    assert sd.title_by_seed[1] > sd.title_by_seed[3]
+    assert set(sd.week_value) == set(range(9, 14))
+    assert all(share > 0 and 0 <= pw <= 1 for _n, share, pw in sd.first_round)
+
+
+def test_points_in_a_week_you_have_a_bye_are_worth_nothing(cfg):
+    snap = _league([3.0, 1.0, 0.9, 0.8, 1.0, 0.95])     # far the best: the 1 seed nearly always
+    snap.rules["playoff_teams"] = 6
+    snap.week = 10
+    m = SeasonModel(snap, cfg, n_sims=1500)
+    wv = m.week_values("0", points=10.0)
+    assert m.seeding("0").p_bye > 0.95
+    assert abs(wv[11]) < 0.01 and wv[12] > wv[11]
+
+
+def test_seed_card_renders(cfg):
+    from streamer.roster.page import _seeding
+
+    snap = _league([1.6, 1.0, 0.9, 0.8, 1.0, 0.95])
+    snap.rules["playoff_teams"] = 6
+    snap.week = 10
+
+    class R:
+        seeding = SeasonModel(snap, cfg, n_sims=500).seeding("0")
+
+    html = _seeding(R())
+    assert "Your seed" in html and "Bye if W" in html and "week 13" in html

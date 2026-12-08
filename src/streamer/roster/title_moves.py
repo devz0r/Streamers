@@ -400,6 +400,7 @@ class TitleEngine:
         # Defences and kickers for the playoff weeks: streamed week to week,
         # but one with soft opponents in the playoffs can be worth a bench
         # spot now. The best few by their level over those weeks.
+        self.week_weights: dict[int, float] = {}
         self.playoff_units = self._playoff_units(snapshot)
         self.candidates.extend(self.playoff_units)
         self.n_drops = drops
@@ -432,6 +433,17 @@ class TitleEngine:
         else:
             self.base_won = (base_odds.champion == self.mine).astype(float)
         self.base = float(self.base_won.mean())
+        if self.base_playoffs > 0.0:
+            try:
+                self.week_weights = self.model.week_values(me.team_id)
+            except Exception:  # noqa: BLE001 - the flat average still ranks them
+                self.week_weights = {}
+            weeks = self._playoff_weeks(snapshot)
+            if self.playoff_units and any(self.week_weights.get(k, 0.0) > 0 for k in weeks):
+                kept = {u.player_id for u in self._rank_units(self.playoff_units, weeks, self.week_weights)}
+                gone = {u.player_id for u in self.playoff_units} - kept
+                self.candidates = [p for p in self.candidates if p.player_id not in gone]
+                self.playoff_units = [u for u in self.playoff_units if u.player_id in kept]
         if not self._hold_units_now(snapshot, cfg, self.base_playoffs):
             gone = {u.player_id for u in self.playoff_units}
             self.candidates = [p for p in self.candidates if p.player_id not in gone]
@@ -508,25 +520,75 @@ class TitleEngine:
         return int(snapshot.week) >= from_week or p_playoffs >= float(conf.get("sure_of_playoffs", 0.95))
 
     @staticmethod
-    def _playoff_units(snapshot: LeagueSnapshot) -> list[PlayerRow]:
-        """The free-agent defences and kickers with the best playoff weeks:
-        season value times each week's schedule factor, averaged over the
-        weeks after the regular season."""
+    def _playoff_weeks(snapshot: LeagueSnapshot) -> list[int]:
         rules = snapshot.rules or {}
         reg = int(rules.get("regular_season_weeks") or 14)
         rounds = max(int(np.ceil(np.log2(max(int(rules.get("playoff_teams") or 4), 2)))), 1)
-        weeks = range(reg + 1, reg + 1 + rounds * max(int(rules.get("playoff_round_weeks") or 1), 1))
+        return list(range(reg + 1, reg + 1 + rounds * max(int(rules.get("playoff_round_weeks") or 1), 1)))
 
-        def late(p: PlayerRow) -> float:
-            sched = p.schedule or {}
-            return float(p.ros_value or 0.0) * float(np.mean([sched.get(w, sched.get(str(w), 1.0)) for w in weeks]))
+    @staticmethod
+    def _level(p: PlayerRow, week: int) -> float:
+        sched = p.schedule or {}
+        return float(p.ros_value or 0.0) * float(sched.get(week, sched.get(str(week), 1.0)))
 
-        out = []
+    @staticmethod
+    def _late(p: PlayerRow, weeks: list[int], weights: dict[int, float] | None = None) -> float:
+        """Season value times each playoff week's schedule factor, averaged
+        over the weeks (by what a point in each is worth, when that is known)."""
+        w = np.array([max((weights or {}).get(k, 0.0), 0.0) for k in weeks])
+        w = w if w.sum() > 0 else np.ones(len(weeks))
+        return float(np.average([TitleEngine._level(p, k) for k in weeks], weights=w))
+
+    @staticmethod
+    def _playoff_units(snapshot: LeagueSnapshot) -> list[PlayerRow]:
+        """The free-agent defences and kickers with the best playoff weeks:
+        the best few by their level over those weeks, plus the best for each
+        single week (one that is only good in week 17 is a week-17 stream).
+        ``_rank_units`` trims them once the weeks' values are known."""
+        weeks = TitleEngine._playoff_weeks(snapshot)
+        out: list[PlayerRow] = []
         for pos, n in UNITS_EACH.items():
             pool = [p for p in snapshot.free_agents if p.position == pos and p.team and p.ros_value is not None
                     and p.schedule]
-            out.extend(sorted(pool, key=lambda p: -late(p))[:n])
+            picked = sorted(pool, key=lambda p: -TitleEngine._late(p, weeks))[:n]
+            picked += [max(pool, key=lambda p, k=k: TitleEngine._level(p, k)) for k in weeks if pool]
+            out.extend({p.player_id: p for p in picked}.values())
         return out
+
+    @staticmethod
+    def _rank_units(units: list[PlayerRow], weeks: list[int], weights: dict[int, float]) -> list[PlayerRow]:
+        """The units to price: per position the best few by the weeks' values
+        (a point in week 16 or 17 is worth about twice one in week 15, none if
+        you have a bye), and the best for each of the two most valuable weeks."""
+        out: list[PlayerRow] = []
+        top = sorted(weeks, key=lambda k: -weights.get(k, 0.0))[:2]
+        for pos, n in UNITS_EACH.items():
+            pool = [p for p in units if p.position == pos]
+            picked = sorted(pool, key=lambda p: -TitleEngine._late(p, weeks, weights))[:n]
+            picked += [max(pool, key=lambda p, k=k: TitleEngine._level(p, k)) for k in top if pool]
+            out.extend({p.player_id: p for p in picked}.values())
+        return out
+
+    def unit_table(self, snapshot: LeagueSnapshot, per: int = 5) -> dict | None:
+        """Defences and kickers by playoff week, yours beside the best on the
+        wire, for the D/ST & K tab; None when there is nothing to show."""
+        weeks = self._playoff_weeks(snapshot)
+        me = snapshot.my_team
+        rows = []
+        for pos in UNITS_EACH:
+            mine = [p for p in me.roster if p.position == pos and p.schedule and p.ros_value is not None]
+            wire = [p for p in snapshot.free_agents if p.position == pos and p.team and p.schedule
+                    and p.ros_value is not None]
+            best = {k: max(wire, key=lambda p, k=k: self._level(p, k)).player_id for k in weeks if wire}
+            keep = sorted(wire, key=lambda p: -self._late(p, weeks, self.week_weights))[:per]
+            keep += [p for p in wire if p.player_id in best.values() and p not in keep]
+            for p in mine + keep:
+                rows.append({"pos": pos, "name": p.name, "team": p.team, "mine": p in mine,
+                             "rostered": p.percent_owned,
+                             "levels": [self._level(p, k) for k in weeks],
+                             "score": self._late(p, weeks, self.week_weights),
+                             "best": [k for k in weeks if best.get(k) == p.player_id]})
+        return {"weeks": weeks, "weights": {k: self.week_weights.get(k, 0.0) for k in weeks}, "rows": rows} if rows else None
 
     @staticmethod
     def _upside_candidates(snapshot: LeagueSnapshot, pool: list[PlayerRow]) -> dict[str, str]:

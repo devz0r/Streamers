@@ -43,6 +43,8 @@ class MatchupReport:
     #: league structure has not been read).
     stakes: object | None = None
     path: object | None = None          # season.PlayoffPath, for a team that needs one
+    seeding: object | None = None       # season.Seeding, once you are in with games left
+    unit_table: dict | None = None      # TitleEngine.unit_table: D/ST and K by playoff week
     objective: str = "title"            # title_moves objective: "wins" in spoiler mode
     unit_drift: dict | None = None      # unit_drift.load: each D/ST's and kicker's first and latest reading of the week
     #: How the projections have done, graded on results (a Scorecard).

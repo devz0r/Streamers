@@ -436,3 +436,41 @@ def test_rivals_chase_a_breakout_back_far_more_than_a_quarterback():
     assert rb == pytest.approx(0.9 * CLAIM_INTEREST_BY_POS["RB"]) and qb < rb / 5
     teams = len(snap.teams)
     assert 1 - (1 - qb) ** (teams - 1) < 0.1                            # a quarterback's breakout is rarely claimed
+
+
+def test_playoff_units_are_ranked_by_what_each_week_is_worth():
+    """A defence good only in the week that counts beats a flat average."""
+    early, late, flat = _fa("early", "DST", 8.0), _fa("late", "DST", 8.0), _fa("flat", "DST", 8.0)
+    early.schedule = {11: 1.5, 12: 0.8}
+    late.schedule = {11: 0.8, 12: 1.4}
+    flat.schedule = {11: 1.12, 12: 1.12}
+    weeks = [11, 12]
+    assert TitleEngine._late(early, weeks) > TitleEngine._late(late, weeks)
+    bye = {11: 0.0, 12: 0.02}                           # a bye: week 11 counts for nothing
+    assert TitleEngine._late(late, weeks, bye) > TitleEngine._late(flat, weeks, bye) > TitleEngine._late(early, weeks, bye)
+    assert TitleEngine._late(early, weeks, {11: -0.01, 12: -0.01}) == TitleEngine._late(early, weeks)
+    others = [_fa(f"d{i}", "DST", 6.0) for i in range(4)]
+    for d in others:
+        d.schedule = {11: 1.0, 12: 1.0}
+    kept = [p.player_id for p in TitleEngine._rank_units([early, late, flat] + others, weeks, bye)]
+    assert kept[:2] == ["late", "flat"] and "early" in kept      # early is the best in week 11, still shown
+
+
+def test_unit_table_lists_yours_first_and_marks_each_weeks_best(cfg):
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    a, b = _fa("aD", "DST", 8.0), _fa("bD", "DST", 8.0)
+    a.schedule, b.schedule = {11: 1.3, 12: 0.7}, {11: 0.7, 12: 1.3}
+    _wire(snap, [a, b])
+    snap.week = 10
+    engine = TitleEngine(snap, cfg, n_sims=300, candidates=8)
+    t = engine.unit_table(snap)
+    rows = {r["name"]: r for r in t["rows"] if r["pos"] == "DST"}
+    assert rows["aD"]["best"] == [11] and rows["bD"]["best"] == [12]
+    assert t["weeks"] == [11, 12]
+    from streamer.roster.page import _unit_table
+
+    class R:
+        unit_table = t
+
+    html = _unit_table(R())
+    assert "Playoff weeks" in html and "<b>10.4</b>" in html

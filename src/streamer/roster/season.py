@@ -108,6 +108,38 @@ class PlayoffPath:
 
 
 @dataclass
+class SeedGame:
+    """One remaining regular-season game, for a team that has clinched: the
+    bye and title odds if it wins and if it loses it, all else as it fell."""
+
+    week: int
+    opponent: str
+    p_win: float
+    bye_win: float
+    bye_loss: float
+    title_win: float
+    title_loss: float
+
+
+@dataclass
+class Seeding:
+    """What is left to play for once a team is in: where it will seed, what a
+    seed and the bye are worth, what each remaining game and each week's
+    points are worth to its title odds."""
+
+    p_playoffs: float
+    p_bye: float
+    byes: int                                          # seeds that skip the first round
+    seed_odds: dict[int, float]
+    title_by_seed: dict[int, float] | None             # the other teams in the order they finished
+    games: list[SeedGame]
+    week_value: dict[int, float]                       # week -> title odds gained per ``points``
+    points: float
+    first_round: list[tuple[str, float, float]]        # (opponent, share of no-bye seasons, your win chance)
+    n_sims: int
+
+
+@dataclass
 class Stakes:
     """What each remaining game is worth to one team."""
 
@@ -914,6 +946,96 @@ class SeasonModel:
                    for k in np.unique(final)}
         return Stakes(games=games, by_wins=by_wins, p_playoffs=float(made0[i].mean()),
                       exp_wins=float(wins[i].mean()), n_sims=self.n)
+
+    def week_values(self, team_id: str, points: float = 5.0,
+                    override: dict[str, np.ndarray] | None = None) -> dict[int, float]:
+        """Title odds gained by ``points`` more points from the team's lineup
+        in one remaining week, the seasons otherwise as simulated: a week
+        counts for more when a title runs through it (a bye makes the first
+        playoff week count for nothing) and when the margin is thin."""
+        scores = self._scores(override)
+        i = self.team_index[team_id]
+        wins, pts, _res = self._regular_season(scores)
+        base = self._playoffs(scores, wins, pts)[2]
+        if base is None:
+            return {}
+        p0 = float(np.mean(base == i))
+        out = {}
+        for k, week in enumerate(self.weeks):
+            if week < int(self.snapshot.week):
+                continue
+            sc = scores.copy()
+            sc[i, :, k] += points
+            w2, p2, _r = self._regular_season(sc)
+            ch = self._playoffs(sc, w2, p2)[2]
+            out[int(week)] = float(np.mean(ch == i)) - p0
+        return out
+
+    def seeding(self, team_id: str, points: float = 5.0) -> Seeding | None:
+        """For a team that has clinched with games left: seed odds, the bye,
+        what each seed is worth, each remaining game and each week's points."""
+        scores = self._scores(None)
+        i = self.team_index[team_id]
+        n_t, n = len(self.teams), self.n
+        wins, pts, results = self._regular_season(scores)
+        made, byes, champ = self._playoffs(scores, wins, pts)
+        if champ is None:
+            return None
+        key = wins * 1e6 + pts
+        order = np.argsort(-key, axis=0)
+        p_teams = min(self.playoff_teams, n_t)
+        seeds = division_seeds(key, self.divisions, p_teams) if self.divisions is not None else order[:p_teams]
+        mine = np.where((seeds == i).any(axis=0), (seeds == i).argmax(axis=0) + 1, 0)
+        slots = 2 ** self.rounds
+        seed_odds = {s: float(np.mean(mine == s)) for s in range(1, p_teams + 1)}
+        games = []
+        for (week, ia, ib), res in sorted(results.items()):
+            if i not in (ia, ib) or week < int(self.snapshot.week):
+                continue
+            opp = ib if ia == i else ia
+            res_me = res if ia == i else 1.0 - res
+            out = {}
+            for forced in (1.0, 0.0):
+                w = wins.copy()
+                w[i] += forced - res_me
+                w[opp] -= forced - res_me
+                _m, b, c = self._playoffs(scores, w, pts)
+                out[forced] = (float(b[i].mean()), float(np.mean(c == i)))
+            games.append(SeedGame(week=int(week), opponent=self.teams[opp].name, p_win=float(res_me.mean()),
+                                  bye_win=out[1.0][0], bye_loss=out[0.0][0],
+                                  title_win=out[1.0][1], title_loss=out[0.0][1]))
+        by_seed = None
+        if self.divisions is None:
+            by_seed = {}
+            others = order.T[(order != i).T].reshape(n, n_t - 1).T
+            for s in range(1, p_teams + 1):
+                new = np.vstack([others[: s - 1], np.full((1, n), i, dtype=order.dtype), others[s - 1:]])
+                fake = np.zeros((n_t, n))
+                for pos in range(n_t):
+                    fake[new[pos], np.arange(n)] = n_t - pos
+                by_seed[s] = float(np.mean(self._playoffs(scores, fake, np.zeros_like(pts))[2] == i))
+        first = []
+        k0 = self.weeks.index(self.reg_weeks + 1) if (self.reg_weeks + 1) in self.weeks else None
+        if k0 is not None:
+            bracket = bracket_order(slots)
+            ks = [k for k in range(k0, k0 + self.round_weeks) if k < len(self.weeks)]
+            no_bye = (mine > slots - p_teams) & (mine <= p_teams) if p_teams < slots else (mine >= 1)
+            opp_seed = np.array([bracket[bracket.index(s) ^ 1] if 1 <= s <= slots else 0 for s in range(slots + 1)])
+            partner = opp_seed[np.clip(mine, 0, slots)]
+            ok = no_bye & (partner >= 1) & (partner <= p_teams)
+            if ok.any():
+                opp = np.where(ok, seeds[np.clip(partner - 1, 0, p_teams - 1), np.arange(n)], -1)
+                counts = np.bincount(opp[ok], minlength=n_t)
+                for j in np.argsort(-counts)[:4]:
+                    sel = ok & (opp == j)
+                    if sel.sum() < 0.03 * ok.sum():
+                        continue
+                    me_r = sum(scores[i, sel, k] for k in ks)
+                    th_r = sum(scores[j, sel, k] for k in ks)
+                    first.append((self.teams[j].name, float(sel.sum() / ok.sum()), float(np.mean(me_r > th_r))))
+        return Seeding(p_playoffs=float(made[i].mean()), p_bye=float(byes[i].mean()), byes=max(slots - p_teams, 0),
+                       seed_odds=seed_odds, title_by_seed=by_seed, games=games,
+                       week_value=self.week_values(team_id, points), points=points, first_round=first, n_sims=n)
 
     def path(self, team_id: str, top: int = 6, min_gain: float = 0.02) -> PlayoffPath | None:
         """The way into the playoffs for a team that needs one: P(playoffs)

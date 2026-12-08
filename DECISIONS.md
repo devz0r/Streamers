@@ -6117,3 +6117,26 @@ So the objective is right as it is: the title engine prices every move in title 
 2. **What a clinched team is shown.** The path card exists only for a team trying to get in. A clinched team needs the bye odds, what has to happen for it, the title odds by seed, and each week's worth.
 3. **Blocking the opponent** in an elimination week: the free agents that most raise *his* win chance against you, against what holding one costs you (often nothing: a bench player who never starts in the playoff weeks).
 4. **A finished week the platform has not counted** is simulated (with a note) until the standings catch up; at the week 14-15 turn that leaves the bracket uncertain on the page for a few hours when the scores already settle it.
+
+## Seeding card and playoff units weighted by week (week 14, 2026)
+
+Once a team is in (P(playoffs) at least 99%) with regular-season games left,
+the Season tab shows "Your seed": seed and bye odds; each remaining game
+flipped with everything else as it fell (bye and title odds if won and if
+lost); title odds with the team placed at each seed and the others in the
+order they finished; the likely first-round opponents without a bye; and what
+five more points are worth in each remaining week (`SeasonModel.seeding`,
+`SeasonModel.week_values`). On the Yahoo team after week 13 (20,000 seasons)
+those week values were +0.24, +1.08, +1.95 and +1.99 points of title odds for
+weeks 14-17: a point in week 16 or 17 is worth about twice one in week 15,
+which counts for nothing in the seasons with a bye.
+
+Free-agent defences and kickers held for the playoffs were picked by a flat
+average of the playoff weeks. They are now picked by those week values
+(`TitleEngine._rank_units`): the best few by the weighted level, plus the best
+for each of the two most valuable weeks, so a unit that is only good in week
+17 is still priced. The D/ST & K tab gains a table of each unit's projected
+points by playoff week, yours first, each week's best on the wire in bold
+(`TitleEngine.unit_table`), shown from the same point the units are held.
+Weeks with no positive value fall back to the flat average. Not graded: the
+pricing itself is unchanged, only which units reach it and the order shown.
