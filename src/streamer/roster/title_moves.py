@@ -99,6 +99,39 @@ UNITS_EACH = {"DST": 3, "K": 2}
 
 
 @dataclass
+class BlockedRival:
+    """One rival a block hurts this week."""
+
+    team: str
+    why: str                 # "your opponent" / how his game moves your odds
+    p_adds: float            # chance he would add the player this week if you do not
+    marginal: float          # your title odds lost if he gets him, over his next-best pickup
+    win_with: float          # his chance to win this week's game with him
+    win_without: float       # and without him (as he stands)
+
+
+@dataclass
+class Block:
+    """Holding a free agent this week so a rival whose game matters to you
+    cannot start him. ``value``: title odds the block is worth (each rival's
+    chance of adding him, times what his getting him costs you over his
+    next-best pickup); ``own``: what holding him does on your roster, after
+    the drop; ``net`` the two together, with the paired simulation noise."""
+
+    add: PlayerRow
+    drop: PlayerRow | None
+    rivals: list[BlockedRival]
+    value: float
+    own: float
+    noise: float
+    value_noise: float = 0.0
+
+    @property
+    def net(self) -> float:
+        return self.value + self.own
+
+
+@dataclass
 class TitleMove:
     add: PlayerRow
     drop: PlayerRow
@@ -158,6 +191,13 @@ class TitleMove:
 #: 4 of 4 at each position. ``CLAIM_INTEREST`` is every position together.
 CLAIM_INTEREST = 0.07
 CLAIM_INTEREST_BY_POS = {"QB": 0.01, "RB": 0.12, "WR": 0.09, "TE": 0.06}
+
+#: Free agents per rival screened as blocks (by what each adds to his lineup
+#: this week), the least he must gain (points) to be worth one, and the least
+#: a game must move your title odds for its other side to count as a rival.
+BLOCKS_EACH = 3
+BLOCK_MIN_GAIN = 1.0
+BLOCK_MIN_SWING = 0.005
 
 #: Pickups a team-week by phase, for teams that made the playoffs and teams
 #: that did not, on 1,865 real Sleeper leagues (scripts/playoff_activity.py,
@@ -412,8 +452,13 @@ class TitleEngine:
         self.playoff_units = self._playoff_units(snapshot)
         self.candidates.extend(self.playoff_units)
         self.n_drops = drops
+        # Blocks: free agents who would most lift a rival's lineup this week.
+        self._block_pool = self._block_candidates(snapshot)
         have = {p.player_id for p in self.candidates}
         also = [p for p in extra or [] if p.player_id not in have]
+        have |= {p.player_id for p in also}
+        also += [p for by in self._block_pool.values() for p, _g in by
+                 if p.player_id not in have and not have.add(p.player_id)]
         if model is not None:
             import copy
 
@@ -422,6 +467,8 @@ class TitleEngine:
             have = self.model.pid
             self.candidates = [p for p in self.candidates if p.player_id in have]
             self.playoff_units = [p for p in self.playoff_units if p.player_id in have]
+            self._block_pool = {t: [(p, g) for p, g in by if p.player_id in have]
+                                for t, by in self._block_pool.items()}
         else:
             self.model = SeasonModel(snapshot, cfg, n_sims=n_sims, seed=seed, extra_players=self.candidates + also)
         self.mine = self.model.team_index[me.team_id]
@@ -1049,6 +1096,142 @@ class TitleEngine:
         return out
 
     # -- the recommendation ----------------------------------------------
+    # -- blocks -----------------------------------------------------------
+    @staticmethod
+    def _block_candidates(snapshot: LeagueSnapshot) -> dict[str, list[tuple[PlayerRow, float]]]:
+        """Rival team id -> the free agents who would most raise his lineup's
+        projection this week (and by how much), best first. Only players whose
+        game has not kicked off; at most :data:`BLOCKS_EACH` a rival."""
+        from .waivers import best_lineup
+
+        slots = snapshot.starting_slots
+        key = lambda p: float(p.projection or 0.0)  # noqa: E731
+        fas = [p for p in snapshot.free_agents if p.team and not p.locked and p.actual_points is None
+               and (p.projection or 0.0) > 0.0 and not p.is_long_term_out]
+        pool: list[PlayerRow] = []
+        for pos in {p.position for p in fas}:
+            pool += sorted((p for p in fas if p.position == pos), key=lambda p: -key(p))[:6]
+        me = snapshot.my_team.team_id
+        out = {}
+        for t in snapshot.teams:
+            if t.team_id == me:
+                continue
+            active = [p for p in t.roster if not p.in_ir_slot]
+            _s, base = best_lineup(active, slots, key)
+            gains = []
+            for x in pool:
+                _s2, with_x = best_lineup(active + [x], slots, key)
+                if with_x - base >= BLOCK_MIN_GAIN:
+                    gains.append((x, with_x - base))
+            gains.sort(key=lambda g: -g[1])
+            if gains:
+                out[t.team_id] = gains[:BLOCKS_EACH + 1]        # one more: his next-best pickup
+        return out
+
+    def _rivals_this_week(self) -> list[tuple[int, int, str]]:
+        """(rival, his opponent, why) for each team whose game this week moves
+        your odds: your opponent, and in the regular season each team whose
+        loss is worth at least :data:`BLOCK_MIN_SWING` of your title odds."""
+        k = self.model.lag
+        week = int(self.model.weeks[k])
+        out = []
+        m = self.snapshot.matchup
+        if m is not None and m.opponent_team_id in self.model.team_index:
+            out.append((self.model.team_index[m.opponent_team_id], self.mine, "your opponent"))
+        if self.objective != "title":
+            return out
+        scores = self.model._scores(None)
+        wins, pts, results = self.model._regular_season(scores)
+        for (w, ia, ib), res in results.items():
+            if w != week or self.mine in (ia, ib):
+                continue
+            title = {}
+            for a_wins in (1.0, 0.0):
+                x = wins.copy()
+                x[ia] += a_wins - res
+                x[ib] -= a_wins - res
+                title[a_wins] = float(np.mean(self.model._playoffs(scores, x, pts)[2] == self.mine))
+            for r, o, lose, win in ((ia, ib, title[0.0], title[1.0]), (ib, ia, title[1.0], title[0.0])):
+                if lose - win >= BLOCK_MIN_SWING:
+                    out.append((r, o, f"your title odds are {lose:.1%} if he loses this week, {win:.1%} if he wins"))
+        return out
+
+    def blocks(self, top: int = 3) -> list[Block]:
+        """Free agents worth holding this week so that a rival whose game
+        matters to you cannot start them. Each rival is scored with the
+        player for this week only, on the same seasons; what that costs you
+        is counted over the pickup he would make instead (his next-best), and
+        weighed by the chance he adds anyone at all. A waiver claim ahead of
+        yours in the order blocks nothing. Only blocks whose net clears twice
+        the simulation's noise are returned."""
+        k = self.model.lag
+        if k + 1 > len(self.model.weeks):
+            return []
+        worth = self.worth_mean()
+        scale = self._rate_scale(k - 1).mean(axis=0)
+        weeks = max(int(self.snapshot.week) - 1, 1)
+        found: dict[str, tuple[PlayerRow, list[BlockedRival], np.ndarray]] = {}
+        #: Every rival and pickup screened, worth it or not: what the page
+        #: shows when no block clears the noise.
+        self.block_screen: list[dict] = []
+        for r, o, why in self._rivals_this_week():
+            team = self.snapshot.teams[r]
+            by = [(x, g) for x, g in self._block_pool.get(team.team_id, []) if x.player_id in self.model.pid]
+            if not by:
+                self.block_screen.append({"team": team.name, "why": why, "player": None})
+                continue
+            ids = [p.player_id for p in team.roster]
+            # Against his scores as he stands, scored the same way (his own
+            # place in the order, his settled week), so only the player differs.
+            as_is = self._rival_as_is(team)
+            base = self._outcome({team.team_id: as_is})
+            effects = {}
+            for x, _g in by:
+                with_x = self.model.team_scores(ids + [x.player_id], available_from={x.player_id: k},
+                                                gone_from={x.player_id: k + 1}, owner=team.team_id)
+                effects[x.player_id] = (base - self._outcome({team.team_id: with_x}), with_x)
+            sc0 = self.model._scores({team.team_id: as_is})
+            p_win0 = float(np.mean(sc0[r, :, k] > sc0[o, :, k]))
+            active = 0.6 if team.acquisitions is None else float(np.clip(team.acquisitions / weeks, 0.3, 1.0))
+            p_adds = float(min(active * CLAIM_IF_STARTS * scale[r], 1.0))
+            for x, _g in by[:BLOCKS_EACH]:
+                eff, with_x = effects[x.player_id]
+                rest = [e for pid, (e, _w) in effects.items() if pid != x.player_id]
+                nxt = max(rest, key=lambda e: float(e.mean())) if rest else np.zeros_like(eff)
+                marginal = eff - nxt if float(nxt.mean()) > 0 else eff
+                ahead = x.on_waivers is not False and self.ranks[r] < self.rank
+                p = 0.0 if ahead else p_adds
+                n = math.sqrt(len(eff))
+                self.block_screen.append({"team": team.name, "why": why, "player": x, "cost": float(eff.mean()),
+                                          "cost_se": float(eff.std() / n), "marginal": float(marginal.mean()),
+                                          "marginal_se": float(marginal.std() / n), "p_adds": p_adds,
+                                          "ahead": ahead})
+                if p <= 0.0 or float(marginal.mean()) <= 0.0:
+                    continue
+                sc1 = self.model._scores({team.team_id: with_x})
+                riv = BlockedRival(team=team.name, why=why, p_adds=p, marginal=float(marginal.mean()),
+                                   win_with=float(np.mean(sc1[r, :, k] > sc1[o, :, k])), win_without=p_win0)
+                prev = found.get(x.player_id)
+                found[x.player_id] = (x, (prev[1] if prev else []) + [riv],
+                                      (prev[2] if prev else 0.0) + p * marginal)
+        out = []
+        for x, rivals, value in found.values():
+            ways = [(y, self.value_now(x, y, per_sim=True))
+                    for y in drop_candidates(self.me.roster, x, self.n_drops, worth, position_limits(self.snapshot))]
+            if not ways:
+                continue
+            y, won = max(ways, key=lambda t: float(t[1].mean()))
+            own = won - self.base_won
+            total = value + own
+            noise = float(total.std() / math.sqrt(len(total)))
+            v_noise = float(value.std() / math.sqrt(len(value)))
+            b = Block(add=x, drop=y, rivals=rivals, value=float(value.mean()), own=float(own.mean()), noise=noise,
+                      value_noise=v_noise)
+            if b.net > 2.0 * noise and b.value > 2.0 * v_noise:
+                out.append(b)
+        out.sort(key=lambda b: -b.net)
+        return out[:top]
+
     def moves(self, n: int = 5) -> list[TitleMove]:
         out: list[TitleMove] = []
         #: Upside plays priced and found not worth a move: (player, gain, why

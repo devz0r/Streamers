@@ -43,6 +43,8 @@ class MatchupReport:
     #: league structure has not been read).
     stakes: object | None = None
     path: object | None = None          # season.PlayoffPath, for a team that needs one
+    blocks: list | None = None          # TitleEngine.blocks: free agents worth holding against a rival
+    block_screen: list | None = None    # every rival and pickup the block screen looked at
     seeding: object | None = None       # season.Seeding, once you are in with games left
     unit_table: dict | None = None      # TitleEngine.unit_table: D/ST and K by playoff week
     objective: str = "title"            # title_moves objective: "wins" in spoiler mode

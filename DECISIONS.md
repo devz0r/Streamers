@@ -6159,3 +6159,30 @@ Yahoo team in week 14, Jacoby Brissett's claim risk went from 12% to 9% and
 the priority cost from 0.1 to 0.0 points of title odds; the moves and their
 order did not change. Not graded on its own: the rates are measured, and the
 waiver head-to-head after week 14 covers the claim model as a whole.
+
+## Blocks this week (week 14, 2026)
+
+A pickup used to be priced on your roster alone: holding a free agent so a
+rival cannot start him earned nothing, apart from a breakout a rival would
+claim. `TitleEngine.blocks` prices that. The rivals: your opponent, and in the
+regular season every team whose result this week moves your title odds by at
+least half a point (`BLOCK_MIN_SWING`; his game flipped with everything else
+as it fell). For each, the free agents who would most raise his lineup's
+projection this week (`BLOCKS_EACH`, at least `BLOCK_MIN_GAIN` points) are
+simulated with the season and scored on his roster for this week only. The
+block is worth the chance he adds someone this week (his activity, the claim
+rate for a starter, how live he is) times what his getting the player costs
+you over his next-best pickup, on the same seasons. A waiver claim ahead of
+yours in the order blocks nothing. With the best drop it is a card on the
+Waivers tab only when the block and the whole move each clear twice their
+noise; otherwise the card lists what was screened.
+
+The simulation already lets every team stream a fill-in from the wire (its
+second-best free agent at a position, the best defence and kicker with a
+streaming premium), so a pickup counts only for what he adds over that:
+kickers and most defences add almost nothing, and two similar free agents
+cancel. On the Yahoo team in week 14 the rivals were CMOM (your opponent),
+Dak Around (title odds 27.1% if they lose, 17.9% if they win), Near Ja'marr
+and I'M FREE OF BO NIX; no block cleared the noise -- Dak Around's best
+pickups, the Seahawks and Browns defences, cost you nothing measurable.
+Not graded: the parts (the season simulation, the claim rates) are.

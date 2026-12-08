@@ -228,7 +228,7 @@ def team_sections(
     waivers = []
     if report.title_moves is not None:
         waivers.append(_tonight(report))
-        waivers.append(_title_moves(report) + _plans(report))
+        waivers.append(_title_moves(report) + _blocks(report) + _plans(report))
         stream_moves = [m for m in moves if m.add.position in ("DST", "K")]
     else:
         stream_moves = moves
@@ -1338,6 +1338,65 @@ def _path(report: MatchupReport) -> str:
         f" That is a floor: the seasons are simulated with the points you really scored, so winning out is credited"
         f" with the wins but not the extra points that win the tiebreak (total points break ties here).</p>"
         + root + "</details>")
+
+
+def _blocks(report: MatchupReport) -> str:
+    """Free agents worth holding this week so a rival whose game matters to
+    you cannot start them -- and, when none is, what was checked."""
+    screen = getattr(report, "block_screen", None)
+    if not screen:
+        return ""
+    words = _SPOILER_WORDS if getattr(report, "objective", "title") == "wins" else ()
+
+    def say(text: str) -> str:
+        for a, b in words:
+            text = text.replace(a, b)
+        return text
+
+    cards = []
+    for b in getattr(report, "blocks", None) or []:
+        who = "; ".join(
+            f"{_e(r.team)} ({_e(r.why)}): {r.p_adds:.0%} chance he adds someone this week; with "
+            f"{_e(b.add.name)} he wins {r.win_with:.0%} instead of {r.win_without:.0%}, which costs you "
+            f"{r.marginal * 100:.1f} over his next-best pickup" for r in b.rivals)
+        drop = f" &middot; drop {_e(b.drop.name)}" if b.drop is not None else ""
+        cards.append(
+            f"<div class='card'><p><b>{_e(b.add.name)}</b> <span class='opp'>{pos_chip(b.add.position)} "
+            f"{_e(b.add.team or '')}{drop}</span> <b>{b.net * 100:+.1f}</b></p>"
+            f"<p class='sub'>Block worth {b.value * 100:+.1f}, holding him on your roster {b.own * 100:+.1f} "
+            f"(&plusmn;{2 * b.noise * 100:.1f}). {who}. For this week only: drop him after the games if he is "
+            "no use to you.</p></div>")
+    rows = []
+    for r in screen:
+        x = r.get("player")
+        if x is None:
+            rows.append(f"<tr><td class='unit'>{_e(r['team'])}</td><td colspan='4'>no free agent lifts his "
+                        "lineup by a point this week</td></tr>")
+            continue
+        se, mse = r.get("cost_se", 0.0), r.get("marginal_se", 0.0)
+        tiny = abs(r["cost"]) <= 2 * se
+        note = ("no measurable effect" if tiny else "ahead of you on waivers" if r["ahead"] else
+                f"{r['marginal'] * 100:+.2f} over his next best" if r["marginal"] > 2 * mse
+                else "his next best is as good")
+        cost = "&asymp;0" if tiny else f"{r['cost'] * 100:.2f}"
+        rows.append(f"<tr><td class='unit'>{_e(r['team'])}</td><td class='unit'>{_e(x.name)} "
+                    f"{pos_chip(x.position)}</td><td>{cost}</td><td>{r['p_adds']:.0%}</td>"
+                    f"<td>{_e(note)}</td></tr>")
+    why = "; ".join(dict.fromkeys(f"{_e(r['team'])}: {_e(r['why'])}" for r in screen))
+    return say(
+        "<details" + (" open" if cards else "") + "><summary>Blocks this week"
+        + ("" if cards else ": none worth a roster spot") + "</summary>"
+        '<p class="sub">Free agents you could hold so a rival whose game matters to you cannot start them. '
+        f"The rivals: {why}. Each is scored with the player for this week only, on the same simulated seasons; "
+        "what that costs you counts only over the pickup he would make instead, times the chance he adds "
+        "anyone at all. A waiver claim ahead of yours in the order blocks nothing. Shown as a move only when it "
+        "clears twice the simulation's noise.</p>" + "".join(cards)
+        + '<div class="scroll"><table><thead><tr><th class="unit">Rival</th><th class="unit">His best pickup</th>'
+        "<th>Costs you</th><th>He adds</th><th>Block</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table></div>"
+        "<p class='sub'>Costs you: points of title odds you lose if he starts that player this week (&asymp;0: inside "
+        "the simulation's noise; the simulation already lets every team stream a defence, kicker or fill-in "
+        "from the wire, so a pickup counts only for what he adds over that).</p></details>")
 
 
 def _seeding(report: MatchupReport) -> str:

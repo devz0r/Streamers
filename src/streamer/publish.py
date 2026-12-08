@@ -1341,6 +1341,11 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
             except Exception as exc:  # noqa: BLE001 - a bonus note
                 log.warning("unit drift for %s skipped: %s", name, exc)
             try:
+                report.blocks = engine.blocks()
+                report.block_screen = getattr(engine, "block_screen", None)
+            except Exception as exc:  # noqa: BLE001 - a bonus card
+                log.warning("blocks for %s skipped: %s", name, exc)
+            try:
                 if engine.base_playoffs >= 0.99 and report.stakes is not None and report.stakes.games:
                     report.seeding = engine.model.seeding(snap.my_team.team_id)
             except Exception as exc:  # noqa: BLE001 - a bonus card

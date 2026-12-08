@@ -495,3 +495,77 @@ def test_rivals_out_of_the_playoffs_all_but_stop_claiming_in_the_playoff_weeks(c
     first = engine._claimant(rb, np.zeros(engine.model.n, int))
     assert (late >= 0).mean() < (first >= 0).mean()
     assert np.isin(late[late >= 0], [4, 5]).mean() < np.isin(first[first >= 0], [4, 5]).mean()
+
+
+def _blocking_league(stud_values, week=None):
+    from streamer.league.model import Matchup
+
+    snap = _league([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+    if week is not None:
+        snap.week = week
+    week = int(snap.week)
+    opp = next(b if a == "0" else a for w, a, b in snap.rules["schedule"] if w == week and "0" in (a, b))
+    snap.matchup = Matchup(week=week, my_team_id="0", opponent_team_id=opp)
+    if week > 3:
+        # You, your opponent and one more level for the last two playoff
+        # spots: this game decides which of you is out.
+        played = week - 1                                # as the platform counts games
+        others = iter([played - 1, played - 3, played // 2 + 1, 1])
+        for t in snap.teams:
+            t.wins = played // 2 + 1 if t.team_id in ("0", opp) else next(others)
+            t.losses = played - t.wins
+            t.points_for = 100.0 * t.wins
+    studs = [_fa(f"stud{i}", "TE", v) for i, v in enumerate(stud_values)]
+    # Ordinary tight ends too: the wire level is a free agent's second best,
+    # so a lone stud would be every team's weekly stream.
+    _wire(snap, studs + [_fa(f"te{i}", "TE", 5.0) for i in range(3)])
+    for t in snap.teams:
+        t.waiver_rank = 1 if t.team_id == "0" else 2
+    return snap, opp
+
+
+def test_a_free_agent_who_would_swing_your_opponents_week_is_worth_blocking(cfg):
+    snap, opp = _blocking_league([60.0], week=10)          # the last regular-season week
+    engine = TitleEngine(snap, cfg, n_sims=6000, candidates=4, confirm=False)
+    blocks = engine.blocks()
+    stud = next(b for b in blocks if b.add.player_id == "stud0")
+    r = stud.rivals[0]
+    assert r.why == "your opponent" and r.win_with > r.win_without + 0.1
+    assert stud.value > 0.0 and 0.0 < r.p_adds <= 1.0
+    assert any(s["player"] is not None and s["player"].player_id == "stud0" for s in engine.block_screen)
+
+
+def test_no_block_when_his_next_best_pickup_is_as_good(cfg):
+    snap, opp = _blocking_league([60.0, 60.0], week=10)
+    engine = TitleEngine(snap, cfg, n_sims=6000, candidates=4, confirm=False)
+    blocks = engine.blocks()
+    rows = [s for s in engine.block_screen if s.get("player") is not None and s["team"] == f"Team {opp}"]
+    assert len(rows) == 2
+    assert max(abs(s["marginal"]) for s in rows) < 0.01
+    assert not any(r.team == f"Team {opp}" for b in blocks for r in b.rivals)
+
+
+def test_a_waiver_claim_ahead_of_yours_blocks_nothing(cfg):
+    snap, opp = _blocking_league([60.0], week=10)
+    for t in snap.teams:
+        t.waiver_rank = 1 if t.team_id == opp else 5
+    next(p for p in snap.free_agents if p.player_id == "stud0").on_waivers = True
+    engine = TitleEngine(snap, cfg, n_sims=2000, candidates=4, confirm=False)
+    blocks = engine.blocks()
+    assert not any(r.team == f"Team {opp}" for b in blocks for r in b.rivals)
+    assert any(s.get("ahead") and s["player"].player_id == "stud0" for s in engine.block_screen
+               if s["team"] == f"Team {opp}")
+
+
+def test_blocks_card_says_what_was_checked_when_nothing_passes():
+    from streamer.roster.page import _blocks
+
+    class R:
+        objective = "title"
+        blocks = []
+        block_screen = [{"team": "Dak", "why": "your title odds are 27.6% if he loses", "player": _fa("sea", "DST", 7.0),
+                         "cost": 0.003, "marginal": 0.0003, "p_adds": 0.4, "ahead": False},
+                        {"team": "Near", "why": "x", "player": None}]
+
+    html = _blocks(R())
+    assert "none worth a roster spot" in html and "Dak" in html and "no free agent lifts" in html
