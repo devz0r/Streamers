@@ -157,9 +157,17 @@ def week_scores(points_by_snapshot: dict[int, dict[str, float]]) -> dict[int, di
     snapshots carry: the snapshot taken in week w+1 counts week w, so week w's
     score is its points-for less the previous snapshot's. Only weeks with both
     snapshots are returned."""
-    return {w: {t: pts - points_by_snapshot[w].get(t, np.nan) for t, pts in points_by_snapshot[w + 1].items()
-                if t in points_by_snapshot[w]}
-            for w in sorted(points_by_snapshot) if w + 1 in points_by_snapshot}
+    # A total that did not move scored nothing that week: the platform had not
+    # counted the games yet (week 13, 2026), so it is no score, not a zero.
+    out = {}
+    for w in sorted(points_by_snapshot):
+        if w + 1 not in points_by_snapshot:
+            continue
+        got = {t: pts - points_by_snapshot[w][t] for t, pts in points_by_snapshot[w + 1].items()
+               if t in points_by_snapshot[w] and pts - points_by_snapshot[w][t] > 0}
+        if got:
+            out[w] = got
+    return out
 
 
 def first_kickoffs(cfg: Config, season: int) -> dict[int, datetime]:

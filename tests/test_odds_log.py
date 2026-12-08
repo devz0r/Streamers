@@ -131,3 +131,11 @@ def test_first_kickoffs_read_the_schedule_in_eastern_time(tmp_cfg):
                   "gametime": ["16:30", "12:30", "13:00"]}).to_parquet(tmp_cfg.raw_dir / "schedules.parquet")
     k = odds_log.first_kickoffs(tmp_cfg, 2026)
     assert k[12].isoformat() == "2026-11-26T17:30:00+00:00"           # 12:30 ET
+
+
+def test_a_week_the_platform_has_not_counted_is_no_score_not_zero():
+    from streamer.roster.odds_log import week_scores
+
+    pts = {12: {"1": 1000.0, "2": 900.0}, 13: {"1": 1118.0, "2": 1010.0}, 14: {"1": 1118.0, "2": 1010.0}}
+    got = week_scores(pts)
+    assert got == {12: {"1": 118.0, "2": 110.0}}                       # week 13 (unchanged at 14) is left out
