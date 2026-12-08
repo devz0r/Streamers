@@ -6140,3 +6140,22 @@ points by playoff week, yours first, each week's best on the wire in bold
 (`TitleEngine.unit_table`), shown from the same point the units are held.
 Weeks with no positive value fall back to the flat average. Not graded: the
 pricing itself is unchanged, only which units reach it and the order shown.
+
+## Live rivals: claim rates by phase and playoff status (week 14, 2026)
+
+Every rival used to claim a breakout at the same rate all season. On 1,865
+real Sleeper leagues (`scripts/playoff_activity.py`) teams that miss the
+playoffs make 1.27 pickups a team-week early, 0.80 in the last three
+regular-season weeks and 0.21 in the playoff weeks; teams that make them
+1.45, 1.18 and 0.85. Each rival's claim rate is now scaled by his phase's
+rate over the league's early-season average (`PICKUPS_BY_PHASE`), his group
+set by whether he makes the playoffs in each simulated season, and the phase
+by the week he would claim (the breakout's next week; this week's waivers for
+a claim now). It applies to the rival who lands a breakout you pass on
+(`_claimant`), to "chance another manager claims him this week"
+(`claim_odds`; the league's fitted rate is kept exact in the early season and
+scaled from there), and so to what your waiver priority is worth. On the
+Yahoo team in week 14, Jacoby Brissett's claim risk went from 12% to 9% and
+the priority cost from 0.1 to 0.0 points of title odds; the moves and their
+order did not change. Not graded on its own: the rates are measured, and the
+waiver head-to-head after week 14 covers the claim model as a whole.

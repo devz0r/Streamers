@@ -474,3 +474,24 @@ def test_unit_table_lists_yours_first_and_marks_each_weeks_best(cfg):
 
     html = _unit_table(R())
     assert "Playoff weeks" in html and "<b>10.4</b>" in html
+
+
+def test_rivals_out_of_the_playoffs_all_but_stop_claiming_in_the_playoff_weeks(cfg):
+    """Teams that miss the playoffs make 0.21 pickups a week in the playoff
+    weeks against 0.85 for teams still playing (1,865 Sleeper leagues)."""
+    snap = _league([1.0, 1.4, 1.3, 1.2, 0.5, 0.4])      # teams 4 and 5 all but out
+    snap.week = 9
+    engine = TitleEngine(snap, cfg, n_sims=400, candidates=4)
+    w = engine.model.weeks
+    in_playoffs = engine._rate_scale(w.index(10)).mean(axis=0)   # claims for week 11
+    early = engine._live["early"].mean(axis=1)              # what they would claim in September
+    assert in_playoffs[5] < 0.25 * in_playoffs[1]
+    assert in_playoffs[1] < early[1]
+    assert early[5] == pytest.approx(early[1], rel=0.2)
+    rb = _fa("rb", "RB", 9.0)
+    _wire(snap, [rb])
+    engine = TitleEngine(snap, cfg, n_sims=400, candidates=4)
+    late = engine._claimant(rb, np.full(engine.model.n, w.index(10)))
+    first = engine._claimant(rb, np.zeros(engine.model.n, int))
+    assert (late >= 0).mean() < (first >= 0).mean()
+    assert np.isin(late[late >= 0], [4, 5]).mean() < np.isin(first[first >= 0], [4, 5]).mean()

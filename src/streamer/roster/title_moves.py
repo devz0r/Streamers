@@ -159,6 +159,14 @@ class TitleMove:
 CLAIM_INTEREST = 0.07
 CLAIM_INTEREST_BY_POS = {"QB": 0.01, "RB": 0.12, "WR": 0.09, "TE": 0.06}
 
+#: Pickups a team-week by phase, for teams that made the playoffs and teams
+#: that did not, on 1,865 real Sleeper leagues (scripts/playoff_activity.py,
+#: DECISIONS.md "Live rivals"): early in the season, the last three
+#: regular-season weeks, and the playoff weeks. A rival's claim rate is
+#: scaled by his phase's rate over the early-season league average, his
+#: group set by whether he makes the playoffs in each simulated season.
+PICKUPS_BY_PHASE = {"early": (1.45, 1.27), "late": (1.18, 0.80), "playoffs": (0.85, 0.21)}
+
 
 #: Chance a rival puts in a claim this week for a free agent who would start
 #: for him / who is in the news (starting for an injured lead: on every
@@ -465,6 +473,7 @@ class TitleEngine:
         self.ranks[self.mine] = self.rank
         self._seed = seed
         self._claimant_cache: dict[str, np.ndarray] = {}
+        self._live = self._liveness()
         self._worth: dict[str, np.ndarray] | None = None
         self._stand_pat_cache: dict[tuple[str, str], np.ndarray] = {}
         self._repl: dict[str, float] | None = None
@@ -474,6 +483,43 @@ class TitleEngine:
 
     def market_value(self, p: PlayerRow) -> float:
         return float(self.market.get(p.player_id, p.ros_value or 0.0))
+
+    def _phase(self, week: int) -> str:
+        reg = int(self.model.reg_weeks)
+        return "playoffs" if week > reg else "late" if week > reg - 3 else "early"
+
+    def _liveness(self) -> dict[str, np.ndarray]:
+        """Phase -> (teams, sims) multiplier on each rival's claim rate: a
+        team that misses the playoffs in a season goes quiet late and all but
+        stops in the playoff weeks; one still playing keeps claiming."""
+        try:
+            sc = self.model._scores(None)
+            wins, pts, _r = self.model._regular_season(sc)
+            made = self.model._playoffs(sc, wins, pts)[0]
+        except Exception:  # noqa: BLE001 - every rival alike, as before
+            return {}
+        share = min(self.model.playoff_teams, self.n_teams) / max(self.n_teams, 1)
+        base = share * PICKUPS_BY_PHASE["early"][0] + (1 - share) * PICKUPS_BY_PHASE["early"][1]
+        return {ph: np.where(made, a, b) / base for ph, (a, b) in PICKUPS_BY_PHASE.items()}
+
+    def _rate_scale(self, week_idx: np.ndarray | int) -> np.ndarray:
+        """(sims, teams) multiplier for claims made after week index
+        ``week_idx`` (per simulation), for the next week's games: index
+        ``lag - 1`` is a claim on this week's waivers."""
+        n = self.model.n
+        if not self._live:
+            return np.ones((n, self.n_teams))
+        weeks = self.model.weeks
+        k = np.broadcast_to(np.asarray(week_idx), (n,))
+        cal = np.array(weeks)[np.clip(k + 1, 0, len(weeks) - 1)]
+        out = np.ones((n, self.n_teams))
+        reg = int(self.model.reg_weeks)
+        phase = np.where(cal > reg, "playoffs", np.where(cal > reg - 3, "late", "early"))
+        for ph, mult in self._live.items():
+            sel = phase == ph
+            if sel.any():
+                out[sel] = mult.T[sel]
+        return out
 
     def claim_odds(self, x: PlayerRow) -> tuple[float, float]:
         """(chance another manager claims him this week, chance one ahead of
@@ -490,19 +536,28 @@ class TitleEngine:
             # ones ahead of you get him first in proportion to their number.
             z = fit["intercept"] + fit["slope"] * float(x.percent_owned or 0.0) / 100.0
             anyone = 1.0 / (1.0 + math.exp(-z))
-            rivals = max(self.n_teams - 1, 1)
-            ahead = sum(1 for i in range(self.n_teams) if i != self.mine and self.ranks[i] < self.rank)
-            return anyone, anyone * ahead / rivals
+            # Measured over the season: each rival's share of it set so the
+            # early-season total is the fit, then scaled by how live he is now.
+            others = [i for i in range(self.n_teams) if i != self.mine]
+            if not others or anyone <= 0.0:
+                return 0.0, 0.0
+            now = self._rate_scale(self.model.lag - 1).mean(axis=0)
+            early = self._live["early"].mean(axis=1) if self._live else np.ones(self.n_teams)
+            c = -math.log(1.0 - min(anyone, 0.999)) / float(sum(early[i] for i in others))
+            none_all = math.exp(-c * float(sum(now[i] for i in others)))
+            none_ahead = math.exp(-c * float(sum(now[i] for i in others if self.ranks[i] < self.rank)))
+            return 1.0 - none_all, 1.0 - none_ahead
         weeks = max(int(self.snapshot.week) - 1, 1)
         news = any(s.startswith("next man up") for s in x.signals)
         slots = self.snapshot.starting_slots
         none_all = none_ahead = 1.0
+        scale = self._rate_scale(self.model.lag - 1).mean(axis=0)
         for i, t in enumerate(self.snapshot.teams):
             if i == self.mine:
                 continue
             active = 0.6 if t.acquisitions is None else float(np.clip(t.acquisitions / weeks, 0.3, 1.0))
             want = CLAIM_IF_STARTS if would_start(x, t.roster, slots) else CLAIM_IF_NEWS if news else CLAIM_OTHERWISE
-            p = active * want
+            p = min(active * want * float(scale[i]), 1.0)
             none_all *= 1.0 - p
             if self.ranks[i] < self.rank:
                 none_ahead *= 1.0 - p
@@ -707,21 +762,26 @@ class TitleEngine:
         return (wins[self.mine] - self._wins_now) / max(self._games_left, 1)
 
     # -- rivals on the wire ---------------------------------------------
-    def _claimant(self, add: PlayerRow) -> np.ndarray:
+    def _claimant(self, add: PlayerRow, week_idx: np.ndarray | int | None = None) -> np.ndarray:
         """Per simulation: the rival (team index) whose claim would win him on
         a breakout if you do not claim, or -1 when no rival claims. Each rival
         claims at the league's activity rate; among claimants the best waiver
         priority wins. Drawn per player (seeded by who he is), so the same
         rival does not land every breakout in a season."""
-        if add.player_id in self._claimant_cache:
-            return self._claimant_cache[add.player_id]
-        # Keyed on who he is, not where he sits in the player list.
+        k = self.model.lag - 1 if week_idx is None else week_idx
+        key = (add.player_id, np.asarray(k).tobytes())
+        if key in self._claimant_cache:
+            return self._claimant_cache[key]
+        # Keyed on who he is, not where he sits in the player list. The claim
+        # rate is each rival's in the week he would claim: lower for a team
+        # out of the playoffs in that season, near nil in the playoff weeks.
         rng = np.random.default_rng([self._seed, 7, zlib.crc32(str(add.player_id).encode())])
-        claims = rng.random((self.model.n, self.n_teams)) < league_activity(self.snapshot, add.position)
+        rate = league_activity(self.snapshot, add.position) * self._rate_scale(k)
+        claims = rng.random((self.model.n, self.n_teams)) < np.minimum(rate, 1.0)
         claims[:, self.mine] = False
         masked = np.where(claims, self.ranks[None, :], np.inf)
         who = np.where(claims.any(axis=1), masked.argmin(axis=1), -1)
-        self._claimant_cache[add.player_id] = who
+        self._claimant_cache[key] = who
         return who
 
     def _rival_scores(self, add: PlayerRow, joins_at: np.ndarray, gets: np.ndarray,
@@ -771,7 +831,7 @@ class TitleEngine:
         if key not in self._stand_pat_cache:
             k = self._breakout_week(add, drop)
             breaks = k <= len(self.model.weeks)
-            claimant = self._claimant(add)
+            claimant = self._claimant(add, k)
             rivals = self._rival_scores(add, k + 1, breaks, claimant)
             self._stand_pat_cache[key] = self._outcome(rivals or None)
         return self._stand_pat_cache[key]
@@ -847,7 +907,7 @@ class TitleEngine:
         roster = [p.player_id for p in self.me.roster]
         k = self._breakout_week(add, drop)
         breaks = k <= len(self.model.weeks)
-        claimant = self._claimant(add)
+        claimant = self._claimant(add, k)
         rival_rank = np.where(claimant >= 0, self.ranks[np.maximum(claimant, 0)], np.inf)
         got = breaks & (rank < rival_rank)
         joins = np.where(got, k + 1, 10_000)
@@ -938,8 +998,9 @@ class TitleEngine:
         x = best.add
         pat = self.stand_pat(x, best.drop)
         best.p_free, best.p_base = self.base, float(pat.mean())
-        claimant = self._claimant(x)
-        breaks = self._breakout_week(x, best.drop) <= len(self.model.weeks)
+        k = self._breakout_week(x, best.drop)
+        claimant = self._claimant(x, k)
+        breaks = k <= len(self.model.weeks)
         lands = breaks & (claimant >= 0)
         best.rival_share = float(lands.mean())
         if lands.any():
