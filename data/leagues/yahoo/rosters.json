@@ -38,7 +38,7 @@
    "43370": "Drew Stevens"
   },
   "11": {
-   "100019": "Giants",
+   "100019": "New York",
    "29754": "Wil Lutz",
    "30123": "Patrick Mahomes",
    "30180": "Alvin Kamara",
@@ -57,7 +57,7 @@
    "41917": "Jordan Watkins"
   },
   "12": {
-   "100024": "Los Angeles",
+   "100024": "Chargers",
    "30182": "Cooper Kupp",
    "30231": "Mack Hollins",
    "32292": "Ashton Dulin",
@@ -74,7 +74,7 @@
    "42796": "Emmett Johnson"
   },
   "13": {
-   "100030": "Jaguars",
+   "100030": "Jacksonville",
    "28378": "Jason Myers",
    "29344": "Tyler Higbee",
    "31840": "T.J. Hockenson",
@@ -202,8 +202,8 @@
    "42859": "Seth McGowan"
   },
   "7": {
-   "100004": "Bengals",
-   "100020": "Jets",
+   "100004": "Cincinnati",
+   "100020": "New York",
    "30423": "Austin Ekeler",
    "30971": "Baker Mayfield",
    "30972": "Saquon Barkley",
@@ -238,7 +238,7 @@
    "42625": "Jeremiyah Love"
   },
   "9": {
-   "100029": "Carolina",
+   "100029": "Panthers",
    "30197": "Chris Godwin Jr.",
    "31856": "Josh Jacobs",
    "33392": "Kyle Pitts Sr.",
