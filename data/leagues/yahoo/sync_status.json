@@ -2,7 +2,7 @@
   "profile": "yahoo",
   "platform": "yahoo",
   "week": 14,
-  "ok": true,
-  "error": "",
-  "at": "2026-12-09T15:14:04+00:00"
+  "ok": false,
+  "error": "Yahoo session has expired or was signed out: re-copy the Cookie header from a logged-in fantasy page into the YAHOO_COOKIE secret",
+  "at": "2026-12-09T22:29:34+00:00"
 }
