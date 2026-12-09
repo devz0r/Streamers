@@ -6186,3 +6186,33 @@ Dak Around (title odds 27.1% if they lose, 17.9% if they win), Near Ja'marr
 and I'M FREE OF BO NIX; no block cleared the noise -- Dak Around's best
 pickups, the Seahawks and Browns defences, cost you nothing measurable.
 Not graded: the parts (the season simulation, the claim rates) are.
+
+## Cameo games for a new starter (week 14, 2026)
+
+The volume model reads every game a player appears in as a game of his role,
+so a quarterback's kneel-downs, mop-up drives and relief appearances halved a
+new starter's projection: Anthony Richardson, IND's starter after Daniel Jones
+was released, was projected for 115 passing yards off two one-carry cameos
+and one start. Now, for the quarterback in line to start this week (news,
+then the depth chart: `qb_change.this_weeks_starters`), his games where he
+was not his team's leading passer are left out (`qb_change.cameo_games`,
+config `roster.qb_change.drop_cameos`), for the model and for the
+comparisons with similar past weeks alike. Replayed 2022-2025, weeks 3-18,
+on the 742 starter-weeks with a cameo among the games read
+(`scripts/fit_qb_cameos.py`), with the comparisons blended in at 80% as
+production does:
+
+| | RMSE | MAE | bias |
+|---|---|---|---|
+| as before | 7.404 | 5.908 | -1.55 |
+| cameos out of the model only | 7.344 | 5.869 | -1.30 |
+| cameos out of the model and comparisons | **7.198** | **5.776** | **-0.67** |
+
+Better on both measures in all four seasons (RMSE 2022 7.08 -> 6.94, 2023
+7.21 -> 7.03, 2024 7.53 -> 7.29, 2025 7.66 -> 7.42); the gain is largest with
+two or more cameos. The "next man up" bump needs no change: it is the gap
+between the missing starter's volume and the heir's, so it shrinks when the
+heir is already projected on his starts. Week 14 on Yahoo: Richardson 13.2
+-> 16.9 (season value 11.5 -> 17.7), Spencer Rattler 12.1 -> 17.2, Jacoby
+Brissett unchanged at 18.4. Quarterbacks only: other positions have no
+clean "start" in the box score (snap shares would be the test).

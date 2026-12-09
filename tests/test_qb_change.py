@@ -56,3 +56,23 @@ def test_the_shipped_config_leaves_receivers_alone(tmp_cfg):
     bal_wr = PlayerRow(player_id="w", name="Bal WR", position="WR", team="BAL")
     ids = {"s": "star-qb", "b": "backup-qb", "w": "bal-wr"}
     assert qb_change.factors([star, backup, bal_wr], ids, _hist(), tmp_cfg, 2026, 5) == {}
+
+
+def test_cameo_games_are_a_starters_appearances_as_someone_elses_backup():
+    import pandas as pd
+
+    from streamer.roster.qb_change import cameo_games
+
+    q = pd.DataFrame([
+        # week, team, player, attempts: AR relieved twice, started once; DJ started those games.
+        (2026, 8, "IND", "dj", 30), (2026, 8, "IND", "ar", 2),
+        (2026, 11, "IND", "dj", 28), (2026, 11, "IND", "ar", 1),
+        (2026, 12, "IND", "ar", 27), (2026, 12, "IND", "dj", 3),
+        (2026, 14, "IND", "ar", 30),                                  # this week: not before it
+        (2025, 5, "PIT", "mr", 33), (2026, 3, "PIT", "aw", 31), (2026, 3, "PIT", "mr", 4),
+    ], columns=["season", "week", "team", "player_id", "attempts"])
+    out = cameo_games(q, {"ar", "mr"}, 2026, 14)
+    assert sorted(map(tuple, out[["player_id", "week"]].to_numpy())) == [("ar", 8), ("ar", 11), ("mr", 3)]
+    assert cameo_games(q, {"dj"}, 2026, 14)["week"].tolist() == [12]   # a relief appearance either way
+    assert cameo_games(q, set(), 2026, 14).empty
+    assert len(cameo_games(q, {"ar"}, 2026, 14, window=1)) == 0         # only his last game read

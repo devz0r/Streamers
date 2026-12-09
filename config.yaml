@@ -671,7 +671,9 @@ roster:
   # cut held up not at all (slope -0.08 +- 0.14; held out k = 0 in all four
   # seasons, RMSE 7.27 -> 7.11 on those weeks, 4 of 4). The rest of the projection already
   # carries it (DECISIONS.md, "Edges that did not hold up in the full pipeline").
-  qb_change: {positions: [], worse_sd: 0.5, cut: 0.15, shrink: 200, recent: 6}
+  # drop_cameos: this week's starting quarterback is projected on his starts
+  # only (DECISIONS.md, "Cameo games for a new starter").
+  qb_change: {positions: [], worse_sd: 0.5, cut: 0.15, shrink: 200, recent: 6, drop_cameos: true}
   # The season simulation draws each NFL game's players together each week
   # (the fitted residual correlations by role: QB and WR1 +0.34, QB and the
   # defence facing him -0.44). Held out 2022-2025 on the replay: weekly team

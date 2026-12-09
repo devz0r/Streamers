@@ -48,6 +48,20 @@ def passing(cfg: Config, season: int, years: int = 4) -> pd.DataFrame:
     return q.assign(team=q["team"].map(normalize_team))
 
 
+def cameo_games(q: pd.DataFrame, starters: set[str], season: int, week: int, window: int = 17) -> pd.DataFrame:
+    """The appearances to leave out of this week's starters' projections:
+    games (before ``season``/``week``, within each one's last ``window``)
+    where he was not his team's leading passer -- a kneel-down, mop-up or
+    relief. ``q`` is :func:`passing`. Columns: player_id, season, week."""
+    past = q[(q["season"] < season) | ((q["season"] == season) & (q["week"] < week))]
+    if past.empty or not starters:
+        return pd.DataFrame(columns=["player_id", "season", "week"])
+    top = past.groupby(["season", "week", "team"])["attempts"].transform("max")
+    mine = past[past["player_id"].isin(starters)].assign(start=lambda d: d["attempts"] >= top.loc[d.index])
+    mine = mine.sort_values(["season", "week"]).groupby("player_id").tail(window)
+    return mine.loc[~mine["start"], ["player_id", "season", "week"]].reset_index(drop=True)
+
+
 def ratings(q: pd.DataFrame, shrink: float) -> tuple[dict[str, float], float, float]:
     """Quarterback -> shrunk EPA per attempt; the league mean and spread."""
     g = q.groupby("player_id")[["attempts", "passing_epa"]].sum()

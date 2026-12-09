@@ -1494,17 +1494,38 @@ def project_snapshot(
         if nid is not None and p.position in SKILL:
             w_week, w_ros, _label = _absence(p, p.player_id in sits, cfg)
             back[nid] = (1.0 - w_week, 1.0 - w_ros)
-    table = player_table(history, snapshot.season, snapshot.week, cfg, teams=current_teams, back=back)
-    by_id = table.set_index("player_id") if not table.empty else pd.DataFrame()
-    for p in players:
-        p.takeover_share = p.backfield_share = None
-    # The real depth chart decides who is next in line behind a lead.
+    # The real depth chart decides who is next in line behind a lead (and,
+    # with this week's news, who starts at quarterback, just below).
     from ..data import sleeper
 
     try:
         report.depth_matched = attach_depth(players, sleeper.depth_orders(cfg, allow_network))
     except Exception as exc:  # noqa: BLE001 - a bonus source; without it the order is by value
         log.warning("Sleeper depth charts unavailable: %s", exc)
+    # This week's starting quarterbacks are judged on their starts: a cameo
+    # (a kneel-down, mop-up, relief) read as a full game halved a new
+    # starter's volume. Replayed 2022-2025 on starters with one in their
+    # window: RMSE 7.67 -> 7.37, better in all four seasons (DECISIONS.md,
+    # "Cameo games for a new starter").
+    from . import qb_change
+
+    cameos: dict[str, int] = {}
+    table_history = history
+    if (qb_change.conf(cfg) or {}).get("drop_cameos", True):
+        try:
+            starting = {nid for nid, _name in qb_change.this_weeks_starters(players, matched.mapping).values()}
+            gone = qb_change.cameo_games(qb_change.passing(cfg, int(snapshot.season)), starting,
+                                         int(snapshot.season), int(snapshot.week), int(conf.get("long_games", 17)))
+            if not gone.empty:
+                cameos = gone["player_id"].value_counts().to_dict()
+                idx = pd.MultiIndex.from_frame(history[["player_id", "season", "week"]])
+                table_history = history[~idx.isin(pd.MultiIndex.from_frame(gone[["player_id", "season", "week"]]))]
+        except Exception as exc:  # noqa: BLE001 - a refinement; never block a projection
+            log.warning("quarterback cameo games kept: %s", exc)
+    table = player_table(table_history, snapshot.season, snapshot.week, cfg, teams=current_teams, back=back)
+    by_id = table.set_index("player_id") if not table.empty else pd.DataFrame()
+    for p in players:
+        p.takeover_share = p.backfield_share = None
     heirs = next_man_up(players, matched.mapping, table, sits, snapshot.season, snapshot.week, cfg,
                         snaps=_season_snaps(int(snapshot.season), cfg, allow_network))
     try:
@@ -1606,7 +1627,9 @@ def project_snapshot(
         nid = matched.mapping.get(q.player_id)
         if nid and q.position in comp_conf and q.team:
             comp_ids[str(nid)] = (_norm_team(q.team), q.position)
-    comp_mean = comps.for_week(cfg, history, comp_ids, int(snapshot.season), int(snapshot.week)) \
+    # On the same games as the model: a starter's cameos left out (replayed
+    # with the comparisons blended in: RMSE 7.40 -> 7.20, all four seasons).
+    comp_mean = comps.for_week(cfg, table_history, comp_ids, int(snapshot.season), int(snapshot.week)) \
         if comp_ids else {}
     ros_conf = comps.ros_settings(cfg)
     ros_ids = {str(matched.mapping[q.player_id]) for q in players
@@ -1715,6 +1738,10 @@ def project_snapshot(
                 if p.player_id in new_qb:
                     mean *= new_qb[p.player_id][0]
                     p.signals.append(new_qb[p.player_id][1])
+                if nfl_id is not None and cameos.get(str(nfl_id)):
+                    k = cameos[str(nfl_id)]
+                    p.signals.append(f"starting: judged on his starts, {k} relief or mop-up appearance"
+                                     f"{'s' if k > 1 else ''} left out")
                 if str(nfl_id) in snap_f:
                     mean *= snap_f[str(nfl_id)][0]
                     if snap_f[str(nfl_id)][1]:
