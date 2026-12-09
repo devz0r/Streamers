@@ -200,7 +200,7 @@ def this_week_pickups(snapshot: LeagueSnapshot, opt: Optimisation, n_sims: int =
     (:func:`price_pickups`). ``near``, if given, receives the closest few
     that would not help."""
     from ..league.model import SLOT_ELIGIBILITY
-    from .title_moves import _droppable
+    from .title_moves import _droppable, drop_limits
 
     me = snapshot.my_team
     pool = []
@@ -221,7 +221,7 @@ def this_week_pickups(snapshot: LeagueSnapshot, opt: Optimisation, n_sims: int =
         if o.gain <= 0:
             continue
         starting = {p.player_id for _s, p in o.lineup.flat()}
-        drops = [p for p in _droppable(me.roster, o.player, limits=position_limits(snapshot))
+        drops = [p for p in _droppable(me.roster, o.player, limits=drop_limits(snapshot))
                  if p.player_id not in starting and not p.locked]
         o.drop = drops[0] if drops else None
         out.append(o)
@@ -236,7 +236,7 @@ def price_pickups(report: MatchupReport, engine) -> None:
     keeps the most title odds is taken."""
     import numpy as np
 
-    from .title_moves import _droppable
+    from .title_moves import _droppable, drop_limits
 
     me = report.snapshot.my_team
     # Priced on the larger, independent check where there is one: the
@@ -249,7 +249,7 @@ def price_pickups(report: MatchupReport, engine) -> None:
         if o.player.player_id not in engine.model.pid:
             continue
         starting = {p.player_id for _s, p in o.lineup.flat()}
-        drops = [p for p in _droppable(me.roster, o.player, worth, position_limits(report.snapshot))
+        drops = [p for p in _droppable(me.roster, o.player, worth, drop_limits(report.snapshot))
                  if p.player_id not in starting and not p.locked][: engine.n_drops]
         best = None
         for d in drops:

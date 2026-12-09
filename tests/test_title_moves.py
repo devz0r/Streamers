@@ -569,3 +569,23 @@ def test_blocks_card_says_what_was_checked_when_nothing_passes():
 
     html = _blocks(R())
     assert "none worth a roster spot" in html and "Dak" in html and "no free agent lifts" in html
+
+
+def test_a_quarterback_add_that_would_be_a_third_replaces_a_quarterback():
+    """The drop is chosen under the sanity check's own rule, so a move it
+    would hold back is never the one priced (Richardson for Ty Johnson)."""
+    from streamer.roster.sanity import move_problems
+    from streamer.roster.title_moves import drop_candidates, drop_limits
+
+    snap = _league([1.0, 1.0, 1.0, 1.0])
+    me = snap.my_team
+    me.roster.append(_fa("qb2", "QB", 15.0))                  # two active quarterbacks, one QB slot
+    add = _fa("newqb", "QB", 17.0)
+    worth = {p.player_id: (0.0 if p.position == "RB" else 1.0) for p in me.roster}   # a back is cheapest
+    free = drop_candidates(me.roster, add, 3, worth)
+    assert free[0].position == "RB"
+    assert move_problems(snap, add, free[0]) == ["third quarterback"]
+    capped = drop_candidates(me.roster, add, 3, worth, drop_limits(snap))
+    assert capped and all(p.position == "QB" for p in capped)
+    assert all(move_problems(snap, add, p) == [] for p in capped)
+    assert drop_candidates(me.roster, _fa("rb9", "RB", 9.0), 3, worth, drop_limits(snap))[0].position == "RB"

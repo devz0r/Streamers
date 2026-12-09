@@ -386,6 +386,22 @@ def _droppable(roster: list[PlayerRow], add: PlayerRow, worth: dict[str, float] 
     return sorted(out, key=upside)
 
 
+def drop_limits(snapshot: LeagueSnapshot) -> dict[str, int]:
+    """The league's most at each position (:func:`position_limits`), with
+    quarterbacks capped at the ones you can start plus one, as the sanity
+    check does: a quarterback added beyond that must replace a quarterback,
+    so the drop chosen is never one the check then holds back (Anthony
+    Richardson for Ty Johnson, with Stafford and Darnold kept, vanished from
+    the waiver list while its plan still counted it)."""
+    from .sanity import _qb_room
+
+    out = dict(position_limits(snapshot) or {})
+    room = _qb_room(snapshot)
+    if room > 0:
+        out["QB"] = min(int(out.get("QB", room + 1)), room + 1)
+    return out
+
+
 def drop_candidates(roster: list[PlayerRow], add: PlayerRow, n: int,
                     worth: dict[str, float] | None = None, limits: dict[str, int] | None = None) -> list[PlayerRow]:
     """The ``n`` drops worth pricing for ``add``: the cheapest to your title,
@@ -915,7 +931,7 @@ class TitleEngine:
         least valuable player goes when he returns) or a filled one (its
         occupant goes now)."""
         out = [(y, self.value_now(x, y, per_sim=True), "")
-               for y in drop_candidates(self.me.roster, x, self.n_drops, worth, position_limits(self.snapshot))]
+               for y in drop_candidates(self.me.roster, x, self.n_drops, worth, drop_limits(self.snapshot))]
         if not self.ir_slots or x.status not in IR_ELIGIBLE_STATUSES:
             return out
         later = self.later_drop(x, worth)
@@ -928,7 +944,7 @@ class TitleEngine:
     def later_drop(self, x: PlayerRow, worth: dict[str, float]) -> PlayerRow | None:
         """Who goes when a stash comes back and needs a bench spot: the
         cheapest drop for him."""
-        pool = _droppable(self.me.roster, x, worth, position_limits(self.snapshot))
+        pool = _droppable(self.me.roster, x, worth, drop_limits(self.snapshot))
         return pool[0] if pool else None
 
     def value_stash(self, add: PlayerRow, drop: PlayerRow | None, later: PlayerRow | None,
@@ -1217,7 +1233,7 @@ class TitleEngine:
         out = []
         for x, rivals, value in found.values():
             ways = [(y, self.value_now(x, y, per_sim=True))
-                    for y in drop_candidates(self.me.roster, x, self.n_drops, worth, position_limits(self.snapshot))]
+                    for y in drop_candidates(self.me.roster, x, self.n_drops, worth, drop_limits(self.snapshot))]
             if not ways:
                 continue
             y, won = max(ways, key=lambda t: float(t[1].mean()))

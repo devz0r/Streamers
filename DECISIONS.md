@@ -6216,3 +6216,17 @@ heir is already projected on his starts. Week 14 on Yahoo: Richardson 13.2
 -> 16.9 (season value 11.5 -> 17.7), Spencer Rattler 12.1 -> 17.2, Jacoby
 Brissett unchanged at 18.4. Quarterbacks only: other positions have no
 clean "start" in the box score (snap shares would be the test).
+
+## Drops chosen under the third-quarterback rule (week 14, 2026)
+
+The sanity check holds back a move that leaves more active quarterbacks than
+the league can start plus one, but the engine chose drops without that rule:
+Anthony Richardson's best move was priced with Ty Johnson as the drop
+(keeping Stafford and Darnold), the check held it back, and his card
+vanished -- while the waiver plans, which had priced the same single move,
+still quoted it as "best single move 22.3%". Drops are now chosen under the
+check's rule (`title_moves.drop_limits`: quarterbacks capped at the starting
+spots plus one, in the waiver moves, this week's pickups and the plans), so a
+quarterback added beyond that replaces a quarterback. On the same snapshot
+Richardson now leads the list (+2.0, drop Darnold or Stafford, a toss-up)
+and nothing is held back.

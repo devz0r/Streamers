@@ -29,7 +29,7 @@ import numpy as np
 
 from ..league.model import PlayerRow, breaks_limit, position_limits
 from .season import replacement_levels
-from .title_moves import MIN_GAIN, TOSS_UP_SE, TitleEngine, drop_choice, toss_up_text, toss_ups
+from .title_moves import MIN_GAIN, TOSS_UP_SE, TitleEngine, drop_choice, drop_limits, toss_up_text, toss_ups
 from .waivers import MIN_KEEP, _ros, roster_value
 
 SKILL = ("QB", "RB", "WR", "TE")
@@ -125,7 +125,7 @@ TRADE_VALUE_NOTE = 1.0
 class PlanFinder:
     def __init__(self, engine: TitleEngine, singles: list | None = None, seen: dict | None = None):
         self.engine = engine
-        self.limits = position_limits(engine.snapshot)
+        self.limits = drop_limits(engine.snapshot)
         self.seen = seen or {}
         self.snapshot = engine.snapshot
         self.me = engine.me
