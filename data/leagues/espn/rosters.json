@@ -41,7 +41,7 @@
    "4696044": "Kaelon Black"
   },
   "11": {
-   "-16004": "Bengals D/ST",
+   "-16013": "Raiders D/ST",
    "-16014": "Rams D/ST",
    "16800": "Davante Adams",
    "3042519": "Aaron Jones Sr.",
@@ -119,8 +119,8 @@
   },
   "4": {
    "-16028": "Commanders D/ST",
+   "15683": "Justin Tucker",
    "15847": "Travis Kelce",
-   "3116389": "Samaje Perine",
    "3126486": "Deebo Samuel Sr.",
    "3953687": "Brandon Aubrey",
    "4047646": "A.J. Brown",
@@ -140,6 +140,7 @@
   "5": {
    "-16023": "Steelers D/ST",
    "-16034": "Texans D/ST",
+   "14880": "Kirk Cousins",
    "17372": "Chris Boswell",
    "2577417": "Dak Prescott",
    "3915416": "DJ Moore",
@@ -151,7 +152,6 @@
    "4430807": "Bijan Robinson",
    "4568490": "RJ Harvey",
    "4595348": "Malik Nabers",
-   "4682648": "Malachi Fields",
    "4685278": "Luther Burden III",
    "4685382": "Omarion Hampton",
    "4832955": "Emmett Johnson"
@@ -162,6 +162,7 @@
    "4036378": "Jordan Love",
    "4038441": "Justice Hill",
    "4239993": "Tee Higgins",
+   "4243331": "Cade Otton",
    "4361307": "Trey McBride",
    "4373678": "Khalil Shakir",
    "4426385": "Zach Charbonnet",
@@ -171,8 +172,7 @@
    "4612826": "Ladd McConkey",
    "4685720": "Bryce Young",
    "4871023": "Carnell Tate",
-   "4912274": "Sione Vaki",
-   "5081335": "Drew Stevens"
+   "4912274": "Sione Vaki"
   },
   "9": {
    "-16005": "Browns D/ST",

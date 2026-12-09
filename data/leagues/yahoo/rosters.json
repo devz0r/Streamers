@@ -2,7 +2,7 @@
  "season": 2026,
  "teams": {
   "1": {
-   "100027": "Buccaneers",
+   "100005": "Browns",
    "29369": "Dak Prescott",
    "30259": "George Kittle",
    "33394": "Jaylen Waddle",
@@ -111,7 +111,6 @@
    "42712": "Kaelon Black"
   },
   "2": {
-   "100009": "Packers",
    "100013": "Raiders",
    "28442": "Ameer Abdullah",
    "29279": "Derrick Henry",
@@ -125,15 +124,15 @@
    "40042": "Jordan Addison",
    "40707": "Emanuel Wilson",
    "40908": "Ladd McConkey",
-   "41877": "Harold Fannin Jr."
+   "41877": "Harold Fannin Jr.",
+   "42368": "Xavier Restrepo"
   },
   "3": {
    "100014": "Rams",
    "100025": "49ers",
    "28227": "Cairo Santos",
-   "29631": "Kalif Raymond",
+   "29269": "Hunter Henry",
    "30994": "DJ Moore",
-   "31906": "Devin Singletary",
    "32671": "Joe Burrow",
    "32695": "Brandon Aiyuk",
    "32711": "Jonathan Taylor",
@@ -165,7 +164,7 @@
    "42693": "Antonio Williams"
   },
   "5": {
-   "100021": "Philadelphia",
+   "100026": "Seahawks",
    "26686": "Travis Kelce",
    "30121": "Christian McCaffrey",
    "30973": "Sam Darnold",
@@ -176,7 +175,7 @@
    "40075": "Zach Charbonnet",
    "40084": "Rashee Rice",
    "40993": "Bucky Irving",
-   "41093": "Will Reichard",
+   "41499": "Spencer Shrader",
    "41804": "Emeka Egbuka",
    "41825": "Tyler Shough",
    "42744": "Mike Washington Jr.",
@@ -221,7 +220,6 @@
   "8": {
    "100007": "Broncos",
    "29235": "Jared Goff",
-   "31010": "Courtland Sutton",
    "31107": "Dalton Schultz",
    "31482": "Eddy Pineiro",
    "31883": "A.J. Brown",
@@ -234,7 +232,8 @@
    "41904": "Elic Ayomanor",
    "41969": "Ollie Gordon II",
    "42025": "Kyle Monangai",
-   "42625": "Jeremiyah Love"
+   "42625": "Jeremiyah Love",
+   "42661": "Denzel Boston"
   },
   "9": {
    "100029": "Panthers",
