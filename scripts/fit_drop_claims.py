@@ -29,14 +29,60 @@ ENGINE = {"QB": 0.01, "RB": 0.12, "WR": 0.09, "TE": 0.06}          # per active 
 BINS = (0.0, 0.05, 0.15, 0.30, 0.50, 0.75, 1.01)
 
 
-def positions(path: str | None) -> dict[str, str]:
+def players(path: str | None) -> dict:
     if path and Path(path).exists():
-        raw = json.loads(Path(path).read_text())
-    else:
-        import requests
+        return json.loads(Path(path).read_text())
+    import requests
 
-        raw = requests.get("https://api.sleeper.app/v1/players/nfl", timeout=60).json()
+    return requests.get("https://api.sleeper.app/v1/players/nfl", timeout=60).json()
+
+
+def positions(raw: dict) -> dict[str, str]:
     return {str(k): str(v.get("position") or "") for k, v in raw.items() if v}
+
+
+def form(stats: pd.DataFrame | None, raw: dict) -> dict[tuple, dict]:
+    """(season, rec) -> {(sleeper id, week): (rank at his position by points
+    a game before that week, games before, played the week before)}: how good
+    he has been and whether he is playing, on the league's scoring for catches."""
+    if stats is None or stats.empty:
+        return {}
+    gs2sl = {}
+    for k, v in raw.items():
+        if v and v.get("gsis_id"):
+            gs2sl.setdefault(str(v["gsis_id"]).strip(), str(k))
+    st = stats[stats["position"].isin(["QB", "RB", "WR", "TE"])].copy()
+    st["sl"] = st["player_id"].map(gs2sl)
+    st = st.dropna(subset=["sl"])
+    out = {}
+    for season, s in st.groupby("season"):
+        for rec in (0.0, 0.5, 1.0):
+            pts = s["fantasy_points"] + rec * s["receptions"].fillna(0)
+            g = s.assign(pts=pts)[["sl", "position", "week", "pts"]]
+            table = {}
+            for week in range(2, 19):
+                before = g[g["week"] < week]
+                agg = before.groupby(["sl", "position"]).pts.agg(["mean", "size"]).reset_index()
+                agg = agg[agg["size"] >= 2]
+                agg["rank"] = agg.groupby("position")["mean"].rank(ascending=False, method="first")
+                prev = set(g.loc[g["week"] == week - 1, "sl"])
+                for r in agg.itertuples(index=False):
+                    table[(r.sl, week)] = (int(r.rank), int(r.size), r.sl in prev)
+            out[(int(season), rec)] = table
+    return out
+
+
+def starting_spots(slots: str, position: str) -> float:
+    """Starting spots a team has at the position (a flex counted half)."""
+    s = (slots or "").split(",")
+    n = s.count(position)
+    if position == "QB":
+        n += s.count("SUPER_FLEX")
+    if position in ("RB", "WR"):
+        n += 0.5 * s.count("FLEX") + 0.5 * s.count("REC_FLEX") * (position == "WR")
+    if position == "TE":
+        n += 0.25 * s.count("FLEX")
+    return max(n, 1.0)
 
 
 def rosters(weeks: pd.DataFrame) -> dict[tuple, dict[str, int]]:
@@ -50,7 +96,7 @@ def rosters(weeks: pd.DataFrame) -> dict[tuple, dict[str, int]]:
     return out
 
 
-def events(t: dict[str, pd.DataFrame], pos: dict[str, str]) -> pd.DataFrame:
+def events(t: dict[str, pd.DataFrame], pos: dict[str, str], fm: dict | None = None) -> pd.DataFrame:
     lg, wk, mv = t["leagues"], t["weeks"], t["moves"]
     on = rosters(wk)
     # Share of the archive's leagues (with lineups that week) rostering each player.
@@ -83,7 +129,13 @@ def events(t: dict[str, pd.DataFrame], pos: dict[str, str]) -> pd.DataFrame:
         taken = any(t_ is not None and t_ != r.roster_id for t_ in (now.get(p), nxt.get(p)))
         start = int(L.playoff_week_start or 15)
         phase = "playoffs" if w >= start else "late" if w >= start - 3 else "early"
+        f = (fm or {}).get((int(r.season), float(L.rec)), {}).get((p, w))
+        spots = starting_spots(L.slots, position) * int(L.teams)
+        starter = bool(f) and f[0] <= spots
+        healthy = bool(f) and f[2]
         rows.append({"season": int(r.season), "league": r.league, "week": w, "position": position,
+                     "known": bool(f), "starter": starter, "healthy": healthy,
+                     "rank_frac": (f[0] / spots) if f else np.nan,
                      "owned": owned.get((r.season, w - 1), owned.get((r.season, w), {})).get(p, 0.0),
                      "teams": int(L.teams), "phase": phase, "faab": int(L.waiver_type) == 2, "taken": taken})
     return pd.DataFrame(rows)
@@ -109,6 +161,31 @@ def fit(d: pd.DataFrame) -> tuple[float, float]:
     return float(a), float(b)
 
 
+FEATURES = ["owned", "starter", "healthy", "star"]
+
+
+def design(d: pd.DataFrame) -> np.ndarray:
+    star = (d["starter"] & d["healthy"]).astype(float)
+    return np.column_stack([np.ones(len(d)), d["owned"].to_numpy(float), d["starter"].astype(float),
+                            d["healthy"].astype(float), star])
+
+
+def fit_multi(d: pd.DataFrame, ridge: float = 1.0) -> np.ndarray:
+    """Logistic on owned, starter, healthy and starter-and-healthy (Newton,
+    a small ridge so a rare cell cannot run away)."""
+    X, y = design(d), d["taken"].to_numpy(float)
+    b = np.zeros(X.shape[1])
+    for _ in range(60):
+        p = 1.0 / (1.0 + np.exp(-(X @ b)))
+        g = X.T @ (y - p) - ridge * np.r_[0.0, b[1:]]
+        H = (X * (p * (1 - p))[:, None]).T @ X + ridge * np.diag(np.r_[1e-6, np.ones(len(b) - 1)])
+        step = np.linalg.solve(H, g)
+        b = b + step
+        if np.abs(step).max() < 1e-8:
+            break
+    return b
+
+
 def log_loss(p: np.ndarray, y: np.ndarray) -> float:
     p = np.clip(p, 1e-4, 1 - 1e-4)
     return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
@@ -125,10 +202,19 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("archive")
     ap.add_argument("--map")
+    ap.add_argument("--no-stats", action="store_true")
     a = ap.parse_args(argv)
     d = Path(a.archive)
     t = {k: pd.read_parquet(d / f"{k}.parquet") for k in ("leagues", "weeks", "moves")}
-    ev = events(t, positions(a.map))
+    raw = players(a.map)
+    stats = None
+    if not a.no_stats:
+        import nflreadpy as nfl
+
+        seasons = sorted(int(x) for x in t["leagues"]["season"].unique())
+        stats = nfl.load_player_stats(seasons).to_pandas()
+        stats = stats[stats["season_type"] == "REG"]
+    ev = events(t, positions(raw), form(stats, raw))
     print(f"{len(t['leagues'])} leagues; {len(ev)} drops with the next week's rosters known")
     print("taken by another team within a week, by position and how widely he was rostered that week:")
     ev["bin"] = pd.cut(ev["owned"], BINS, right=False)
@@ -157,6 +243,41 @@ def main(argv: list[str]) -> int:
               f"90% {logistic(np.array([0.9]), *ab)[0]:.0%}); held-out log loss engine {f.engine.mean():.4f}, "
               f"flat {f.flat.mean():.4f}, fit {f.fit.mean():.4f}; fit better than the engine in "
               f"{int((f.fit < f.engine).sum())} of {len(f)}, than flat in {int((f.fit < f.flat).sum())} of {len(f)}")
+    skill = ev[ev.position.isin(["QB", "RB", "WR", "TE"]) & ev.known]
+    if skill.empty:
+        print("\nno weekly stats read: the starter split is skipped")
+        print("\nFITS " + json.dumps({k: [round(v[0], 4), round(v[1], 4)] for k, v in fits.items()}))
+        return 0
+    print(f"\nskill drops with a record this season: {len(skill)} of {int(ev.position.isin(['QB','RB','WR','TE']).sum())}")
+    print("taken within a week, by producing like a starter (points a game ranked inside the league's starting spots) "
+          "and playing the week before:")
+    print(skill.groupby(["position", "starter", "healthy"]).taken.agg(["mean", "size"]).round(3).unstack([1, 2]).to_string())
+    print("by how far inside the starting spots (rank / spots), healthy only:")
+    h = skill[skill.healthy].assign(band=lambda x: pd.cut(x.rank_frac, [0, 0.25, 0.5, 0.75, 1.0, 1.5, 3, 99]))
+    print(h.groupby(["position", "band"], observed=True).taken.agg(["mean", "size"]).round(3).unstack(0).to_string())
+    print("\nowned + starter + healthy + both, against owned alone, held out by season:")
+    multi = {}
+    for pos, g in skill.groupby("position"):
+        folds = []
+        for s_ in sorted(g.season.unique()):
+            tr, te = g[g.season != s_], g[g.season == s_]
+            if len(te) < 30 or len(tr) < 100:
+                continue
+            y = te["taken"].to_numpy(float)
+            one = logistic(te["owned"].to_numpy(), *fit(tr))
+            b = fit_multi(tr)
+            many = 1.0 / (1.0 + np.exp(-(design(te) @ b)))
+            star = (te.starter & te.healthy).to_numpy()
+            folds.append((s_, log_loss(one, y), log_loss(many, y),
+                          log_loss(one[star], y[star]) if star.any() else np.nan,
+                          log_loss(many[star], y[star]) if star.any() else np.nan))
+        f = pd.DataFrame(folds, columns=["season", "owned", "multi", "owned_star", "multi_star"])
+        b = fit_multi(g)
+        multi[pos] = [round(float(x), 4) for x in b]
+        print(f"  {pos}: coefficients (intercept, owned, starter, healthy, both) {multi[pos]}; held-out log loss "
+              f"{f.owned.mean():.4f} -> {f.multi.mean():.4f}, better in {int((f.multi < f.owned).sum())} of {len(f)}; "
+              f"healthy starters only {f.owned_star.mean():.4f} -> {f.multi_star.mean():.4f}")
+    print("MULTI " + json.dumps(multi))
     print("\nFITS " + json.dumps({k: [round(v[0], 4), round(v[1], 4)] for k, v in fits.items()}))
     return 0
 
