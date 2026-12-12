@@ -685,6 +685,11 @@ roster:
     TE: [-2.1166, 1.2535]
     K: [-2.5273, 2.8236]
     DEF: [-1.8879, 1.5976]
+  # Quarterbacks also by whether he was producing like a starter and healthy
+  # (intercept, owned, starter, healthy, both): held out better in 3 of 4
+  # seasons; for backs, receivers and tight ends it was not (2, 2, 1 of 4).
+  drop_claims_multi:
+    QB: [-3.0059, 1.4416, 0.6258, 0.3112, -0.0086]
   qb_change: {positions: [], worse_sd: 0.5, cut: 0.15, shrink: 200, recent: 6, drop_cameos: true}
   # The season simulation draws each NFL game's players together each week
   # (the fitted residual correlations by role: QB and WR1 +0.34, QB and the

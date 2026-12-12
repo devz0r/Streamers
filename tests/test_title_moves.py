@@ -626,8 +626,9 @@ def test_a_dropped_player_goes_to_a_rival_at_the_fitted_rate(cfg):
     c.raw.setdefault("roster", {})["drop_claims"] = {"RB": [0.0, 4.0], "DEF": [2.0, 0.0]}
     assert drop_claim_fit(c, "DST") == (2.0, 0.0) and drop_claim_fit(c, "TE") is None
     engine = TitleEngine(snap, c, n_sims=4000, candidates=4, confirm=False)
-    rb = next(p for p in snap.my_team.roster if p.position == "RB")
+    rb = copy.copy(next(p for p in snap.my_team.roster if p.position == "RB"))
     rb.percent_owned = 50.0                                     # 1 / (1 + e^-2): 88%
+    rb.status = "OUT"                                           # the curve alone: no rival's need on top
     who = engine._drop_claimant(rb)
     assert (who >= 0).mean() == pytest.approx(0.88, abs=0.04)
     assert engine.mine not in set(who[who >= 0])
@@ -648,3 +649,24 @@ def test_a_defence_better_than_the_streamed_wire_can_go_to_a_rival(cfg):
     assert engine._dropped_to_rival(mine)                      # 14 against a streamed 6 x 1.14
     weak = _fa("weakD", "DST", 5.0)
     assert not engine._dropped_to_rival(weak)
+
+
+def test_dropping_a_healthy_star_is_not_dropping_a_backup(cfg):
+    """A healthy player who would clearly start for rivals is claimed by one
+    of them; a backup is taken only at the measured rate."""
+    import copy
+
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    _wire(snap, [])
+    snap.week = 4
+    for t in snap.teams:
+        t.acquisitions = 3
+    star, backup = _fa("allen", "QB", 30.0), _fa("rattler", "QB", 10.0)
+    star.percent_owned, backup.percent_owned = 99.0, 5.0
+    engine = TitleEngine(snap, cfg, n_sims=4000, candidates=4, confirm=False)
+    took_star = (engine._drop_claimant(star) >= 0).mean()
+    took_backup = (engine._drop_claimant(backup) >= 0).mean()
+    assert took_star > 0.9 and took_backup < 0.25
+    hurt = copy.copy(star)
+    hurt.player_id, hurt.status = "allen-ir", "IR"
+    assert (engine._drop_claimant(hurt) >= 0).mean() < 0.5

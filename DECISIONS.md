@@ -6280,3 +6280,26 @@ on the wire: a rival takes him in X% of seasons (most often Y), which costs
 you Z -- counted in the number above". Who takes him is still by waiver
 order, not by who most needs him: the archive has no projections to tell a
 team's need.
+
+### Star or backup: the same drop is not the same claim
+
+The curve above reads only position and share rostered, so a healthy Josh
+Allen dropped read about 26% to be taken -- the top of the quarterback
+curve. Rerun with each dropped skill player's form (points a game so far,
+ranked inside the league's starting spots, from nflverse) and whether he
+played the week before: of 108,128 drops with a record, healthy starters were
+taken 20-25% of the time against 12-17% for the rest, and even healthy top-
+quarter starters only 25-31%. That is not a star on the wire: a star who
+played last week and was dropped had almost always just been hurt in that
+game, and the archive has no injury tags to say so; a healthy star is all
+but never dropped, so it cannot be measured. Adopted: for quarterbacks, the
+curve with starter and health terms (`roster.drop_claims_multi`, held out
+better in 3 of 4 seasons; for backs, receivers and tight ends it was not:
+2, 2 and 1 of 4, so their curve stays on ownership alone). And, stated as an
+assumption since it cannot be measured: a player you drop who is healthy and
+would clearly start for a rival (the claim-odds rule: 1.5 points a game over
+his starter there) is claimed by that rival as a pickup who starts for him
+would be (`CLAIM_IF_STARTS` times his activity and liveness), on top of the
+curve -- so a healthy star goes to a team that needs him in nearly every
+season, and a backup only at the measured rate. Live, health is the
+platform's tag, which the archive lacked.

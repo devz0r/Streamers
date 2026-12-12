@@ -46,6 +46,7 @@ from ..config import Config
 from ..league.model import (
     IR_ELIGIBLE_STATUSES,
     LONG_TERM_OUT_STATUSES,
+    OUT_STATUSES,
     LeagueSnapshot,
     PlayerRow,
     position_limits,
@@ -196,6 +197,35 @@ CLAIM_INTEREST_BY_POS = {"QB": 0.01, "RB": 0.12, "WR": 0.09, "TE": 0.06}
 #: beats what a team streams from the wire (DECISIONS.md, "A dropped player's
 #: next team").
 DROP_TO_RIVAL = ("QB", "RB", "WR", "TE", "K", "DST")
+
+
+def drop_claim_multi(cfg: Config, position: str) -> list[float] | None:
+    """Coefficients (intercept, owned, starter, healthy, both) of the chance
+    another team takes a dropped skill player within a week, from
+    ``roster.drop_claims_multi`` (scripts/fit_drop_claims.py); None where
+    there is no fit."""
+    conf = ((cfg.raw.get("roster") or {}).get("drop_claims_multi")) or {}
+    v = conf.get(position)
+    return [float(x) for x in v] if v else None
+
+
+def producing_like_a_starter(snapshot: LeagueSnapshot, p: PlayerRow) -> bool:
+    """Is his season value inside the league's starting spots at his position
+    (teams times the spots, a flex counted half, among every player rostered
+    or not) -- the archive's "ranked inside the starting spots"."""
+    slots = snapshot.starting_slots
+    n = float(slots.get(p.position, 0))
+    if p.position == "QB":
+        n += slots.get("SUPERFLEX", 0) + slots.get("OP", 0)
+    if p.position in ("RB", "WR"):
+        n += 0.5 * slots.get("FLEX", 0)
+    if p.position == "TE":
+        n += 0.25 * slots.get("FLEX", 0)
+    spots = max(n, 1.0) * max(len(snapshot.teams), 1)
+    pool = [q for t in snapshot.teams for q in t.roster] + list(snapshot.free_agents)
+    better = sum(1 for q in pool if q.position == p.position and q.player_id != p.player_id
+                 and float(q.ros_value or 0.0) > float(p.ros_value or 0.0))
+    return better + 1 <= spots
 
 
 def drop_claim_fit(cfg: Config, position: str) -> tuple[float, float] | None:
@@ -1051,17 +1081,38 @@ class TitleEngine:
         if drop.player_id in cache:
             return cache[drop.player_id]
         ab = drop_claim_fit(self.cfg, drop.position)
-        if ab is None:
+        multi = drop_claim_multi(self.cfg, drop.position)
+        if ab is None and multi is None:
             who = self._claimant(drop)
         else:
             owned = float(drop.percent_owned or 0.0) / 100.0
-            anyone = 1.0 / (1.0 + math.exp(-(ab[0] + ab[1] * owned)))
+            if multi is not None:
+                starter = producing_like_a_starter(self.snapshot, drop)
+                healthy = drop.status not in OUT_STATUSES and not drop.is_long_term_out
+                x = [1.0, owned, float(starter), float(healthy), float(starter and healthy)]
+                anyone = 1.0 / (1.0 + math.exp(-sum(b * v for b, v in zip(multi, x))))
+            else:
+                anyone = 1.0 / (1.0 + math.exp(-(ab[0] + ab[1] * owned)))
             scale = self._rate_scale(self.model.lag - 1)                       # (sims, teams)
             early = (self._live["early"].T if self._live else np.ones_like(scale))
             others = [i for i in range(self.n_teams) if i != self.mine]
             # Hazards set so the early-season league total is the fitted chance, then scaled by liveness.
             c = -math.log(1.0 - min(anyone, 0.999)) / max(float(early[:, others].sum(axis=1).mean()), 1e-9)
             p = 1.0 - np.exp(-c * scale)
+            # A healthy player who would clearly start for a rival: that rival
+            # claims him as he would a pickup who starts for him (the archive
+            # cannot show this -- a healthy star is all but never dropped, and
+            # a star dropped after getting hurt looks healthy there). It also
+            # sends him to the teams that need him.
+            if drop.status not in OUT_STATUSES and not drop.is_long_term_out:
+                weeks = max(int(self.snapshot.week) - 1, 1)
+                slots = self.snapshot.starting_slots
+                for i, t in enumerate(self.snapshot.teams):
+                    if i == self.mine or not would_start(drop, t.roster, slots):
+                        continue
+                    active = 0.6 if t.acquisitions is None else float(np.clip(t.acquisitions / weeks, 0.3, 1.0))
+                    need = np.minimum(CLAIM_IF_STARTS * active * scale[:, i], 1.0)
+                    p[:, i] = 1.0 - (1.0 - p[:, i]) * (1.0 - need)
             rng = np.random.default_rng([self._seed, 11, zlib.crc32(str(drop.player_id).encode())])
             claims = rng.random((self.model.n, self.n_teams)) < p
             claims[:, self.mine] = False
