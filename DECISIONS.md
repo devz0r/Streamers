@@ -6251,3 +6251,32 @@ two quarterbacks is no easier than for backs (start/sit 61.5% against 62.9%
 at running back, 60.4% receiver, 59.1% tight end): the position is bunched.
 So the order of streamers two or three weeks out is the useful part; the gaps
 are not.
+
+## A dropped player's next team (week 14, 2026)
+
+A player you drop who is better than the wire at his position goes back on
+it, and a rival who takes him costs you; the engine counted that for backs,
+receivers, tight ends and quarterbacks at the breakout-chase rate per rival
+(`CLAIM_INTEREST_BY_POS`), and for defences and kickers not at all. Measured
+on 405,187 drops in 2,000 Sleeper leagues, 2022-2025
+(`scripts/fit_drop_claims.py`): another team had him for that week's or the
+next week's games 18-22% of the time at every position (defences 22%,
+kickers 18%), rising with how widely he was rostered across the archive's
+leagues that week (backs from 10% when under 5% rostered to 25% when over
+75%; kickers 5% to 31%), and about half as often in the playoff weeks. The
+old rates said 60% or more for a back or receiver in a 14-team league, 7%
+for a quarterback, nobody for a defence or kicker. A logistic curve in the
+share rostered, per position, beat both the old rates and a flat rate in all
+four held-out seasons (a flat rate in 3 of 4 for backs).
+
+Now (`roster.drop_claims`, `TitleEngine._drop_claimant`): the chance anyone
+takes a dropped player is that curve at his platform "% rostered", shared
+among the rivals by how live each is (the early-season total matched to the
+curve, then each rival scaled by phase and playoff status, as in "Live
+rivals"); the best waiver priority among them gets him. A defence or kicker
+counts when he beats what a team streams from the wire (the best free agent
+times the streaming premium). The card says so when it matters: "{drop} back
+on the wire: a rival takes him in X% of seasons (most often Y), which costs
+you Z -- counted in the number above". Who takes him is still by waiver
+order, not by who most needs him: the archive has no projections to tell a
+team's need.

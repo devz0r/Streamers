@@ -673,6 +673,18 @@ roster:
   # carries it (DECISIONS.md, "Edges that did not hold up in the full pipeline").
   # drop_cameos: this week's starting quarterback is projected on his starts
   # only (DECISIONS.md, "Cameo games for a new starter").
+  # A dropped player's next team: the chance another team takes him within a
+  # week, 1 / (1 + exp(-(a + b * owned))), owned = his share rostered (0-1).
+  # 405,187 drops in 2,000 Sleeper leagues, 2022-2025 (scripts/fit_drop_claims.py):
+  # better than the old breakout-chase rates and than a flat rate in all four
+  # held-out seasons at every position (DECISIONS.md, "A dropped player's next team").
+  drop_claims:
+    QB: [-2.2606, 1.3453]
+    RB: [-2.1912, 1.2167]
+    WR: [-2.2780, 1.3890]
+    TE: [-2.1166, 1.2535]
+    K: [-2.5273, 2.8236]
+    DEF: [-1.8879, 1.5976]
   qb_change: {positions: [], worse_sd: 0.5, cut: 0.15, shrink: 200, recent: 6, drop_cameos: true}
   # The season simulation draws each NFL game's players together each week
   # (the fitted residual correlations by role: QB and WR1 +0.34, QB and the

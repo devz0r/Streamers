@@ -612,3 +612,39 @@ def test_quarterbacks_by_playoff_week_exclude_the_injured_and_mark_each_weeks_be
 
     html = _unit_table(R(), "qb_table", (("QB", "Quarterbacks"),), "Playoff weeks: quarterbacks", "a stream")
     assert "Playoff weeks: quarterbacks" in html and "<th class='unit'>Player</th>" in html and "<b>18.0</b>" in html
+
+
+def test_a_dropped_player_goes_to_a_rival_at_the_fitted_rate(cfg):
+    import copy
+
+    from streamer.roster.title_moves import drop_claim_fit
+
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    _wire(snap, [])
+    snap.week = 4
+    c = copy.deepcopy(cfg)
+    c.raw.setdefault("roster", {})["drop_claims"] = {"RB": [0.0, 4.0], "DEF": [2.0, 0.0]}
+    assert drop_claim_fit(c, "DST") == (2.0, 0.0) and drop_claim_fit(c, "TE") is None
+    engine = TitleEngine(snap, c, n_sims=4000, candidates=4, confirm=False)
+    rb = next(p for p in snap.my_team.roster if p.position == "RB")
+    rb.percent_owned = 50.0                                     # 1 / (1 + e^-2): 88%
+    who = engine._drop_claimant(rb)
+    assert (who >= 0).mean() == pytest.approx(0.88, abs=0.04)
+    assert engine.mine not in set(who[who >= 0])
+    rb2 = copy.copy(rb)
+    rb2.player_id, rb2.percent_owned = "rb-unowned", 0.0         # 50%
+    assert (engine._drop_claimant(rb2) >= 0).mean() == pytest.approx(0.5, abs=0.04)
+
+
+def test_a_defence_better_than_the_streamed_wire_can_go_to_a_rival(cfg):
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    mine = _fa("eliteD", "DST", 14.0)
+    mine.slot = "DST"
+    snap.my_team.roster.append(mine)
+    _wire(snap, [_fa(f"wireD{i}", "DST", 6.0) for i in range(3)])
+    snap.slots["DST"] = 1
+    snap.week = 4
+    engine = TitleEngine(snap, cfg, n_sims=2000, candidates=4, confirm=False)
+    assert engine._dropped_to_rival(mine)                      # 14 against a streamed 6 x 1.14
+    weak = _fa("weakD", "DST", 5.0)
+    assert not engine._dropped_to_rival(weak)

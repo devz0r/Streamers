@@ -192,6 +192,22 @@ class TitleMove:
 CLAIM_INTEREST = 0.07
 CLAIM_INTEREST_BY_POS = {"QB": 0.01, "RB": 0.12, "WR": 0.09, "TE": 0.06}
 
+#: Positions whose drops can go to a rival: a defence or kicker too, when it
+#: beats what a team streams from the wire (DECISIONS.md, "A dropped player's
+#: next team").
+DROP_TO_RIVAL = ("QB", "RB", "WR", "TE", "K", "DST")
+
+
+def drop_claim_fit(cfg: Config, position: str) -> tuple[float, float] | None:
+    """(a, b): the chance another team takes a dropped player within a week,
+    ``1 / (1 + exp(-(a + b * owned)))`` with ``owned`` his platform-wide share
+    rostered (0-1), from ``roster.drop_claims`` (scripts/fit_drop_claims.py);
+    None where there is no fit."""
+    conf = ((cfg.raw.get("roster") or {}).get("drop_claims")) or {}
+    v = conf.get("DEF" if position == "DST" else position)
+    return (float(v[0]), float(v[1])) if v else None
+
+
 #: Free agents per rival screened as blocks (by what each adds to his lineup
 #: this week), the least he must gain (points) to be worth one, and the least
 #: a game must move your title odds for its other side to count as a rival.
@@ -1017,13 +1033,57 @@ class TitleEngine:
         if self._repl is None:
             self._repl = replacement_levels(self.snapshot)
         level = self._repl.get(drop.position)
-        if (drop.position in SKILL and level is not None and drop.player_id in self.model.pid
+        if (drop.position in DROP_TO_RIVAL and level is not None and drop.player_id in self.model.pid
                 and float(drop.ros_value or 0.0) > level):
-            claimant = self._claimant(drop)
+            claimant = self._drop_claimant(drop)
             joins = np.full(self.model.n, self.model.lag + 1)
             out = self._rival_scores(drop, joins, claimant >= 0, claimant)
         cache[drop.player_id] = out
         return out
+
+    def _drop_claimant(self, drop: PlayerRow) -> np.ndarray:
+        """Per simulation: the rival who takes a player you drop (-1: nobody).
+        The chance anyone does is the measured curve in how widely he is
+        rostered (:func:`drop_claim_fit`), shared among the rivals by how live
+        each is this week; the best waiver priority among them gets him. With
+        no fit for his position, the breakout claim draw (:meth:`_claimant`)."""
+        cache = self.__dict__.setdefault("_drop_claimant_cache", {})
+        if drop.player_id in cache:
+            return cache[drop.player_id]
+        ab = drop_claim_fit(self.cfg, drop.position)
+        if ab is None:
+            who = self._claimant(drop)
+        else:
+            owned = float(drop.percent_owned or 0.0) / 100.0
+            anyone = 1.0 / (1.0 + math.exp(-(ab[0] + ab[1] * owned)))
+            scale = self._rate_scale(self.model.lag - 1)                       # (sims, teams)
+            early = (self._live["early"].T if self._live else np.ones_like(scale))
+            others = [i for i in range(self.n_teams) if i != self.mine]
+            # Hazards set so the early-season league total is the fitted chance, then scaled by liveness.
+            c = -math.log(1.0 - min(anyone, 0.999)) / max(float(early[:, others].sum(axis=1).mean()), 1e-9)
+            p = 1.0 - np.exp(-c * scale)
+            rng = np.random.default_rng([self._seed, 11, zlib.crc32(str(drop.player_id).encode())])
+            claims = rng.random((self.model.n, self.n_teams)) < p
+            claims[:, self.mine] = False
+            masked = np.where(claims, self.ranks[None, :], np.inf)
+            who = np.where(claims.any(axis=1), masked.argmin(axis=1), -1)
+        cache[drop.player_id] = who
+        return who
+
+    def drop_cost(self, add: PlayerRow, drop: PlayerRow) -> tuple[float, float, str]:
+        """What a drop going to a rival costs this move: (title odds lost,
+        share of seasons a rival takes him, who most often). Zero when he is
+        no better than the wire."""
+        if not self._dropped_to_rival(drop):
+            return 0.0, 0.0, ""
+        roster = [p.player_id for p in self.me.roster if p.player_id != drop.player_id] + [add.player_id]
+        cost = float(self._won(roster).mean()) - self.value_now(add, drop)
+        who = self._drop_claimant(drop)
+        share = float((who >= 0).mean())
+        name = ""
+        if share > 0:
+            name = self.snapshot.teams[int(np.bincount(who[who >= 0], minlength=self.n_teams).argmax())].name
+        return cost, share, name
 
     def priority_cost(self, exclude: str) -> float:
         """Title odds lost on the best future contested claim if you drop to
@@ -1345,6 +1405,11 @@ class TitleEngine:
         if m.verdict == "lean":
             bits.append(f"edge {m.net * 100:+.2f} is inside the simulation's noise (+-{2 * m.noise * 100:.2f}): "
                         "it cannot tell this from standing pat, so claim only if you like him anyway")
+        if not m.how:
+            cost, share, who = self.drop_cost(m.add, m.drop)
+            if share >= 0.05 and abs(cost) >= 0.0005:
+                bits.append(f"{m.drop.name} back on the wire: a rival takes him in {share:.0%} of seasons (most "
+                            f"often {who}), which costs you {cost * 100:.1f} -- counted in the number above")
         if m.add.on_waivers is False:
             bits.append("a free agent, not on waivers: add him now and he is yours (no claim, no priority spent)")
         else:
