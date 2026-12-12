@@ -22458,7 +22458,7 @@
       "name": "Isiah Pacheco",
       "position": "RB",
       "team": "DET",
-      "status": "INJURY_RESERVE",
+      "status": "QUESTIONABLE",
       "slot": "FA",
       "eligible_slots": [
         "FLEX",
@@ -22997,7 +22997,7 @@
       "name": "Tank Bigsby",
       "position": "RB",
       "team": "PHI",
-      "status": "INJURY_RESERVE",
+      "status": "QUESTIONABLE",
       "slot": "FA",
       "eligible_slots": [
         "FLEX",
@@ -71597,7 +71597,7 @@
     "my_points": 9.8,
     "opp_points": 7.5
   },
-  "synced_at": "2026-12-12T21:07:53.465313+00:00",
+  "synced_at": "2026-12-12T21:25:35.045737+00:00",
   "extra": {
     "nfl_week": 14,
     "current_week": 14
