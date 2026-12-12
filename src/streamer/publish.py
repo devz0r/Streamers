@@ -1355,6 +1355,8 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
 
                 if engine.base_playoffs > 0.0 and _TE._hold_units_now(snap, bound, engine.base_playoffs):
                     report.unit_table = engine.unit_table(snap)
+                if engine.base_playoffs > 0.0 and engine.playoff_weeks_ahead(snap):
+                    report.qb_table = engine.unit_table(snap, per=4, positions=("QB",))
             except Exception as exc:  # noqa: BLE001 - a bonus table
                 log.warning("playoff units table for %s skipped: %s", name, exc)
             try:

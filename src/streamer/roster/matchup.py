@@ -47,6 +47,7 @@ class MatchupReport:
     block_screen: list | None = None    # every rival and pickup the block screen looked at
     seeding: object | None = None       # season.Seeding, once you are in with games left
     unit_table: dict | None = None      # TitleEngine.unit_table: D/ST and K by playoff week
+    qb_table: dict | None = None        # the same for quarterbacks (the Waivers tab)
     objective: str = "title"            # title_moves objective: "wins" in spoiler mode
     unit_drift: dict | None = None      # unit_drift.load: each D/ST's and kicker's first and latest reading of the week
     #: How the projections have done, graded on results (a Scorecard).

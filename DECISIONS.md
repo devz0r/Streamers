@@ -6230,3 +6230,24 @@ spots plus one, in the waiver moves, this week's pickups and the plans), so a
 quarterback added beyond that replaces a quarterback. On the same snapshot
 Richardson now leads the list (+2.0, drop Darnold or Stafford, a toss-up)
 and nothing is held back.
+
+## Playoff-week quarterbacks (week 14, 2026)
+
+A quarterback-heavy team streams the position, so the Waivers tab gains the
+same table the D/ST & K tab has (`TitleEngine.unit_table(positions=("QB",))`,
+`report.qb_table`): your active quarterbacks and the best free agents (not on
+a reserve list) by projected points for each playoff week -- season level
+times that week's schedule -- with each week's best on the wire in bold, and a
+weighted column by what a point in each week is worth to your title odds
+(`SeasonModel.week_values`). Shown while the playoff weeks are still ahead and
+the team can make the playoffs. The page reads the same schedule factors as
+the cards (game total and opponent, most heavily for quarterbacks).
+
+Position check behind it, on our own projections, 2022-2025 weeks 3-17, the
+fantasy-relevant starters at each position: quarterbacks miss by 48% of their
+points (running backs 60%, receivers 62%, tight ends 67%) and bust under half
+their projection 15% of the time (22-25% elsewhere), but picking the higher of
+two quarterbacks is no easier than for backs (start/sit 61.5% against 62.9%
+at running back, 60.4% receiver, 59.1% tight end): the position is bunched.
+So the order of streamers two or three weeks out is the useful part; the gaps
+are not.

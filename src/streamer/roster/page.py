@@ -228,7 +228,10 @@ def team_sections(
     waivers = []
     if report.title_moves is not None:
         waivers.append(_tonight(report))
-        waivers.append(_title_moves(report) + _blocks(report) + _plans(report))
+        waivers.append(_title_moves(report) + _blocks(report) + _plans(report)
+                       + _unit_table(report, "qb_table", (("QB", "Quarterbacks"),), "Playoff weeks: quarterbacks",
+                                     "a quarterback to stream: the matchup and the game total move him more than "
+                                     "any other position, so one with a soft week 16 is a week-16 stream"))
         stream_moves = [m for m in moves if m.add.position in ("DST", "K")]
     else:
         stream_moves = moves
@@ -1437,9 +1440,12 @@ def _seeding(report: MatchupReport) -> str:
         "</details>")
 
 
-def _unit_table(report: MatchupReport) -> str:
-    """Defences and kickers by playoff week, yours beside the best on the wire."""
-    t = getattr(report, "unit_table", None)
+def _unit_table(report: MatchupReport, attr: str = "unit_table",
+                groups: tuple[tuple[str, str], ...] = (("DST", "Defences"), ("K", "Kickers")),
+                title: str = "Playoff weeks: defences and kickers",
+                note: str = "a unit that is only good in one week is a stream for that week, not a stash") -> str:
+    """Defences and kickers (or quarterbacks) by playoff week, yours beside the best on the wire."""
+    t = getattr(report, attr, None)
     if not t:
         return ""
     weeks = t["weeks"]
@@ -1447,7 +1453,7 @@ def _unit_table(report: MatchupReport) -> str:
     wts = t["weights"]
     top = max(wts.values()) if wts and max(wts.values()) > 0 else 0.0
     blocks = []
-    for pos, label in (("DST", "Defences"), ("K", "Kickers")):
+    for pos, label in groups:
         rows = []
         for r in sorted((r for r in t["rows"] if r["pos"] == pos), key=lambda r: (not r["mine"], -r["score"])):
             cells = "".join(("<td><b>%.1f</b></td>" if k in r["best"] else "<td>%.1f</td>") % v
@@ -1457,16 +1463,15 @@ def _unit_table(report: MatchupReport) -> str:
             rows.append(f"<tr><td class='unit'>{_e(r['name'])}{tag}</td><td>{own}</td>{cells}<td>{r['score']:.1f}</td></tr>")
         if rows:
             blocks.append(f"<p class='sub'><strong>{label}</strong></p><div class='scroll'><table><thead><tr>"
-                          f"<th class='unit'>Unit</th><th>Owned</th>{head}<th>Weighted</th></tr></thead>"
+                          f"<th class='unit'>{'Unit' if pos in ('DST', 'K') else 'Player'}</th><th>Owned</th>{head}<th>Weighted</th></tr></thead>"
                           f"<tbody>{''.join(rows)}</tbody></table></div>")
     if not blocks:
         return ""
     weight = (" Weighted by what a point is worth in each week to your title odds ("
               + ", ".join(f"week {k} {v / top:.0%}" for k, v in wts.items()) + " of the best week).") if top else ""
-    return ("<h3>Playoff weeks: defences and kickers</h3>"
+    return (f"<h3>{_e(title)}</h3>"
             '<p class="sub">Each free agent\'s projected points for the playoff weeks (season level times that week\'s '
-            "schedule), yours first. Bold is the best on the wire for that week: a unit that is only good in one "
-            "week is a stream for that week, not a stash." + _e(weight) + " Projections three weeks out are "
+            f"schedule), yours first. Bold is the best on the wire for that week: {_e(note)}." + _e(weight) + " Projections three weeks out are "
             "rough: trust the order more than the gaps.</p>" + "".join(blocks))
 
 

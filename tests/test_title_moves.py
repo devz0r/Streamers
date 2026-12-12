@@ -589,3 +589,26 @@ def test_a_quarterback_add_that_would_be_a_third_replaces_a_quarterback():
     assert capped and all(p.position == "QB" for p in capped)
     assert all(move_problems(snap, add, p) == [] for p in capped)
     assert drop_candidates(me.roster, _fa("rb9", "RB", 9.0), 3, worth, drop_limits(snap))[0].position == "RB"
+
+
+def test_quarterbacks_by_playoff_week_exclude_the_injured_and_mark_each_weeks_best(cfg):
+    from streamer.roster.page import _unit_table
+
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    a, b, out = _fa("aQ", "QB", 15.0), _fa("bQ", "QB", 15.0), _fa("outQ", "QB", 30.0)
+    a.schedule, b.schedule, out.schedule = {11: 1.2, 12: 0.8}, {11: 0.8, 12: 1.2}, {11: 1.5, 12: 1.5}
+    out.status = "IR"
+    _wire(snap, [a, b, out])
+    snap.week = 10
+    engine = TitleEngine(snap, cfg, n_sims=300, candidates=8)
+    assert engine.playoff_weeks_ahead(snap)
+    t = engine.unit_table(snap, per=4, positions=("QB",))
+    rows = {r["name"]: r for r in t["rows"]}
+    assert "outQ" not in rows and rows["aQ"]["best"] == [11] and rows["bQ"]["best"] == [12]
+    assert {r["pos"] for r in t["rows"]} == {"QB"}
+
+    class R:
+        qb_table = t
+
+    html = _unit_table(R(), "qb_table", (("QB", "Quarterbacks"),), "Playoff weeks: quarterbacks", "a stream")
+    assert "Playoff weeks: quarterbacks" in html and "<th class='unit'>Player</th>" in html and "<b>18.0</b>" in html

@@ -687,16 +687,23 @@ class TitleEngine:
             out.extend({p.player_id: p for p in picked}.values())
         return out
 
-    def unit_table(self, snapshot: LeagueSnapshot, per: int = 5) -> dict | None:
-        """Defences and kickers by playoff week, yours beside the best on the
-        wire, for the D/ST & K tab; None when there is nothing to show."""
+    def playoff_weeks_ahead(self, snapshot: LeagueSnapshot) -> bool:
+        """True while the playoff weeks are still to be played."""
+        weeks = self._playoff_weeks(snapshot)
+        return bool(weeks) and int(snapshot.week) <= weeks[-1]
+
+    def unit_table(self, snapshot: LeagueSnapshot, per: int = 5, positions: tuple[str, ...] | None = None) -> dict | None:
+        """Defences and kickers (or ``positions``) by playoff week, yours
+        beside the best on the wire, for the D/ST & K tab (quarterbacks: the
+        Waivers tab); None when there is nothing to show."""
         weeks = self._playoff_weeks(snapshot)
         me = snapshot.my_team
         rows = []
-        for pos in UNITS_EACH:
-            mine = [p for p in me.roster if p.position == pos and p.schedule and p.ros_value is not None]
+        for pos in positions or tuple(UNITS_EACH):
+            mine = [p for p in me.roster if p.position == pos and p.schedule and p.ros_value is not None
+                    and not p.in_ir_slot and not p.is_long_term_out]
             wire = [p for p in snapshot.free_agents if p.position == pos and p.team and p.schedule
-                    and p.ros_value is not None]
+                    and p.ros_value is not None and not p.is_long_term_out]
             best = {k: max(wire, key=lambda p, k=k: self._level(p, k)).player_id for k in weeks if wire}
             keep = sorted(wire, key=lambda p: -self._late(p, weeks, self.week_weights))[:per]
             keep += [p for p in wire if p.player_id in best.values() and p not in keep]
