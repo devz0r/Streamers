@@ -1225,7 +1225,7 @@
         },
         {
           "player_id": "100016",
-          "name": "Vikings",
+          "name": "Minnesota",
           "position": "DST",
           "team": "MIN",
           "status": "",
@@ -13047,7 +13047,7 @@
         },
         {
           "player_id": "100019",
-          "name": "New York",
+          "name": "Giants",
           "position": "DST",
           "team": "NYG",
           "status": "",
@@ -14185,7 +14185,7 @@
         },
         {
           "player_id": "100025",
-          "name": "49ers",
+          "name": "San Francisco",
           "position": "DST",
           "team": "SF",
           "status": "",
@@ -14259,7 +14259,7 @@
         },
         {
           "player_id": "100014",
-          "name": "Rams",
+          "name": "Los Angeles",
           "position": "DST",
           "team": "LA",
           "status": "",
@@ -31122,7 +31122,7 @@
     "my_points": 0.0,
     "opp_points": 0.0
   },
-  "synced_at": "2026-12-13T10:45:27.954566+00:00",
+  "synced_at": "2026-12-13T11:06:45.697368+00:00",
   "extra": {
     "source": "yahoo-web"
   },
