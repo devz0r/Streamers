@@ -338,7 +338,53 @@ def probe(league_id: str, team_id: str | None, cookie: str, week: int | None = N
         except Exception:  # noqa: BLE001
             pass
     results.append(schedule_probe(league_id, team_id, cookie, week or 1))
+    if week and week > 1:
+        results.append(scores_probe(league_id, cookie, week - 1))
     return results
+
+
+def scores_probe(league_id: str, cookie: str, week: int) -> ProbeResult:
+    """Where a finished week's scores sit: on the league page's matchup list
+    for that week and on one matchup page, every element whose text is a
+    score (a number with two decimals), with its tag, classes and the
+    matchup link it sits under. For a parser that settles a week the
+    standings have not counted yet."""
+    from bs4 import BeautifulSoup
+
+    res = ProbeResult(url=f"scores for week {week}")
+    pages = [(f"league page, matchup_week={week}", f"/f1/{league_id}?matchup_week={week}&module=matchups"),
+             (f"league page, week={week}", f"/f1/{league_id}?week={week}")]
+    pair = None
+    for label, path in pages:
+        try:
+            html = fetch(f"{BASE}{path}", cookie).text
+        except Exception as exc:  # noqa: BLE001
+            res.hints.append(f"{label}: {type(exc).__name__}")
+            continue
+        pairs = sorted(p for p in matchup_pairs(html, league_id) if p[0] == week)
+        pair = pair or (pairs[0] if pairs else None)
+        res.hints.append(f"{label}: {len(pairs)} week-{week} matchup links")
+        res.hints.extend(_score_spots(BeautifulSoup(html, "html.parser"), league_id)[:24])
+    if pair:
+        w, a, b = pair
+        try:
+            html = fetch(f"{BASE}/f1/{league_id}/matchup?week={w}&mid1={a}&mid2={b}", cookie).text
+            res.hints.append(f"matchup page week {w}, teams {a} v {b}:")
+            res.hints.extend(_score_spots(BeautifulSoup(html, "html.parser"), league_id)[:24])
+        except Exception as exc:  # noqa: BLE001
+            res.hints.append(f"matchup page: {type(exc).__name__}")
+    return res
+
+
+def _score_spots(soup, league_id: str) -> list[str]:
+    out = []
+    for el in soup.find_all(string=re.compile(r"^\s*\d{1,3}\.\d{2}\s*$")):
+        tag = el.parent
+        link = tag.find_parent("a") or tag.find_previous("a", href=re.compile(rf"/f1/{re.escape(league_id)}/(matchup|\d+)"))
+        href = re.sub(r"^.*?/f1/\d+", "", (link.get("href") if link else "") or "")[:60]
+        chain = " < ".join(f"{p.name}.{'.'.join((p.get('class') or [])[:3])}" for p in [tag, *list(tag.parents)[:3]])
+        out.append(f"  {el.strip():>7} {chain} | near {href}")
+    return out
 
 
 def schedule_probe(league_id: str, team_id: str | None, cookie: str, week: int) -> ProbeResult:
