@@ -20,7 +20,7 @@
    "42813": "Josh Cameron"
   },
   "10": {
-   "100002": "Buffalo",
+   "100002": "Bills",
    "28592": "Darren Waller",
    "31019": "Dallas Goedert",
    "31896": "DK Metcalf",
@@ -120,16 +120,16 @@
    "32858": "Tyler Bass",
    "34104": "Khalil Shakir",
    "34218": "Brock Purdy",
+   "34659": "Rashid Shaheed",
    "40042": "Jordan Addison",
-   "40430": "Emari Demercado",
    "40707": "Emanuel Wilson",
    "40908": "Ladd McConkey",
    "41877": "Harold Fannin Jr.",
    "42368": "Xavier Restrepo"
   },
   "3": {
-   "100014": "Los Angeles",
-   "100025": "San Francisco",
+   "100014": "Rams",
+   "100025": "49ers",
    "28227": "Cairo Santos",
    "29269": "Hunter Henry",
    "30994": "DJ Moore",
@@ -230,6 +230,7 @@
    "41904": "Elic Ayomanor",
    "41969": "Ollie Gordon II",
    "42025": "Kyle Monangai",
+   "42139": "Raheim Sanders",
    "42625": "Jeremiyah Love",
    "42661": "Denzel Boston"
   },
