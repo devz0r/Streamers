@@ -6320,3 +6320,61 @@ scored -- held out by week:
 
 The step now leaves defences and kickers alone, so the lineup, P(win) and the
 D/ST & K tab read one number.
+
+## Projection audit, week 14 (2026)
+
+Every logged projection this season graded against the points scored, each
+league on its own sheet, a player with no box score counted as 0 when his team
+played (Yahoo from week 9: its 6-point passing touchdown reached the history
+in week 8, and before it every Yahoo quarterback number was 2-3 points low --
+fixed then, and it reads correctly now: Yahoo less ESPN on the same
+quarterback-weeks +3.0 to +3.5 at every stage, against +3.55 scored). The log's
+``projection`` column is our number before the market blend; the final number
+is ``blended_projection``.
+
+**Fixed: backup quarterbacks projected as starters.** A quarterback with no
+recent start was projected from his old games as if he starts: Carson Wentz
+13.7, Tanner McKee 13.3, Jacoby Brissett 13.7, Anthony Richardson 12.8 (week
+9, behind Daniel Jones), none of whom took a snap -- shown on the free-agent
+list as streamers. ESPN projects a backup 0 and we read that as "sits"; Yahoo
+gives a backup no number at all, so nothing corrected the model. The books
+post passing props for every quarterback they expect to start: of untagged
+quarterbacks in a game with props, 98% of those with a line started, 8-12% of
+those without. Now (`vegas.backup_quarterbacks`): a quarterback with no prop
+line while his team's game is priced, not named to start in the news, not
+first on the depth chart and untagged keeps `BACKUP_QB_SHARE` (0.35) of his
+final number this week -- what 26 such quarterback-weeks delivered (220.6
+projected, 76.3 scored, a few in a muddled depth chart started). Fitted on one
+league and scored on the other: RMSE 10.21 -> 6.35 (Yahoo), 6.89 -> 5.66
+(ESPN). His season value is unchanged.
+
+**Fixed: a quarterback's rushing line read on a running back's shape.** The
+prop-line-to-mean conversion (`prop_shape.json`) pooled every position, so a
+5.5-yard quarterback line took the 7-yard breakaway tail of backs at 15 a
+game: 2026's converted quarterback rushing ran 19.7 a game against 13.8
+scored (223 player-weeks, 5.9 standard errors), most of the market's 1-point
+quarterback overshoot. A quarterback-only shape (`rushing_yards@QB`, fitted
+2021-2025 by `scripts/fit_prop_shape.py`) is read for quarterbacks: held out
+on 2024-2025 bias +2.38 -> +0.68 yards; on 2026's posted lines, which it never
+saw, bias -4.97 -> -2.84, RMSE 16.00 -> 15.42, better in 6 of 6 weeks. The
+betting board's line centring still reads the pooled shape for quarterback
+rushing props (`betting.center`); its bets are not recommended until the
+trial passes, and it is noted for that review.
+
+**Checked, no change:**
+- Untagged players overall: -0.09 (ESPN), backs and receivers within 0.2 of
+  scored in both leagues; out, IR and doubtful players correctly at 0.
+- Tight ends ran 1.0-1.5 under their numbers in weeks 9-13 in both leagues,
+  and the books' lines missed by as much (-1.7 to -1.9); weeks 1-8 were on.
+  A league-wide cold stretch, not a pipeline error.
+- Anytime-touchdown prices, the 4% one-sided margin: still about 6% high
+  overall (backs 10-15%), but a refitted margin was better in only 3 of 6
+  held-out weeks: not adopted.
+- Defence and kicker rankings: every bias within about one standard error
+  (ESPN's early defence gap is the November sack-scoring fix).
+- Every weekly number on the page reads the same final projection; the big
+  defence cards read the rankings, equal to it now that defences and kickers
+  are not blended.
+- Questionable players who played beat their number by 0.5-0.6 (about 1.5-2
+  standard errors): the chance-to-play discount may be slightly heavy; left
+  for the play-odds grading.

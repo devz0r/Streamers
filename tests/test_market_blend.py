@@ -248,3 +248,21 @@ def test_no_platform_step_for_defences_and_kickers(cfg):
     assert d.projection == 10.98 and d.platform_catch_up == 0.0
     assert k.projection == 9.0 and k.platform_catch_up == 0.0
     assert w.platform_catch_up == 0.615
+
+
+def test_an_unpriced_quarterback_in_a_priced_game_is_a_backup(cfg):
+    from streamer.roster.vegas import BACKUP_QB_SHARE, backup_quarterbacks
+
+    snap = snapshot(week=3)
+    wr = PlayerRow(player_id="w", name="W", position="WR", team="IND", projection=12.0, vegas_points=13.0)
+    starter = PlayerRow(player_id="s", name="Jones", position="QB", team="IND", projection=17.0, vegas_points=18.0)
+    backup = PlayerRow(player_id="b", name="Richardson", position="QB", team="IND", projection=12.77, depth_order=2)
+    named = PlayerRow(player_id="n", name="Named", position="QB", team="IND", projection=11.0, starter_call="start")
+    first = PlayerRow(player_id="f", name="First", position="QB", team="IND", projection=14.0, depth_order=1)
+    other = PlayerRow(player_id="o", name="Elsewhere", position="QB", team="MIN", projection=13.68)    # game not priced
+    snap.free_agents = [wr, starter, backup, named, first, other]
+    n = backup_quarterbacks(snap, cfg)
+    assert n == 1 and backup.projection == round(12.77 * BACKUP_QB_SHARE, 2)
+    assert "no passing props" in backup.signals[-1]
+    assert starter.projection == 17.0 and named.projection == 11.0 and first.projection == 14.0
+    assert other.projection == 13.68

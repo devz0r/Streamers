@@ -31,6 +31,11 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 STATS = {"passing_yards": 150.0, "rushing_yards": 15.0, "receiving_yards": 15.0, "receptions": 1.5}
+#: Shapes for one position only, under ``stat@POS``: a quarterback's rushing
+#: has no breakaway tail like a back's, and the pooled table (backs at 15+ a
+#: game) put 7 yards of it on a 5.5-yard quarterback line. Floor: books post a
+#: quarterback rushing line from about 3 yards a game.
+BY_POSITION = {"rushing_yards@QB": ("rushing_yards", "QB", 3.0)}
 GRID = [round(x, 3) for x in np.linspace(0.02, 0.98, 49)]
 BUCKETS = 10
 OUT = Path(__file__).resolve().parents[1] / "src" / "streamer" / "data" / "prop_shape.json"
@@ -61,6 +66,16 @@ def tables(g: pd.DataFrame) -> dict:
             rows.append({"median": med, "mean_minus_median": float(y.mean() - med), "n": int(len(y)),
                          "q": [float(v) for v in np.quantile(y - med, GRID)]})
         out[stat] = sorted(rows, key=lambda r: r["median"])
+    for key, (stat, pos, floor) in BY_POSITION.items():
+        d = g[(g["position"] == pos) & (g[f"lvl_{stat}"] >= floor)].dropna(subset=[f"lvl_{stat}", stat])
+        d = d.assign(_b=pd.qcut(d[f"lvl_{stat}"], BUCKETS, labels=False, duplicates="drop"))
+        rows = []
+        for _b, x in d.groupby("_b"):
+            y = x[stat].to_numpy(float)
+            med = float(np.median(y))
+            rows.append({"median": med, "mean_minus_median": float(y.mean() - med), "n": int(len(y)),
+                         "q": [float(v) for v in np.quantile(y - med, GRID)]})
+        out[key] = sorted(rows, key=lambda r: r["median"])
     return {"grid": GRID, "stats": out}
 
 
@@ -87,6 +102,26 @@ def score(g: pd.DataFrame, shape: dict) -> None:
             e_shape += (shaped - y.mean()) * len(y)
             n += len(y)
         print(f"  {stat:16} bias normal {e_norm / n:+.2f}, shape {e_shape / n:+.2f}  (n={n})")
+    # Quarterbacks' rushing: the pooled shape against their own, on their games,
+    # each player-game's line at his trailing level's median (half point), the
+    # over rate as observed in his bucket.
+    for key, (stat, pos, floor) in BY_POSITION.items():
+        d = g[(g["position"] == pos) & (g[f"lvl_{stat}"] >= floor)].dropna(subset=[f"lvl_{stat}", stat])
+        d = d.assign(_b=pd.qcut(d[f"lvl_{stat}"], BUCKETS, labels=False, duplicates="drop"))
+        e_pool, e_own, a_pool, a_own, n = 0.0, 0.0, 0.0, 0.0, 0
+        for _b, x in d.groupby("_b"):
+            y = x[stat].to_numpy(float)
+            line = float(np.floor(np.median(y))) + 0.5
+            p = float((y > line).mean())
+            pooled = props.mean_from_shape(stat, line, p, shape)
+            own = props.mean_from_shape(key, line, p, shape)
+            e_pool += (pooled - y.mean()) * len(y)
+            e_own += (own - y.mean()) * len(y)
+            a_pool += abs(pooled - y.mean()) * len(y)
+            a_own += abs(own - y.mean()) * len(y)
+            n += len(y)
+        print(f"  {key:16} bias pooled shape {e_pool / n:+.2f}, own shape {e_own / n:+.2f}; "
+              f"bucket miss {a_pool / n:.2f} -> {a_own / n:.2f}  (n={n})")
 
 
 def main() -> int:
@@ -100,7 +135,8 @@ def main() -> int:
         print(f"  {stat:16} middle bucket: median {mid['median']:.1f}, mean - median {mid['mean_minus_median']:+.2f}")
     if args.write:
         full = tables(games(range(2021, 2026)))
-        full["evidence"] = "scripts/fit_prop_shape.py: nflverse 2021-2025 player-games, by trailing-4 level"
+        full["evidence"] = ("scripts/fit_prop_shape.py: nflverse 2021-2025 player-games, by trailing-4 level; "
+                            "rushing_yards@QB: quarterbacks only")
         OUT.write_text(json.dumps(full, indent=1) + "\n", encoding="utf-8")
         print("wrote", OUT)
     return 0

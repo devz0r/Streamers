@@ -131,6 +131,7 @@ def attach(
         p.vegas_points = float(row.vegas_points)
         p.vegas_stats = dict(row.stats)
         p.vegas_books = int(row.books)
+        _own_shapes(p, cfg)
         report.matched += 1
     try:
         report.filled = complete(snapshot, cfg)
@@ -144,6 +145,24 @@ def attach(
     report.unmatched = sorted(p.name for p in startable if p.vegas_points is None)
     snapshot._vegas_report = report
     return report
+
+
+def _own_shapes(p: PlayerRow, cfg: Config) -> None:
+    """Swap in a stat read on his position's own shape (``stat@POS``) where
+    there is one, re-scoring his Vegas points for the difference; drop the
+    other positions' readings."""
+    from ..data.props import SCORING_KEY
+
+    stats = dict(p.vegas_stats or {})
+    scoring = cfg._profile.get("offense_scoring") or {}
+    for key in [k for k in stats if "@" in k]:
+        stat, pos = key.split("@", 1)
+        own = stats.pop(key)
+        if pos == p.position and stat in stats:
+            rate = float(scoring.get(SCORING_KEY.get(stat, ""), 0.0))
+            p.vegas_points = round(float(p.vegas_points or 0.0) + (float(own) - float(stats[stat])) * rate, 2)
+            stats[stat] = own
+    p.vegas_stats = stats
 
 
 #: The stats that make up a player's points, by position: a line a book did
@@ -567,7 +586,47 @@ def blend_market(snapshot: LeagueSnapshot, cfg: Config, weight: float | None = N
         p.consensus_weight = round(wc, 3)
         p.sleeper_weight = round(ws, 3)
         p.platform_catch_up = round(wp, 3)
+    backup_quarterbacks(snapshot, cfg)
     return weight
+
+
+#: A quarterback the books leave unpriced in a priced game delivered this share
+#: of his final number (2026 weeks 6-14, both leagues: 26 such quarterback-weeks
+#: projected 220.6 and scored 76.3; most never took a snap, a few in a muddled
+#: depth chart started). Fitted on one league and scored on the other, the error
+#: fell 10.21 -> 6.35 (Yahoo) and 6.89 -> 5.66 (ESPN). DECISIONS.md, "Backup
+#: quarterbacks projected as starters".
+BACKUP_QB_SHARE = 0.35
+
+
+def backup_quarterbacks(snapshot: LeagueSnapshot, cfg: Config | None = None) -> int:
+    """A quarterback with no prop line while his team's game is priced (a
+    teammate has one), not named to start in the news, not first on the depth
+    chart and with no injury tag is a backup: the books post passing props for
+    every quarterback they expect to start (98% of those with one started; 8-12%
+    of those without, in a priced game). His number this week -- the model reads
+    his old games as if he starts, and Yahoo gives a backup none to correct it --
+    is cut to :data:`BACKUP_QB_SHARE` of itself. His season value is left alone.
+    Returns how many were cut."""
+    from ..teams import normalize_team
+
+    share = float(((cfg or get_config()).raw.get("roster") or {}).get("backup_qb_share", BACKUP_QB_SHARE))
+    priced = {normalize_team(p.team) for p in snapshot.all_players() if p.team and p.vegas_points is not None}
+    n = 0
+    for p in snapshot.all_players():
+        if (p.position != "QB" or not p.team or p.vegas_points is not None or p.status or p.locked
+                or normalize_team(p.team) not in priced or (getattr(p, "starter_call", "") or "") == "start"
+                or p.depth_order == 1 or not p.projection or p.projection <= 0):
+            continue
+        before = float(p.projection)
+        p.projection = round(before * share, 2)
+        if p.model_projection:
+            p.model_projection = round(float(p.model_projection) * share, 2)
+        p.signals.append(f"no passing props though his game is priced: the books do not expect him to start "
+                         f"({before:.1f} -> {p.projection:.1f}; quarterbacks like this delivered about "
+                         f"{share:.0%} of their number, 2026)")
+        n += 1
+    return n
 
 
 def disagreements(

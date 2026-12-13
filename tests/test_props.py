@@ -526,3 +526,33 @@ def test_on_sunday_games_without_your_players_are_bought_after_yours(monkeypatch
     monkeypatch.setattr(props_mod, "_now", lambda: sunday)
     props_mod.fetch_props(tmp_cfg.for_profile("espn"), teams={"BAL": 1})
     assert bought == ["e1", "e2"]                    # yours first, then the rest
+
+
+def test_a_quarterbacks_rushing_line_is_read_on_a_quarterbacks_shape(cfg):
+    """A back's rushing has a breakaway tail a quarterback's does not: the same
+    line means fewer yards for a quarterback, and no ``stat@POS`` reading is
+    left on any player."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from fixtures_league import snapshot
+    from streamer.data.props import mean_from_shape
+    from streamer.roster.vegas import attach
+
+    assert mean_from_shape("rushing_yards@QB", 12.5, 0.5) < mean_from_shape("rushing_yards", 12.5, 0.5)
+    pay = [{"id": "e", "home_team": "Washington Commanders", "away_team": "Dallas Cowboys", "bookmakers": [
+        {"key": "pinnacle", "markets": [
+            {"key": "player_rush_yds", "outcomes": _ou("Quarter Back", 12.5) + _ou("Running Back", 12.5)}]}]}]
+    means = implied_means(parse_props_payload(pay, cfg), cfg)
+    assert set(means.stat) == {"rushing_yards", "rushing_yards@QB"}
+    snap = snapshot(week=2)
+    qb = next(p for p in snap.my_team.roster if p.position == "QB")
+    rb = next(p for p in snap.my_team.roster if p.position == "RB")
+    qb.name, rb.name = "Quarter Back", "Running Back"
+    attach(snap, cfg.for_profile("espn"), payload=pay)
+    assert qb.vegas_stats["rushing_yards"] < rb.vegas_stats["rushing_yards"]
+    assert qb.vegas_points < rb.vegas_points
+    assert not any("@" in k for p in (qb, rb) for k in p.vegas_stats)
+    rate = 0.1                                                    # a point per ten rushing yards
+    assert qb.vegas_points == pytest.approx(qb.vegas_stats["rushing_yards"] * rate, abs=0.02)

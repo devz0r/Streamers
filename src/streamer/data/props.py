@@ -180,6 +180,13 @@ def mean_from_shape(stat: str, line: float, p_over: float, shape: dict | None = 
     return max(median + float(gap), 0.0)
 
 
+#: Stats with a shape of their own for one position (``stat@POS`` in
+#: prop_shape.json): a quarterback's rushing has no breakaway tail like a
+#: back's, and the pooled shape read 2026's posted quarterback lines 5.9 yards
+#: a game high.
+POSITION_SHAPES = {"rushing_yards": ("rushing_yards@QB",)}
+
+
 def mean_from_normal_line(line: float, p_over: float, sd: float) -> float:
     """Mean of a normal whose P(X > line) is ``p_over``."""
     return float(line + sd * stats.norm.ppf(p_over))
@@ -289,6 +296,15 @@ def implied_means(frame: pd.DataFrame, cfg: Config | None = None) -> pd.DataFram
                     if mean is None:
                         sd = spread_for(row.stat, float(row.line), cfg)
                         mean = mean_from_normal_line(float(row.line), p_over, sd)
+                    # The same line read on a quarterback's own shape, kept
+                    # beside it: the frame has no positions, so the player's
+                    # attach step picks (DECISIONS.md, "Backup quarterbacks
+                    # projected as starters", the prop conversion).
+                    for key in (k for k in POSITION_SHAPES.get(row.stat, ())):
+                        own = mean_from_shape(key, float(row.line), p_over)
+                        if own is not None and np.isfinite(own):
+                            out.append({"player": row.player, "stat": key,
+                                        "bookmaker": row.bookmaker, "mean": float(max(own, 0.0))})
         if mean is not None and np.isfinite(mean):
             out.append({"player": row.player, "stat": row.stat,
                         "bookmaker": row.bookmaker, "mean": float(max(mean, 0.0))})
