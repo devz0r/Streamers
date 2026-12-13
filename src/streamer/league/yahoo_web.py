@@ -364,6 +364,7 @@ def scores_probe(league_id: str, cookie: str, week: int) -> ProbeResult:
         pairs = sorted(p for p in matchup_pairs(html, league_id) if p[0] == week)
         pair = pair or (pairs[0] if pairs else None)
         res.hints.append(f"{label}: {len(pairs)} week-{week} matchup links")
+        res.hints.append(f"  parsed: {league_week_scores(html, league_id)}")
         res.hints.extend(_score_spots(BeautifulSoup(html, "html.parser"), league_id)[:24])
     if pair:
         w, a, b = pair
@@ -374,6 +375,29 @@ def scores_probe(league_id: str, cookie: str, week: int) -> ProbeResult:
         except Exception as exc:  # noqa: BLE001
             res.hints.append(f"matchup page: {type(exc).__name__}")
     return res
+
+
+def league_week_scores(html: str, league_id: str) -> dict[str, float]:
+    """Team id -> points from the league page's matchup list for a week
+    (``/f1/<league>?matchup_week=W&module=matchups``): each matchup row has
+    a half per team (``Grid-h-mid``) holding the team's link and its score in
+    large type (``Fz-lg``; the projection beside it is shaded, ``F-shade``).
+    Read off the 2026 page by ``scores_probe``."""
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html or "", "html.parser")
+    team_link = re.compile(rf"/f1/{re.escape(league_id)}/(\d+)/?(?:[?#].*)?$")
+    out: dict[str, float] = {}
+    for half in soup.find_all("div", class_="Grid-h-mid"):
+        scores = [d for d in half.find_all("div", class_="Fz-lg") if "F-shade" not in (d.get("class") or [])]
+        links = [m.group(1) for a in half.find_all("a", href=True) for m in [team_link.search(a["href"])] if m]
+        if len(scores) != 1 or len(set(links)) != 1:
+            continue                          # a whole row, or not a team's half
+        try:
+            out[links[0]] = float(scores[0].get_text(strip=True))
+        except ValueError:
+            continue
+    return out
 
 
 def _score_spots(soup, league_id: str) -> list[str]:
