@@ -1225,7 +1225,7 @@
         },
         {
           "player_id": "100016",
-          "name": "Vikings",
+          "name": "Minnesota",
           "position": "DST",
           "team": "MIN",
           "status": "",
@@ -31122,7 +31122,7 @@
     "my_points": 0.0,
     "opp_points": 0.0
   },
-  "synced_at": "2026-12-13T09:27:52.035249+00:00",
+  "synced_at": "2026-12-13T09:47:51.930786+00:00",
   "extra": {
     "source": "yahoo-web"
   },
