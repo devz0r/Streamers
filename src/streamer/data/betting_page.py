@@ -74,7 +74,8 @@ def _games_html(cfg: Config) -> str:
     rec = g.get("record") or {}
     record = (f"<p class='sub'><b>Record:</b> {rec['flagged']} flagged, {rec.get('wins', 0)}-{rec.get('losses', 0)}, "
               f"{rec.get('profit', 0):+.1f} units at one a bet.</p>" if rec.get("flagged") else "")
-    return ("<h3>Game lines: spreads, moneylines, totals</h3><p class='sub'>The same check on the main markets. "
+    wind = _wind_html(g.get("wind") or {}, game)
+    return wind + ("<h3>Game lines: spreads, moneylines, totals</h3><p class='sub'>The same check on the main markets. "
             "Each book's price against the other books' read; a spread or total at a different number is priced on "
             "how often NFL games end on each margin and total (since 1999) -- half a point around 3 or 7 is worth "
             "far more than elsewhere. <b>Wins</b> is the chance the bet wins at that number (a push returns the "
@@ -84,6 +85,33 @@ def _games_html(cfg: Config) -> str:
             + ("<p class='sub'><b>Sure bets:</b></p><ul class='sub'>" + arbs + "</ul>" if arbs else "")
             + ("<p class='sub'><b>Middles</b> (not guaranteed; both can win):</p><ul class='sub'>" + mids + "</ul>" if mids else "")
             + record)
+
+
+def _wind_html(w: dict, game) -> str:
+    """Unders on games with a moderate wind forecast: logged, graded, not recommended."""
+    if not w:
+        return ""
+    rec = w.get("record") or {}
+    rows = "".join(
+        f"<tr><td class='unit'>{game(r)}</td><td>{r['wind']:.0f} mph</td><td><b>Under {r['line']:g}</b></td>"
+        f"<td>{_price(r['price'])} {_e(BOOK.get(r['book'], r['book']))}</td></tr>" for r in w.get("rows", []))
+    table = ("<div class='scroll'><table><thead><tr><th class='unit'>Game</th><th>Wind</th><th>Bet</th><th>Price</th>"
+             "</tr></thead><tbody>" + rows + "</tbody></table></div>") if rows else \
+        "<p class='sub'>No outdoor game in the next two days has a 10-19 mph forecast.</p>"
+    if rec.get("settled"):
+        toward = rec.get("toward")
+        close = (f"; the closing total moved toward the under on {toward:.0%} of them" if toward is not None else "")
+        record = (f"{rec['settled']} settled, {rec.get('wins', 0)}-{rec.get('losses', 0)}, "
+                  f"{rec.get('profit', 0):+.1f} units at one a bet{close}")
+    else:
+        record = "none settled yet"
+    return ("<h3>Wind unders: on trial</h3><p class='sub'>Outdoor games forecast for "
+            f"{w.get('low', 10):.0f}-{w.get('high', 20) - 1:.0f} mph wind. From 2010 to 2025 such games went under the "
+            "closing total 55.6% of the time (886 games; the books lower a total only about a point for that wind, "
+            "while 20+ mph is priced in full) -- but that was the wind measured at kickoff, not a forecast you could "
+            "bet on, and the last two seasons were the weakest. So each one is logged at the best under price and "
+            f"graded from here: {record}. Not a recommendation until it wins and beats the close over enough games."
+            "</p>" + table)
 
 
 def _strong_block(data: dict, strong: list[dict], table) -> str:

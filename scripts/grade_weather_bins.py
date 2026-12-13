@@ -81,7 +81,8 @@ def panel() -> pd.DataFrame:
     for r in sc.itertuples():
         out = r.roof in ("outdoors", "open")
         wind = r.wind if pd.notna(r.wind) else r.wind_txt
-        flags = {"wind_15": out and pd.notna(wind) and 15 <= wind < 20, "wind_20": out and pd.notna(wind) and wind >= 20,
+        flags = {"wind_10": out and pd.notna(wind) and 10 <= wind < 15,
+                 "wind_15": out and pd.notna(wind) and 15 <= wind < 20, "wind_20": out and pd.notna(wind) and wind >= 20,
                  "rain": out and bool(r.rain_txt is True), "snow": out and bool(r.snow_txt is True),
                  "freezing": out and pd.notna(r.temp) and r.temp < 32}
         for team, imp in ((r.home_team, (r.total_line + r.spread_line) / 2),

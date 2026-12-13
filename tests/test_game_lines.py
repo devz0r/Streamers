@@ -100,3 +100,31 @@ def test_a_sure_bet_needs_both_game_prices_read_close_together():
     f.loc[f.bookmaker == "caesars", "logged_at"] = "2026-11-08T10:00:00+00:00"      # read an hour earlier
     arbs = [a for a in G.hedges(cfg, f, now=NOW)["arbs"] if a["market"] == "moneyline"]
     assert not any("caesars" in (a["book_a"], a["book_b"]) for a in arbs)
+
+
+def test_wind_unders_are_logged_once_and_graded_against_the_close(tmp_path, monkeypatch):
+    cfg = get_config()
+    monkeypatch.setattr(G, "wind_log_path", lambda c: tmp_path / "wind_under_log.parquet")
+    books = {b: (-180, 150, -3.5, -110, -110, 44.5, -110, -110) for b in ("draftkings", "fanduel", "caesars")}
+    f = G.parse([_event(books)]).assign(logged_at="2026-11-08T11:00:00+00:00")
+    b = G.board(cfg, f, now=NOW)
+    assert G.flag_wind(b, {("BUF", "MIA"): 8.0}, cfg) == 0                    # calm: nothing
+    assert G.flag_wind(b, {("BUF", "MIA"): 22.0}, cfg) == 0                   # 20+ is priced in full
+    assert G.flag_wind(b, {("BUF", "MIA"): 14.0}, cfg) == 1
+    assert G.flag_wind(b, {("BUF", "MIA"): 14.0}, cfg) == 0                   # once a game
+    logged = pd.read_parquet(tmp_path / "wind_under_log.parquet")
+    assert list(logged.side) == ["b"] and logged.iloc[0].line == 44.5 and logged.iloc[0].wind == 14.0
+    # The total closes at 43.5 (toward the under) and the game lands on 41: a win that beat the close.
+    close = f[f.market == "total"].assign(line=43.5, logged_at="2026-11-09T17:30:00+00:00")
+    monkeypatch.setattr(G, "settle", lambda c, p=None: logged.assign(result="win"))
+    rec = G.wind_record(cfg, pd.concat([f, close]))
+    assert rec["wins"] == 1 and rec["toward"] == 1.0 and rec["clv_n"] == 1
+
+
+def test_the_wind_trial_section_renders():
+    from streamer.data.betting_page import _wind_html
+
+    html = _wind_html({"rows": [{"home": "BUF", "away": "MIA", "wind": 14.2, "line": 44.5, "price": -108, "book": "fanduel"}],
+                       "record": {"settled": 3, "wins": 2, "losses": 1, "profit": 0.8, "toward": 0.67},
+                       "low": 10.0, "high": 20.0}, lambda r: f"{r['away']} @ {r['home']}")
+    assert "Wind unders: on trial" in html and "Under 44.5" in html and "2-1" in html and "67%" in html

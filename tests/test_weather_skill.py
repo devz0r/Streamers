@@ -57,3 +57,27 @@ def test_only_outdoor_games_about_to_start_and_both_teams_get_it(cfg, monkeypatc
     assert "rain forecast at kickoff" in out["HOU"][1] and len(called) == 1
     cfg.raw["roster"]["weather_skill"] = {**CONF, "enabled": False}
     assert ws.factors(snap, cfg, now=datetime(2026, 12, 5, 12, tzinfo=UTC), fetch=fake) == {}
+
+
+def test_game_winds_reads_each_outdoor_games_forecast(monkeypatch):
+    from datetime import UTC, datetime
+
+    import pandas as pd
+
+    from streamer.config import get_config
+    from streamer.roster import weather_skill as W
+
+    cfg = get_config()
+    games = pd.DataFrame([
+        {"game_id": "a", "season": cfg.current_season, "week": 15, "game_type": "REG", "gameday": "2026-12-20",
+         "gametime": "13:00", "home_team": "BUF", "away_team": "MIA", "is_dome": 0, "stadium": None},
+        {"game_id": "b", "season": cfg.current_season, "week": 15, "game_type": "REG", "gameday": "2026-12-20",
+         "gametime": "13:00", "home_team": "DET", "away_team": "GB", "is_dome": 1, "stadium": None},
+        {"game_id": "c", "season": cfg.current_season, "week": 16, "game_type": "REG", "gameday": "2026-12-27",
+         "gametime": "13:00", "home_team": "CHI", "away_team": "MIN", "is_dome": 0, "stadium": None}])
+    monkeypatch.setattr("streamer.data.nflverse.games_frame", lambda c: games)
+    hours = [f"2026-12-20T{h:02d}:00" for h in range(24)]
+    payload = {"hourly": {"time": hours, "wind_speed_10m": [13.0] * 24, "precipitation": [0.0] * 24,
+                          "temperature_2m": [30.0] * 24}}
+    got = W.game_winds(cfg, now=datetime(2026, 12, 19, 12, tzinfo=UTC), fetch=lambda *a: payload, days=2.0)
+    assert got == {("BUF", "MIA"): 13.0}                       # the dome and next week's game are left out

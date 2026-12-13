@@ -119,3 +119,39 @@ def factors(snapshot, cfg: Config, allow_network: bool = True, now: datetime | N
             for team in {normalize_team(r.home_team), normalize_team(r.away_team)}:
                 out[team] = (f, note)
     return out
+
+
+def game_winds(cfg: Config, now: datetime | None = None, fetch=None, days: float | None = None) -> dict[tuple[str, str], float]:
+    """(home, away) -> mean wind (mph) forecast over the game's hours, for every
+    outdoor game kicking off within ``days`` (default the weather setting's
+    ``max_days``). For the wind-unders trial on game totals
+    (:func:`streamer.data.game_lines.flag_wind`)."""
+    from ..data.forecast_wind import kickoff_utc, venue
+    from ..data.nflverse import games_frame
+    from ..teams import normalize_team
+
+    now = now or datetime.now(UTC)
+    horizon = float(days if days is not None else settings(cfg).get("max_days", 2.0))
+    g = games_frame(cfg)
+    g = g[(g["season"] == int(cfg.current_season)) & (g["game_type"] == "REG")].drop_duplicates("game_id")
+    out: dict[tuple[str, str], float] = {}
+    for r in g.itertuples():
+        if int(getattr(r, "is_dome", 0) or 0):
+            continue
+        ko = kickoff_utc(str(r.gameday), getattr(r, "gametime", None))
+        ahead = (ko - now).total_seconds() / 86400.0
+        if ahead < 0 or ahead > horizon:
+            continue
+        where = venue(r.home_team, getattr(r, "stadium", None))
+        if where is None:
+            continue
+        try:
+            payload = (fetch or _fetch)(where[0], where[1], ko.strftime("%Y-%m-%d"),
+                                        (ko + timedelta(hours=5)).strftime("%Y-%m-%d"))
+            got = kickoff_weather(payload, ko)
+        except Exception as exc:  # noqa: BLE001 - a trial input; nothing is logged without it
+            log.warning("wind forecast for %s unavailable: %s", r.home_team, type(exc).__name__)
+            continue
+        if got is not None:
+            out[(normalize_team(r.home_team), normalize_team(r.away_team))] = round(got[1], 1)
+    return out

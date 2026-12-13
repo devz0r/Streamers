@@ -19,6 +19,7 @@ the props. DECISIONS.md, "Game lines".
 from __future__ import annotations
 
 import functools
+import json
 import logging
 
 import numpy as np
@@ -366,11 +367,76 @@ def flag(rows: pd.DataFrame, cfg: Config) -> int:
     return len(new)
 
 
-def settle(cfg: Config) -> pd.DataFrame:
+#: Forecast wind (mph, mean over the game's hours) at which an outdoor game's
+#: under is logged for the trial. On 2010-2025 closing totals, outdoor games
+#: with 10-19 mph at kickoff went under 55.6% of the time (886 games, 12 of 16
+#: seasons over 50%; 20+ mph is priced in full) -- but that was the wind
+#: measured at kickoff, not a forecast, so it is graded forward from here
+#: before anything is recommended. DECISIONS.md, "Moderate wind".
+WIND_LOW, WIND_HIGH = 10.0, 20.0
+
+
+def wind_log_path(cfg: Config):
+    return cfg.path("results") / "wind_under_log.parquet"
+
+
+def flag_wind(board_rows: pd.DataFrame, winds: dict[tuple[str, str], float] | None, cfg: Config) -> int:
+    """Log the best under on each outdoor game whose forecast wind is in
+    [:data:`WIND_LOW`, :data:`WIND_HIGH`) mph, once a game, whatever its
+    expected value (it is the wind being graded, not our price read)."""
+    from ..teams import normalize_team
+
+    if board_rows is None or board_rows.empty or not winds:
+        return 0
+    u = board_rows[(board_rows["market"] == "total") & (board_rows["side"] == "b")].copy()
+    if u.empty:
+        return 0
+    u["wind"] = [winds.get((normalize_team(str(h)), normalize_team(str(a)))) for h, a in zip(u["home"], u["away"])]
+    u = u[u["wind"].notna() & (u["wind"] >= WIND_LOW) & (u["wind"] < WIND_HIGH)]
+    p = wind_log_path(cfg)
+    old = pd.read_parquet(p) if p.exists() else pd.DataFrame()
+    if not old.empty:
+        u = u[~u["event_id"].astype(str).isin(set(old["event_id"].astype(str)))]
+    if u.empty:
+        return 0
+    u = u.drop_duplicates("event_id")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    pd.concat([old, u], ignore_index=True).to_parquet(p, index=False, compression="zstd")
+    return len(u)
+
+
+def closing_lines(lines: pd.DataFrame, market: str = "total") -> dict[str, float]:
+    """event id -> the median line across books in their last quotes before kickoff."""
+    if lines is None or lines.empty:
+        return {}
+    d = lines[lines["market"] == market].copy()
+    starts = pd.to_datetime(d["starts"], utc=True, errors="coerce")
+    d = d[pd.to_datetime(d["logged_at"], utc=True, errors="coerce") < starts]
+    d = d.sort_values("logged_at").groupby(["event_id", "bookmaker"]).tail(1)
+    return d.groupby("event_id")["line"].median().dropna().astype(float).to_dict()
+
+
+def wind_record(cfg: Config, lines: pd.DataFrame | None = None) -> dict:
+    """The trial's record: wins, losses, profit at the prices logged, and how
+    often the closing total moved toward the under (below the line taken)."""
+    bets = settle(cfg, wind_log_path(cfg))
+    out = summary(bets)
+    if bets is None or bets.empty:
+        return out
+    close = closing_lines(lines)
+    moved = [(close[str(e)] < float(l)) - (close[str(e)] > float(l)) for e, l in zip(bets["event_id"].astype(str), bets["line"])
+             if str(e) in close and l is not None and not pd.isna(l)]
+    out["clv_n"] = len(moved)
+    out["toward"] = float(np.mean([m > 0 for m in moved])) if moved else None
+    out["away"] = float(np.mean([m < 0 for m in moved])) if moved else None
+    return out
+
+
+def settle(cfg: Config, p=None) -> pd.DataFrame:
     """The flags with their result from the final score (nflverse schedules)."""
     from ..teams import normalize_team
 
-    p = log_path(cfg)
+    p = p or log_path(cfg)
     if not p.exists():
         return pd.DataFrame()
     bets = pd.read_parquet(p)
@@ -410,7 +476,8 @@ def summary(bets: pd.DataFrame) -> dict:
             "losses": int((done["result"] == "loss").sum()), "profit": float(profit), "mean_ev": float(bets["ev"].mean())}
 
 
-def build(cfg: Config, frame: pd.DataFrame, now: pd.Timestamp | None = None) -> dict:
+def build(cfg: Config, frame: pd.DataFrame, now: pd.Timestamp | None = None,
+          winds: dict[tuple[str, str], float] | None = None) -> dict:
     """Each refresh: log this pull, build the board and the hedges, flag, grade."""
     if frame is not None and not frame.empty:
         record(frame, cfg)
@@ -421,11 +488,25 @@ def build(cfg: Config, frame: pd.DataFrame, now: pd.Timestamp | None = None) -> 
     b = board(cfg, lines, now)
     h = hedges(cfg, lines, now)
     new = flag(b[b["kind"] != ""] if len(b) else b, cfg)
+    try:
+        new_wind = flag_wind(b, winds, cfg)
+        wp = wind_log_path(cfg)
+        wind_rows = []
+        if wp.exists():
+            w = pd.read_parquet(wp)
+            starts = pd.to_datetime(w["starts"], utc=True, errors="coerce")
+            w = w[starts > (now or pd.Timestamp.now(tz="UTC"))]
+            wind_rows = json.loads(w.to_json(orient="records")) if len(w) else []
+        wind = {"rows": wind_rows, "record": wind_record(cfg, lines), "new": new_wind,
+                "low": WIND_LOW, "high": WIND_HIGH, "forecasts": len(winds or {})}
+    except Exception as exc:  # noqa: BLE001 - a trial never blocks the board
+        log.warning("wind-unders trial skipped: %s", exc)
+        wind = {}
     rows = b[b["kind"] != ""].head(25) if len(b) else b
     import json as _json
 
     return {"rows": _json.loads(rows.to_json(orient="records")) if len(rows) else [],
-            "arbs": h["arbs"][:10], "middles": h["middles"][:10], "new_flags": new,
+            "arbs": h["arbs"][:10], "middles": h["middles"][:10], "new_flags": new, "wind": wind,
             "record": summary(settle(cfg)), "quotes": int(len(latest(lines, now))),
             "games": int(lines["event_id"].nunique()),
             "quoted_at": str(latest(lines, now)["logged_at"].max()) if len(latest(lines, now)) else None}

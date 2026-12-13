@@ -882,7 +882,16 @@ def team_panels_for(
                     log.info("game lines: none parsed; points keys %s; byBookmaker fields %s", keys, fields)
                 else:
                     log.info("game lines: %d quotes, %s", len(games), games.groupby("market")["bookmaker"].nunique().to_dict())
-                got = game_lines.build(loaded[0][1], games)
+                winds = None
+                if allow_network:
+                    try:
+                        from .roster.weather_skill import game_winds
+
+                        winds = game_winds(loaded[0][1])
+                        log.info("wind-unders trial: %d outdoor games with a forecast", len(winds))
+                    except Exception as exc:  # noqa: BLE001 - the trial waits for the next refresh
+                        log.warning("wind forecasts for the totals trial skipped: %s", exc)
+                got = game_lines.build(loaded[0][1], games, winds=winds)
                 (loaded[0][1].path("results") / "game_board.json").write_text(json.dumps(got, default=str),
                                                                                encoding="utf-8")
                 log.info("game-line board: %d flagged, %d sure bets, %d middles, record %s", len(got.get("rows", [])),

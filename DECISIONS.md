@@ -6424,3 +6424,27 @@ seasons were the weakest (46%, 52%) -- the market may be closing it. Our
 player projections already take wind of 15+ mph down (`weather_skill`, held
 out on forecasts); 10-14 mph is not, and would need the forecast test before
 it is.
+
+## Moderate wind (week 14, 2026)
+
+**Player projections: 10-14 mph not adopted.** `scripts/fit_weather_factors.py
+--pooled --wind10` adds a 10-14 mph bin beside the production ones (rain, wind
+15+, snow, freezing), fitted on three seasons of recorded weather and scored on
+the fourth with every bin read from the forecast as issued (496 of 736 outdoor
+games 2022-2025 have an archived forecast). Fitted on recorded weather it reads
+-3.6% (wind 15+ -6.0%, rain -10.6%), but against the production bins on
+forecasts it was better in 2 of 4 seasons and worse in 2, mean RMSE 6.8887 ->
+6.8888. The forecast at 10-14 mph does not carry what the measured wind does.
+
+**Game totals: a forward trial.** On 2010-2025 closing totals, outdoor games
+with 10-19 mph at kickoff went under 55.6% of the time (886 games, z 3.4, 12 of
+16 seasons over 50%; the books lower a total about a point for it; 20+ mph is
+priced in full) -- on the wind measured at kickoff, which no bettor had, and
+weakest in the last two seasons (46%, 52%). Too few games with an archived
+forecast (about 200) to settle it backwards, so it is graded forwards
+(`game_lines.flag_wind`, `wind_under_log.parquet`): each refresh reads the
+forecast for every outdoor game in the next two days (`weather_skill.game_winds`)
+and logs the best under on each one at 10-19 mph, once a game, whatever our read
+of the price; settled on the final score, with the share of closing totals that
+moved toward the under. The betting tab shows it under "Wind unders: on trial"
+-- not a recommendation until it wins and beats the close over enough games.

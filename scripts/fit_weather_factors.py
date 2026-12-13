@@ -51,7 +51,7 @@ def bins_recorded() -> pd.DataFrame:
 
     gwb.SEASONS = SEASONS
     _d, tg = gwb.panel()
-    return tg[["season", "week", "team", "game_id", "outdoor", *gwb.BINS]]
+    return tg[["season", "week", "team", "game_id", "outdoor", *gwb.BINS, "wind_10"]]
 
 
 def bins_forecast(tg: pd.DataFrame, fc: pd.DataFrame) -> pd.DataFrame:
@@ -61,12 +61,13 @@ def bins_forecast(tg: pd.DataFrame, fc: pd.DataFrame) -> pd.DataFrame:
     x = tg[["season", "week", "team", "game_id", "outdoor"]].merge(fc, on="game_id", how="left")
     out = x["outdoor"]
     w, p, t = x["wind"], x["precip"].fillna(0), x["temp"]
+    x["wind_10"] = (out & w.between(10, 14.999)).astype(float)
     x["wind_15"] = (out & w.between(15, 19.999)).astype(float)
     x["wind_20"] = (out & (w >= 20)).astype(float)
     x["freezing"] = (out & (t < 32)).astype(float)
     x["snow"] = (out & (p >= RAIN_MM) & (t < 34)).astype(float)
     x["rain"] = (out & (p >= RAIN_MM) & ~(t < 34)).astype(float)
-    return x[["season", "week", "team", "game_id", "outdoor", *gwb.BINS]]
+    return x[["season", "week", "team", "game_id", "outdoor", *gwb.BINS, "wind_10"]]
 
 
 def panel(cache: Path) -> pd.DataFrame:
@@ -169,13 +170,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--forecast")
     ap.add_argument("--pooled", action="store_true", help="one multiplier per bin for every position, wind 15+ merged")
     ap.add_argument("--groups", action="store_true", help="with --pooled: backs and pass-catchers apart")
+    ap.add_argument("--wind10", action="store_true", help="a 10-14 mph bin as well (DECISIONS.md, \"Moderate wind\")")
     a = ap.parse_args(argv)
     import grade_weather_bins as gwb
 
     global POOLED, GROUPS
     POOLED = a.pooled
     GROUPS = (("RB",), ("QB", "WR", "TE")) if a.groups else None
-    bins = list(gwb.BINS)
+    bins = list(gwb.BINS) + (["wind_10"] if a.wind10 else [])
     base = panel(Path(a.cache))
     rec = bins_recorded()
     if a.pooled:
