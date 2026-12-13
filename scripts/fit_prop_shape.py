@@ -35,7 +35,18 @@ STATS = {"passing_yards": 150.0, "rushing_yards": 15.0, "receiving_yards": 15.0,
 #: has no breakaway tail like a back's, and the pooled table (backs at 15+ a
 #: game) put 7 yards of it on a 5.5-yard quarterback line. Floor: books post a
 #: quarterback rushing line from about 3 yards a game.
-BY_POSITION = {"rushing_yards@QB": ("rushing_yards", "QB", 3.0)}
+BY_POSITION = {"rushing_yards@QB": ("rushing_yards", "QB", 3.0),
+               # Receiving: a tight end's or a back's catches lack a receiver's
+               # long-play tail; one pooled table (mostly receivers) put about
+               # 6.7 yards above every line.
+               "receiving_yards@WR": ("receiving_yards", "WR", 15.0),
+               "receiving_yards@TE": ("receiving_yards", "TE", 10.0),
+               "receiving_yards@RB": ("receiving_yards", "RB", 5.0)}
+#: The position shapes written (and read): each held out better on 2024-2025
+#: and on 2026's posted lines it never saw. Tight-end and receiver receiving
+#: shapes were not (DECISIONS.md, "When the projections and the lines missed
+#: together").
+ADOPTED = ("rushing_yards@QB", "receiving_yards@RB")
 GRID = [round(x, 3) for x in np.linspace(0.02, 0.98, 49)]
 BUCKETS = 10
 OUT = Path(__file__).resolve().parents[1] / "src" / "streamer" / "data" / "prop_shape.json"
@@ -135,6 +146,7 @@ def main() -> int:
         print(f"  {stat:16} middle bucket: median {mid['median']:.1f}, mean - median {mid['mean_minus_median']:+.2f}")
     if args.write:
         full = tables(games(range(2021, 2026)))
+        full["stats"] = {k: v for k, v in full["stats"].items() if "@" not in k or k in ADOPTED}
         full["evidence"] = ("scripts/fit_prop_shape.py: nflverse 2021-2025 player-games, by trailing-4 level; "
                             "rushing_yards@QB: quarterbacks only")
         OUT.write_text(json.dumps(full, indent=1) + "\n", encoding="utf-8")

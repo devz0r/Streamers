@@ -182,9 +182,9 @@ def mean_from_shape(stat: str, line: float, p_over: float, shape: dict | None = 
 
 #: Stats with a shape of their own for one position (``stat@POS`` in
 #: prop_shape.json): a quarterback's rushing has no breakaway tail like a
-#: back's, and the pooled shape read 2026's posted quarterback lines 5.9 yards
-#: a game high.
-POSITION_SHAPES = {"rushing_yards": ("rushing_yards@QB",)}
+#: back's (the pooled shape read 2026's posted quarterback lines 5.9 yards a
+#: game high), nor a back's catches a receiver's (2026: 1.75 yards high).
+POSITION_SHAPES = {"rushing_yards": ("rushing_yards@QB",), "receiving_yards": ("receiving_yards@RB",)}
 
 
 def mean_from_normal_line(line: float, p_over: float, sd: float) -> float:

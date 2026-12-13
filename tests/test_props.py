@@ -556,3 +556,28 @@ def test_a_quarterbacks_rushing_line_is_read_on_a_quarterbacks_shape(cfg):
     assert not any("@" in k for p in (qb, rb) for k in p.vegas_stats)
     rate = 0.1                                                    # a point per ten rushing yards
     assert qb.vegas_points == pytest.approx(qb.vegas_stats["rushing_yards"] * rate, abs=0.02)
+
+
+def test_a_backs_receiving_line_is_read_on_a_backs_shape(cfg):
+    """A back's catches lack a receiver's long-play tail: the same receiving
+    line means fewer yards for a back; a receiver keeps the pooled reading."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from fixtures_league import snapshot
+    from streamer.data.props import mean_from_shape
+    from streamer.roster.vegas import attach
+
+    assert mean_from_shape("receiving_yards@RB", 14.5, 0.5) < mean_from_shape("receiving_yards", 14.5, 0.5)
+    pay = [{"id": "e", "home_team": "Washington Commanders", "away_team": "Dallas Cowboys", "bookmakers": [
+        {"key": "pinnacle", "markets": [
+            {"key": "player_reception_yds", "outcomes": _ou("Running Back", 14.5) + _ou("Wide Receiver", 14.5)}]}]}]
+    snap = snapshot(week=2)
+    rb = next(p for p in snap.my_team.roster if p.position == "RB")
+    wr = next(p for p in snap.my_team.roster if p.position == "WR")
+    rb.name, wr.name = "Running Back", "Wide Receiver"
+    attach(snap, cfg.for_profile("espn"), payload=pay)
+    assert rb.vegas_stats["receiving_yards"] < wr.vegas_stats["receiving_yards"]
+    assert wr.vegas_stats["receiving_yards"] == pytest.approx(mean_from_shape("receiving_yards", 14.5, 0.5), abs=0.01)
+    assert not any("@" in k for p in (rb, wr) for k in p.vegas_stats)

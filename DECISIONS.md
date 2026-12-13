@@ -6378,3 +6378,49 @@ trial passes, and it is noted for that review.
 - Questionable players who played beat their number by 0.5-0.6 (about 1.5-2
   standard errors): the chance-to-play discount may be slightly heavy; left
   for the play-odds grading.
+
+## When the projections and the lines missed together (week 14, 2026)
+
+Asked: the misses our projections shared with the betting lines (tight ends,
+weeks 9-13) -- could they have been predicted, what went with them, and has
+the market missed the same way before?
+
+**What it was not.** Not games going under: 2026 games ran 1.35 points over
+their closing totals in weeks 9-13, as in weeks 1-8 (+1.0). Not quarterback
+changes: tight ends whose starter had not changed missed by as much (-1.82)
+as those with a new one (-1.81). It was broad: 63% of tight-end weeks
+projected 5+ came in under their number (53% in weeks 1-8), the ten biggest
+misses (Kraft, Gesicki, LaPorta, Warren, Loveland, Pitts...) 79% of the total.
+
+**Could it have been predicted? No.** On our 2022-2025 replay a position's
+miss over the last 1-3 weeks barely relates to its miss the next week
+(correlation -0.01 and +0.07); carrying it forward helped 3 of 4 held-out
+seasons by under 0.01 RMSE and hurt the fourth. Stretches like it happen most
+seasons, at a different position each time (tight ends weeks 9-13 2022
+-1.58, receivers 2025 -1.09, quarterbacks 2025 -1.41), and none repeats by
+calendar.
+
+**Part of it was ours.** The books' tight-end receiving lines were right
+(overs 51%); our line-to-mean conversion adds a receiver's long-catch tail to
+every line. That is right for tight ends in history (2024-2025 held out:
++0.54), so 2026's shortfall is this season's tight ends, not the conversion.
+For backs it is not right: a back-only receiving shape (`receiving_yards@RB`)
+held out on 2024-2025 (bias +1.51 -> -0.18 yards, bucket miss 1.51 -> 1.22)
+and on 2026's posted lines it never saw (-1.75 -> -0.16, better in 6 of 6
+weeks), and is adopted. Tight-end and receiver shapes were not (worse on one
+of the two tests each).
+
+**Where the market itself misses.** The 2026 prop market is calibrated:
+2,706 settled props, overs 49.4% against 49.5% implied, no stat beyond 1.6
+standard errors -- no general over-shading to lean against. On game totals
+2010-2025 (4,134 games, closing lines), nothing known before kickoff held in
+both eras -- divisional games, short rest, primetime, the stage of the season
+and the size of the total or spread all flip -- except moderate wind:
+outdoor games with 10-19 mph went under 55.6% of the time (886 games, z 3.4,
++6% a bet at -110; 12 of 16 seasons over 50%), while the closing total moves
+only about a point for it; 20+ mph is priced in full. Two cautions: the wind
+is the reading at kickoff, not the forecast a bettor had, and the last two
+seasons were the weakest (46%, 52%) -- the market may be closing it. Our
+player projections already take wind of 15+ mph down (`weather_skill`, held
+out on forecasts); 10-14 mph is not, and would need the forecast test before
+it is.
