@@ -6303,3 +6303,20 @@ would be (`CLAIM_IF_STARTS` times his activity and liveness), on top of the
 curve -- so a healthy star goes to a team that needs him in nearly every
 season, and a backup only at the measured rate. Live, health is the
 platform's tag, which the archive lacked.
+
+### Not for defences and kickers
+
+The catch-up weight is fitted on skill players (the skill log) but was applied
+to every player, so a defence's or kicker's number was pulled toward Yahoo's
+too: the Seahawks read 11.0 on the D/ST & K tab (the ranking) and 9.8 in the
+lineup (61.5% of the way to Yahoo's 9.0). Graded on Yahoo 2026 weeks 3-13 --
+our ranking's number, Yahoo's from the week's saved snapshot, the points
+scored -- held out by week:
+
+| | ours | with the 0.615 step | fitted weight | Yahoo alone |
+|---|---|---|---|---|
+| D/ST (152) | 5.066 | 5.129 (better 5 of 11 weeks) | 0 in 10 of 11 folds | 5.204 |
+| K (142) | 4.687 | 4.745 (3 of 11) | 0 in every fold | 4.794 |
+
+The step now leaves defences and kickers alone, so the lineup, P(win) and the
+D/ST & K tab read one number.

@@ -234,3 +234,17 @@ def test_the_platform_step_is_fitted_on_the_number_before_it(tmp_cfg):
     assert fit_platform_catch_up(tmp_cfg.for_profile("espn"), hist) == (0.0, 0)   # no step in that profile
     w_few, used_few = fit_platform_catch_up(yahoo, hist.head(100))
     assert used_few < 150 and w_few == 0.0                        # too few graded games: the prior
+
+
+def test_no_platform_step_for_defences_and_kickers(cfg):
+    """Held out on Yahoo 2026, the step made D/ST and K numbers worse."""
+    snap = snapshot(week=3)
+    d = PlayerRow(player_id="sea", name="Seahawks", position="DST", projection=10.98, platform_projection=9.03)
+    k = PlayerRow(player_id="k", name="K", position="K", projection=9.0, platform_projection=7.0)
+    w = snap.my_team.roster[4]
+    w.platform_projection = 18.0
+    snap.free_agents = [d, k]
+    blend_market(snap, cfg, weight=0.0, sleeper_weight=0.0, platform_weight=0.615)
+    assert d.projection == 10.98 and d.platform_catch_up == 0.0
+    assert k.projection == 9.0 and k.platform_catch_up == 0.0
+    assert w.platform_catch_up == 0.615

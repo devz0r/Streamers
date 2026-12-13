@@ -542,8 +542,12 @@ def blend_market(snapshot: LeagueSnapshot, cfg: Config, weight: float | None = N
         wm = w_mkt * BOOK_DEPTH.get(int(p.vegas_books or 0), 1.0) if p.vegas_points is not None else 0.0
         wc = w_con if p.fp_projection is not None and p.fp_projection > NO_PROJECTION else 0.0
         ws = sleeper_weight if p.sleeper_projection is not None and p.sleeper_projection > NO_PROJECTION else 0.0
+        # Skill players only: fitted on them, and for defences and kickers the
+        # step made the number worse (Yahoo 2026 weeks 3-13, held out by week:
+        # D/ST RMSE 5.07 -> 5.13, K 4.69 -> 4.75; a weight fitted on them alone
+        # is 0). DECISIONS.md, "Yahoo's own projection, as a last step".
         wp = (platform_weight if platform_weight > 0 and not p.status and p.platform_projection is not None
-              and p.platform_projection > NO_PROJECTION else 0.0)
+              and p.platform_projection > NO_PROJECTION and p.position not in ("DST", "K") else 0.0)
         if wm <= 0 and wc <= 0 and ws <= 0 and wp <= 0:
             continue
         q = p.play_probability if p.play_probability else 1.0
