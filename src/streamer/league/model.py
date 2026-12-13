@@ -491,3 +491,42 @@ def canonical_status(label: str | None) -> str:
         return ""
     text = str(label).strip().upper()
     return "" if text in ("ACTIVE", "NORMAL", "HEALTHY", "NONE", "PROBABLE") else text
+
+
+def settle_lagging_week(snapshot: "LeagueSnapshot", scores: dict[str, float], week: int) -> bool:
+    """Count a finished week the platform's standings have not counted yet.
+
+    Both platforms move to the next week right after Monday night's game but
+    leave the standings (wins, losses, points for) on the week before for
+    several hours (2026, the week 13-14 turn: 12:25 to about 6 AM ET on ESPN
+    and Yahoo alike), so the season simulation played a finished week out at
+    random. ``scores``: team id -> final points for ``week``, from the
+    platform's scoreboard. Applied only when the standings are exactly one
+    week behind ``week`` and every one of its games has both scores; each
+    game's result goes on both records and its points on both totals. The
+    next sync reads the platform's own standings again, so a week is never
+    counted twice. Returns whether it was applied. DECISIONS.md, "Settling a
+    finished week from the scoreboard"."""
+    rules = snapshot.rules or {}
+    if rules.get("median_game"):
+        return False                                   # the median game's result is not on the scoreboard
+    games = [(str(a), str(b)) for w, a, b in rules.get("schedule") or [] if int(w) == int(week)]
+    teams = {t.team_id: t for t in snapshot.teams}
+    counted = min((t.wins + t.losses + t.ties for t in snapshot.teams), default=0)
+    if not games or counted != int(week) - 1 or any(t.wins + t.losses + t.ties != counted for t in snapshot.teams):
+        return False
+    if any(a not in teams or b not in teams or scores.get(a) is None or scores.get(b) is None for a, b in games):
+        return False
+    for a, b in games:
+        sa, sb = float(scores[a]), float(scores[b])
+        ta, tb = teams[a], teams[b]
+        if sa > sb:
+            ta.wins, tb.losses = ta.wins + 1, tb.losses + 1
+        elif sb > sa:
+            tb.wins, ta.losses = tb.wins + 1, ta.losses + 1
+        else:
+            ta.ties, tb.ties = ta.ties + 1, tb.ties + 1
+        ta.points_for = round(float(ta.points_for or 0.0) + sa, 2)
+        tb.points_for = round(float(tb.points_for or 0.0) + sb, 2)
+    snapshot.rules = {**rules, "settled_week": int(week)}
+    return True

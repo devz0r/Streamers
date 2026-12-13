@@ -1335,7 +1335,7 @@ def fetch_snapshot(season: int, week: int, profile: str, pause: float = 0.6,
     if opp_id and not any(t.team_id == str(opp_id) for t in teams):
         teams.append(TeamRow(team_id=str(opp_id), name="Opponent", roster=opp_players))
 
-    return LeagueSnapshot(
+    snap = LeagueSnapshot(
         platform="yahoo", profile=profile, league_id=str(league), league_name=league_name,
         season=season, week=week, slots=slots, bench_size=bench, teams=teams,
         free_agents=free_agents,
@@ -1345,6 +1345,24 @@ def fetch_snapshot(season: int, week: int, profile: str, pause: float = 0.6,
         extra={"source": "yahoo-web"},
         rules=rules,
     )
+    # Right after Monday night Yahoo moves to the next week but leaves the
+    # standings on the one before for a few hours: count the finished week
+    # from the league page's scoreboard (model.settle_lagging_week).
+    counted = min((t.wins + t.losses + t.ties for t in snap.teams), default=0)
+    if week >= 2 and counted == week - 2:
+        try:
+            from .model import settle_lagging_week
+
+            scores = league_week_scores(get(f"/f1/{league}?matchup_week={week - 1}&module=matchups"), league)
+            if settle_lagging_week(snap, scores, week - 1):
+                log.info("Yahoo: week %d counted from the scoreboard (the standings had not counted it yet)", week - 1)
+            else:
+                log.info("Yahoo: standings a week behind; the scoreboard (%d teams) did not settle it", len(scores))
+        except RuntimeError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - the simulation plays the week out without it, as before
+            log.warning("Yahoo scoreboard for week %d unavailable: %s", week - 1, type(exc).__name__)
+    return snap
 
 
 def _league_rules(get, league: str, week: int, n_teams: int, league_html: str,

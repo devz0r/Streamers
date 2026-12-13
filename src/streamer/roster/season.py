@@ -361,6 +361,9 @@ class SeasonModel:
                          if first <= int(w) <= self.reg_weeks]
         self.notes = ([f"The standings have not counted week {first} yet, so its results are simulated "
                        "here; the odds firm up once the platform finalises it."] if self.lag else [])
+        if rules.get("settled_week") and not self.lag:
+            self.notes.append(f"Week {rules['settled_week']} is counted from the final scores on the platform's "
+                              "scoreboard: its standings have not caught up yet.")
         self.teams = snapshot.teams
         self.team_index = {t.team_id: i for i, t in enumerate(self.teams)}
         pool: dict[str, PlayerRow] = {}

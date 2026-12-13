@@ -175,6 +175,40 @@ def identify_my_team(teams: list[Any], swid: str | None, team_id: str | None) ->
 _POINTS_TIEBREAK = ("TOTAL_POINTS_SCORED", "POINTS_FOR")
 
 
+def week_scores(box_scores: list[Any] | None) -> dict[str, float]:
+    """Team id -> points, from ``espn_api`` box scores (a bye has no away team)."""
+    out: dict[str, float] = {}
+    for bs in box_scores or []:
+        for side in ("home", "away"):
+            team = _attr(bs, f"{side}_team")
+            score = _attr(bs, f"{side}_score")
+            tid = _attr(team, "team_id", None) if team not in (None, 0) else None
+            if tid is not None and score is not None:
+                out[str(tid)] = float(score)
+    return out
+
+
+def settle_from_box_scores(snap, league: Any, week: int, last_week_box: list[Any] | None = None) -> bool:
+    """When ESPN's standings are a week behind, count the finished week from
+    its scoreboard (:func:`~streamer.league.model.settle_lagging_week`):
+    ``last_week_box`` when the sync already holds it, else one more request."""
+    from .model import settle_lagging_week
+
+    counted = min((t.wins + t.losses + t.ties for t in snap.teams), default=0)
+    if week < 2 or counted != week - 2:
+        return False
+    box = last_week_box if last_week_box is not None else league.box_scores(week - 1)
+    return settle_lagging_week(snap, week_scores(box), week - 1)
+
+
+def scheduled_opponent_id(rules: dict, week: int, my_id: str) -> str | None:
+    """Your opponent in ``week`` from the league schedule ([week, a, b] rows)."""
+    for w, a, b in rules.get("schedule") or []:
+        if int(w) == int(week) and my_id in (str(a), str(b)):
+            return str(b) if str(a) == my_id else str(a)
+    return None
+
+
 def league_rules(league: Any) -> dict[str, Any]:
     """Season structure from ``espn_api``: length, playoffs, waivers, schedule.
 
@@ -331,6 +365,17 @@ def fetch_snapshot(
         )
 
     box_scores = league.box_scores(week)
+    # Right after Monday night ESPN moves the scoring week on but keeps the
+    # matchup week (and the standings) on the one just played for a few
+    # hours; asked for the new week's box scores it returns the old week's,
+    # finished. Those are last week's final scores, not this week's game
+    # (2026: the week-13 game, 93.78-57.46 against last week's opponent, read
+    # as week 14 from 12:25 to about 6 AM ET Tuesday).
+    current = int(_attr(league, "current_week", week) or week)
+    last_week_box = box_scores if current < week else None
+    if last_week_box is not None:
+        box_scores = []
+        log.info("ESPN: matchup week still %d (asked for %d): its box scores are last week's", current, week)
     free_agents: list[Any] = []
     for position in ("QB", "RB", "WR", "TE", "K", "D/ST"):
         try:
@@ -339,6 +384,16 @@ def fetch_snapshot(
             log.warning("ESPN free agents for %s failed: %s", position, exc)
 
     snap = build_snapshot(league, week, profile, my_team_id, box_scores, free_agents)
+    if snap.matchup is None and my_team_id is not None:
+        opp = scheduled_opponent_id(snap.rules or {}, week, str(my_team_id))
+        if opp:
+            snap.matchup = Matchup(week=week, my_team_id=str(my_team_id), opponent_team_id=opp)
+    try:
+        settled = settle_from_box_scores(snap, league, week, last_week_box)
+        if settled:
+            log.info("ESPN: week %d counted from the scoreboard (the standings had not counted it yet)", week - 1)
+    except Exception as exc:  # noqa: BLE001 - the simulation plays the week out without it, as before
+        log.warning("ESPN scoreboard for the week before unavailable: %s", exc)
     try:
         waived = waiver_ids(league, week)
         for p in snap.free_agents:

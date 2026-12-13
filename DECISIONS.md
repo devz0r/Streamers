@@ -6448,3 +6448,30 @@ and logs the best under on each one at 10-19 mph, once a game, whatever our read
 of the price; settled on the final score, with the share of closing totals that
 moved toward the under. The betting tab shows it under "Wind unders: on trial"
 -- not a recommendation until it wins and beats the close over enough games.
+
+## Settling a finished week from the scoreboard (week 14, 2026)
+
+Both platforms move to the next week right after Monday night's game but leave
+the standings -- wins, losses and points for, together -- on the week before
+for several hours: at the week 13-14 turn, from about 12:25 AM to 6 AM ET
+Tuesday on ESPN and Yahoo alike. The season model saw it (games counted one
+short) and played the finished week out at random with a note, so the bracket
+and every odds number read as uncertain for those hours when the scores already
+settled them. Worse on ESPN: asked for the new week's box scores, `espn_api`
+returns the current matchup week's, so the "week 14" snapshot carried the week
+13 game -- last week's opponent, its final score (93.78-57.46) as this week's,
+and last week's lineup slots.
+
+Now, at sync (`model.settle_lagging_week`): when the standings are exactly one
+week behind and every game of that week has both final scores, each result goes
+on both teams' records and its points on both totals; the next sync reads the
+platform's own standings again, so a week is never counted twice. ESPN: when
+its matchup week is behind the week synced, the box scores it returned are last
+week's -- they settle that week and are not read as this week's game, whose
+opponent comes from the schedule (`espn.settle_from_box_scores`,
+`scheduled_opponent_id`). Yahoo: the league page's matchup list for the week
+(`/f1/<league>?matchup_week=W`), read by `yahoo_web.league_week_scores` --
+checked on the runner against week 13: all 14 teams' scores equal the
+points-for Yahoo added when it caught up. A league with a median game is left
+to the simulation (its median result is not on the scoreboard). The season
+card says when a week was counted this way.
