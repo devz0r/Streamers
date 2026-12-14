@@ -2,7 +2,7 @@
  "season": 2026,
  "teams": {
   "1": {
-   "100005": "Browns",
+   "100005": "Cleveland",
    "29369": "Dak Prescott",
    "30259": "George Kittle",
    "33394": "Jaylen Waddle",
@@ -146,7 +146,7 @@
    "42652": "Omar Cooper Jr."
   },
   "4": {
-   "100003": "Bears",
+   "100003": "Chicago",
    "25812": "Kirk Cousins",
    "26534": "Justin Tucker",
    "30227": "Samaje Perine",
@@ -182,7 +182,7 @@
    "9265": "Matthew Stafford"
   },
   "6": {
-   "100001": "Falcons",
+   "100001": "Atlanta",
    "26699": "Keenan Allen",
    "27535": "Mike Evans",
    "28534": "Stefon Diggs",
