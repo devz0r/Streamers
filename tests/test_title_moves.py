@@ -670,3 +670,51 @@ def test_dropping_a_healthy_star_is_not_dropping_a_backup(cfg):
     hurt = copy.copy(star)
     hurt.player_id, hurt.status = "allen-ir", "IR"
     assert (engine._drop_claimant(hurt) >= 0).mean() < 0.5
+
+
+def _sunday_afternoon(cfg):
+    """My starting defence plays late; my bench defence's game is over."""
+    snap = _league([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+    snap.slots["DST"] = 1
+    me = snap.my_team
+    start_d = _fa("myD", "DST", 10.0)
+    start_d.slot, start_d.eligible_slots = "DST", ["DST"]
+    bench_d = _fa("benchD", "DST", 7.0)
+    bench_d.slot, bench_d.eligible_slots = "BN", ["DST"]
+    bench_d.locked, bench_d.actual_points = True, 9.0
+    me.roster += [start_d, bench_d]
+    wire_d = [_fa(f"wireD{i}", "DST", 6.0) for i in range(3)]
+    for d in wire_d:
+        d.eligible_slots = ["DST"]
+    for t in snap.teams[1:]:
+        d = _fa(f"D{t.team_id}", "DST", 7.0)
+        d.slot, d.eligible_slots = "DST", ["DST"]
+        t.roster.append(d)
+    _wire(snap, [_fa("addRB", "RB", 7.0)] + wire_d)
+    return snap
+
+
+def test_a_slot_emptied_mid_week_stays_empty_this_week(cfg):
+    snap = _sunday_afternoon(cfg)
+    engine = TitleEngine(snap, cfg, n_sims=3000, candidates=4, confirm=False)
+    m, me = engine.model, snap.my_team
+    ids = [p.player_id for p in me.roster if p.player_id != "myD"]
+    k = m.lag
+    no_wire = m.team_scores(ids, owner=me.team_id, no_wire_now=True)
+    wire = m.team_scores(ids, owner=me.team_id)
+    full = m.team_scores([p.player_id for p in me.roster], owner=me.team_id, no_wire_now=True)
+    # This week: the bench defence's game is over and no free agent is free, so the slot scores nothing.
+    assert wire[:, k].mean() > no_wire[:, k].mean() + 3
+    assert full[:, k].mean() > no_wire[:, k].mean() + 5
+    # Later weeks are streamed as before.
+    assert np.allclose(no_wire[:, k + 1:], wire[:, k + 1:])
+
+
+def test_dropping_a_starter_who_has_not_played_costs_his_week(cfg):
+    snap = _sunday_afternoon(cfg)
+    engine = TitleEngine(snap, cfg, n_sims=3000, candidates=4, confirm=False)
+    add = next(p for p in snap.free_agents if p.player_id == "addRB")
+    my_d = next(p for p in snap.my_team.roster if p.player_id == "myD")
+    bench_back = min((p for p in snap.my_team.roster if p.position == "RB"), key=lambda p: p.ros_value)
+    assert engine.value_now(add, my_d) < engine.value_now(add, bench_back)
+    assert engine.value_now(add, my_d) < engine.base

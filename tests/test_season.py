@@ -111,6 +111,7 @@ def test_a_mid_week_pickup_cannot_use_points_already_scored(cfg):
     star.locked, star.actual_points = True, 40.0
     mine = snap.teams[0]
     mine.roster[1].locked, mine.roster[1].actual_points = True, 3.0   # my back, played, scored 3
+    mine.roster[1].slot = "RB"                                        # in my lineup: those points are mine
     model = SeasonModel(snap, cfg, n_sims=500)
     swapped = [p.player_id for p in mine.roster if p is not mine.roster[1]] + [star.player_id]
     naive = model.team_scores(swapped)

@@ -517,8 +517,13 @@ class SeasonModel:
     def team_scores(self, roster_ids: list[str], available_from: dict[str, int] | None = None,
                     gone_from: dict[str, int] | None = None, owner: str | None = None,
                     _team: int | None = None, _holes: dict | None = None, _compete: bool = True,
-                    _sims: np.ndarray | None = None) -> np.ndarray:
+                    _sims: np.ndarray | None = None, no_wire_now: bool = False) -> np.ndarray:
         """``(n_sims, weeks)`` points from starting the best lineup each week.
+
+        ``no_wire_now``: in the week under way a slot nobody on the roster can
+        fill stays empty rather than taking a free agent -- that would be a
+        second move. For pricing your own moves (DECISIONS.md, "A dropped
+        starter's slot this week").
 
         ``available_from`` / ``gone_from`` map a player to the week index he
         joins / leaves the roster, per simulation (arrays) or for all.
@@ -566,6 +571,16 @@ class SeasonModel:
                 masks.setdefault(j, []).append(np.broadcast_to(on_roster, (n, n_w)).reshape(-1))
                 marks[j] = None if per_sim or marks.get(j, ()) is None \
                     else (*marks.get(j, ()), (joins, when.item()))
+        now_k = self.lag if no_wire_now and self.lag < n_w else None
+        now_flat = (np.tile(np.arange(n_w), n) == now_k) if now_k is not None else None
+
+        def fill(slot):
+            rep, low = self._fill(slot, team, _compete, _sims)
+            if now_flat is None:
+                return rep, low
+            return (np.where(now_flat, 0.0, np.broadcast_to(rep, now_flat.shape)),
+                    np.where(now_flat, 1e-6, np.broadcast_to(low, now_flat.shape)))
+
         eligible = [np.array([j for j, p in enumerate(players) if _eligible(p, slot)], dtype=np.intp)
                     for slot, _c in self.slots]
         # Whether a later slot can still take one of this slot's players: if
@@ -586,7 +601,7 @@ class SeasonModel:
         for i, (slot, count) in enumerate(self.slots):
             idx = eligible[i]
             if idx.size == 0:
-                rep_score, _floor = self._fill(slot, team, _compete, _sims)
+                rep_score, _floor = fill(slot)
                 for _ in range(count):
                     total += rep_score
                     if _holes is not None:
@@ -594,7 +609,7 @@ class SeasonModel:
                 continue
             key = None
             if keep and not any(int(j) in state for j in idx) and all(marks.get(int(j), ()) is not None for j in idx):
-                key = (slot, team, _compete, tuple((ids[j], marks.get(int(j), ())) for j in idx))
+                key = (slot, team, _compete, no_wire_now, tuple((ids[j], marks.get(int(j), ())) for j in idx))
                 hit = self._slot_memo.pop(key, None)
                 if hit is not None:
                     self._slot_memo[key] = hit                 # most recently used last
@@ -604,7 +619,7 @@ class SeasonModel:
                         for at, j in enumerate(idx):
                             state[int(j)] = hit[1][at]
                     continue
-            rep_score, floor = self._fill(slot, team, _compete, _sims)
+            rep_score, floor = fill(slot)
             # The slot's eligible players, each as he stands now.
             sub = self._lv_p[cols[idx]] if _sims is None else self._lv_p[np.ix_(cols[idx], m)]
             for at, j in enumerate(idx):
@@ -690,14 +705,24 @@ class SeasonModel:
         original = {p.player_id for p in team.roster}
         played = lambda pid: pid in self.pid and (self.players[self.pid[pid]].locked  # noqa: E731
                                                   or self.players[self.pid[pid]].actual_points is not None)
+        # A bench player whose game has kicked off cannot be moved into this
+        # week's lineup: his points went unused.
+        for p in team.roster:
+            if (p.player_id in roster_ids and not p.starting and not p.in_ir_slot and played(p.player_id)
+                    and p.player_id not in gone_from):
+                cur = available_from.get(p.player_id, 0)
+                join = self.lag + 1
+                available_from[p.player_id] = np.maximum(np.asarray(cur), join) if np.ndim(cur) else max(int(cur), join)
         # Weeks before the current one (a lagging platform's) are history too.
         for pid in roster_ids:
             join = self.lag + (1 if played(pid) else 0)
             if pid not in original and join > 0:
                 cur = available_from.get(pid, 0)
                 available_from[pid] = np.maximum(np.asarray(cur), join) if np.ndim(cur) else max(int(cur), join)
+        starting = {p.player_id for p in team.roster if p.starting}
         for pid in original:
-            leave = self.lag + (1 if played(pid) else 0)
+            # Only a starter's finished game is points already yours.
+            leave = self.lag + (1 if played(pid) and pid in starting else 0)
             if pid not in roster_ids and leave > 0:
                 roster_ids.append(pid)
                 gone_from[pid] = leave

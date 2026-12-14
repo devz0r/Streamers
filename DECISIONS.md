@@ -6475,3 +6475,25 @@ checked on the runner against week 13: all 14 teams' scores equal the
 points-for Yahoo added when it caught up. A league with a median game is left
 to the simulation (its median result is not on the scoreboard). The season
 card says when a week was counted this way.
+
+## A dropped starter's slot this week (week 14, 2026)
+
+Sunday at 2:30 PM ET the engine offered "add J.K. Dobbins, drop the Seahawks":
+the Seahawks were in the lineup for the 4:25 game, and the only other defence
+(Buccaneers) was on the bench with its 1:00 game under way -- it could not be
+moved in. The simulation filled the emptied slot from the wire for free (a
+second move) and let a bench player whose game had kicked off into the
+lineup, so the Seahawks read as worth nothing to drop.
+
+Now, for the week under way: a bench player whose game has kicked off cannot
+fill a slot (for every team: `_this_week_is_settled`), and dropping one gives
+back nothing this week (his points were never counted); and when your own
+moves are priced, a slot your roster cannot fill stays empty this week
+instead of taking a free agent (`team_scores(no_wire_now=True)`, read by
+`TitleEngine._my_scores`). Your roster as it stands is scored the same way
+(`TitleEngine._my_base`, now the baseline in title mode too: before, the
+baseline was the simulation's own roster score, which streamed and used
+locked bench players, so every move was measured against a slightly
+different team). Weeks after this one are streamed from the wire as before.
+Before the week's games a hole is still priced at nothing this week -- the
+move as written leaves it; a second pickup to fill it is its own move.

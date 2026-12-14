@@ -544,11 +544,15 @@ class TitleEngine:
         self.objective = "wins" if self.base_playoffs <= 0.0 and left > 0 else "title"
         self._games_left = left + (len({w for w, _a, _b in self.model.schedule}) if self.model.median else 0)
         self._wins_now = float(me.wins + 0.5 * me.ties)
+        # Your roster as it stands, scored as every move is (``_my_scores``: a
+        # locked bench player is no help this week, an empty slot is not
+        # streamed for free), so a move is priced against like for like.
+        self._my_base = self._my_scores([p.player_id for p in me.roster])
+        self._my_base.setflags(write=False)
         if self.objective == "wins":
-            self._my_base = self._my_scores([p.player_id for p in me.roster])
             self.base_won = self._left_wins(None)
         else:
-            self.base_won = (base_odds.champion == self.mine).astype(float)
+            self.base_won = (self.model.champion(override={me.team_id: self._my_base}) == self.mine).astype(float)
         self.base = float(self.base_won.mean())
         if self.base_playoffs > 0.0:
             try:
@@ -843,7 +847,9 @@ class TitleEngine:
         share of the remaining games won."""
         if self.objective == "wins":
             return self._left_wins(override)
-        champ = self.model.champion(override=override) if override else self.model.champion()
+        override = dict(override or {})
+        override.setdefault(self.me.team_id, self._my_base)
+        champ = self.model.champion(override=override)
         return (champ == self.mine).astype(float)
 
     def _my_scores(self, roster_ids: list[str], **kw) -> np.ndarray:
@@ -852,7 +858,10 @@ class TitleEngine:
         same for every roster): a defence's later matchups are picked again
         each week, but a player on bye this week still counts for the games
         after it."""
-        scores = self.model.team_scores(roster_ids, owner=self.me.team_id, **kw)
+        # This week a slot your roster cannot fill stays empty: a free agent in
+        # it would be a second move (DECISIONS.md, "A dropped starter's slot
+        # this week").
+        scores = self.model.team_scores(roster_ids, owner=self.me.team_id, no_wire_now=True, **kw)
         if self.objective != "wins":
             return scores
         later = [k for k, w in enumerate(self.model.weeks) if w > int(self.snapshot.week)]
@@ -1030,7 +1039,7 @@ class TitleEngine:
         rivals = self._rival_scores(add, k + 1, breaks & ~got, claimant)
         # Your own scores change only in the seasons you land him.
         hit = np.flatnonzero(got)
-        scores = (self._my_base if self.objective == "wins" else self._rival_as_is(self.me)).copy()
+        scores = self._my_base.copy()
         if hit.size:
             scores[hit] = self._my_scores(roster + [add.player_id], available_from={add.player_id: joins},
                                           gone_from={drop.player_id: joins}, _sims=hit)
