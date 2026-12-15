@@ -97,10 +97,11 @@ def grade_league(lg, teams: pd.DataFrame, w: pd.DataFrame, weekly: dict, smap: d
         for r in before.itertuples():
             if r.roster_id in ix and r.week <= REG:
                 pts[ix[r.roster_id]] += float(r.points or 0.0)
-        rosters, owned = [], set()
+        rosters, owned, listed = [], set(), []
         for rid in ids:
             got = now[now.roster_id == rid]
             players = str(got.players.iloc[0]).split(",") if len(got) else []
+            listed.append(sum(1 for sid in players if sid.isdigit()))
             mine = []
             for sid in players:
                 g = smap.get(sid)
@@ -119,7 +120,7 @@ def grade_league(lg, teams: pd.DataFrame, w: pd.DataFrame, weekly: dict, smap: d
                         "ppr": float(lg.rec) == 1.0, "p_playoffs": float(odds.p_playoffs[i]),
                         "p_title": float(odds.p_title[i]), "base_playoffs": float(base_po[i]),
                         "base_title": float(base_title[i]), "made": made[i], "won": champ[i],
-                        "rostered": len(rosters[i])})
+                        "rostered": len(rosters[i]), "listed": listed[i]})
     return out
 
 
@@ -177,6 +178,16 @@ def main(argv: list[str]) -> int:
     rng = np.random.default_rng(11)
     pick = pd.concat([g.sample(min(len(g), a.per_season), random_state=5) for _s, g in ok.groupby("season")])
     smap = _sleeper_map(a.map)
+    try:
+        import nflreadpy as nfl
+
+        ids = nfl.load_ff_playerids().to_pandas()[["sleeper_id", "gsis_id"]].dropna()
+        extra = {str(int(float(s))): str(g) for s, g in zip(ids.sleeper_id, ids.gsis_id) if str(g).startswith("00-")}
+        print(f"player ids: {len(smap)} from Sleeper, {len(extra)} from nflverse, "
+              f"{len(set(extra) - set(smap))} only in nflverse", flush=True)
+        smap = {**extra, **smap}
+    except Exception as exc:  # noqa: BLE001
+        print(f"nflverse ids not loaded: {type(exc).__name__}", flush=True)
     weekly = weekly_projections(cfg, a.weekly)
     tw = {k: g for k, g in teams.groupby(["season", "league"])}
     ww = {k: g for k, g in weeks[weeks.league.isin(set(pick.league))].groupby(["season", "league"])}
@@ -196,7 +207,10 @@ def main(argv: list[str]) -> int:
     if df.empty:
         print("nothing graded")
         return 1
-    print(f"rostered players mapped a team: median {df.rostered.median():.0f}")
+    print(f"a team's players: median {df.listed.median():.0f} listed (defences aside), {df.rostered.median():.0f} found "
+          f"in the projections ({df.rostered.sum() / max(df.listed.sum(), 1):.0%} of all)")
+    if df.rostered.sum() < 0.75 * df.listed.sum():
+        print("WARNING: under 75% of rostered players found; the grade below prices short rosters")
     report(df)
     return 0
 
