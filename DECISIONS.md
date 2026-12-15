@@ -6506,3 +6506,6 @@ points) and every season number on the page broke. Probed on the runner
 (`yahoo_web.standings_probe`): the standings tab, `/f1/<league>?lhst=stand`,
 still carries the table (14 teams). The sync now reads it whenever the league
 page has none.
+
+### News reader: Sonnet dropped from the shadow test (week 15)
+First grade of the three models reading the same news (week 13 only; the API credit ran out on Dec 7). "Plays this week" against whether he played: ESPN 189 player-weeks, Opus right 183, Haiku 169, Sonnet 166 (the platform's tag 130); Yahoo 91, Opus 89, Haiku 86, Sonnet 83 (tag 68). Return timelines: too few settled to separate the models (ESPN Opus 12 of 12, Haiku 12 of 13, Sonnet 11 of 11; the phrase parser 6 of 8). Sonnet was the worst at "plays this week" and is not the cheapest, so it is dropped (`roster.news_llm.models`). Haiku, about 40 times cheaper than Opus, stays in shadow two more weeks so the timeline comparison has settled cases; it makes about three times as many wrong "plays this week" calls as Opus so far. Nothing in the model reads either yet.
