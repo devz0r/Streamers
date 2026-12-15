@@ -6522,3 +6522,17 @@ The consensus helps (every weight from 0.1 to 0.9 beats ours alone in both leagu
 
 ### Playoff-week tables: only weeks you play, yours bolded when best (week 15)
 The D/ST & K table and the QB table listed every playoff week from 15, and bold marked the best free agent each week. Now weeks already behind you, and weeks the season model says you do not play (a bye, or after you are out; their weight is zero), are left off, and bold marks the best that week among your own units and the wire, so a defence or kicker you hold is bolded when nobody available beats it. On Yahoo this week (the 2 seed's bye) the tables show weeks 16 and 17 only.
+
+### Head-to-head: waivers and trades (after week 14)
+Does the page's decision layer win more than a simple rule? `scripts/h2h_moves.py` on 240 replayed 10-team leagues (60 a season, 2022-2025, walk-forward projections, skill positions only). Each league is played from the same draft once per arm, one team (seed mod 10) managed each way, every other team by the replay's rule (fill a spot it cannot field; one upgrade claim a week when a free agent's season value beats its weakest player's by 1.5). The hook is `league_replay.play(mover=..., trader=...)`. Per season, against the rule:
+
+| arm | wins | points | playoffs | titles | better in |
+|---|---|---|---|---|---|
+| no upgrade claims | -0.44 (se 0.08) | -32 | -7.9 pts | -3.7 pts | 0 of 4 |
+| title engine (its best "claim" move each week, held back as the page holds back) | +0.32 (0.11) | +22 (5) | +6.2 pts (3.1) | +1.7 pts (2.8) | 4 of 4 (wins, points) |
+| engine with a drop bar (never drop a player rated above the add) vs the engine, in the 73 leagues where they differ | +0.01 (0.12) | +0.4 (4.3) | +4.1 pts (3.0) | +4.1 pts (4.5) | 3 of 4, inside the noise |
+| rule plus the trade finder's top offer, weeks 3-11, accepted at its own chance of a yes | +1.74 (0.13) | +136 (8) | +25 pts | +27.5 pts | 4 of 4 |
+
+The engine's moves: 8.7 a season (the rule's 6.0), the same edge a move (+28.7 real points add over drop for the rest of the season, the rule's +29.4), fewer drop regrets (15% lose by 30+, the rule's 20%), 4% dropping a player rated above the add. It is the first test of the title engine as a whole against outcomes, and it passes the held-out rule on wins and points (titles too noisy at 240 leagues). The drop bar adds nothing measurable: not adopted (the 4-point sanity check stays). Moves at all are worth about 0.4-0.8 wins a season.
+
+Trades: 1,225 accepted (5.1 a league; 59% average chance of a yes, 3.9 offers a league declined), 86% of them 2-for-1 consolidations with a free agent filling the open spot. The team gave up more raw points than it got (-45 a trade) and still gained 136 lineup points: the finder buys starters with depth. The finder priced each trade at +5.6 points of title odds on average; five a season came to +27.5 realized, about what it priced. What this does not test is the chance of a yes: the replay's managers accept at the finder's own estimate and never counter or trade with each other, and real managers say yes far less often (the trade grading on the Sleeper archive, after the season). Read it as: a trade the finder likes is worth making when it is accepted. Nothing changes on the page. Not run: the engine without its second simulation (`engine_quick`, timing only).
