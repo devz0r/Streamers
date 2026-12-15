@@ -104,6 +104,9 @@ class Replay:
     sims: dict = field(default_factory=dict)
     scores: dict = field(default_factory=dict)
     schedule: list = field(default_factory=list)
+    #: With ``mover`` / ``trader``: the moves and trades those teams made.
+    moves: list = field(default_factory=list)
+    trades: list = field(default_factory=list)
 
 
 def round_robin(n: int, weeks: int) -> list[tuple[int, int, int]]:
@@ -263,9 +266,9 @@ def realized_bracket(wins: np.ndarray, points: np.ndarray, playoff_scores: np.nd
 def snapshot(season: int, week: int, rosters: list[list[PlayerRow]], free: list[PlayerRow],
              wins: np.ndarray, losses: np.ndarray, points: np.ndarray, waiver: list[int],
              schedule: list[tuple[int, int, int]], slots: dict[str, int] | None = None,
-             fmt: LeagueFormat = ESPN) -> LeagueSnapshot:
+             fmt: LeagueFormat = ESPN, mine: int = 0) -> LeagueSnapshot:
     teams = [TeamRow(team_id=str(i), name=f"T{i}", wins=int(wins[i]), losses=int(losses[i]),
-                     points_for=float(points[i]), roster=list(r), is_mine=(i == 0),
+                     points_for=float(points[i]), roster=list(r), is_mine=(i == mine),
                      waiver_rank=waiver.index(i) + 1) for i, r in enumerate(rosters)]
     return LeagueSnapshot(
         platform="espn", profile="replay", league_id="replay", league_name="replay", season=season, week=week,
@@ -292,7 +295,8 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
          checkpoints=CHECKPOINTS, log=None, upgrade: float | None = UPGRADE,
          retentions: tuple[float, ...] = (), units: dict[int, list[PlayerRow]] | None = None,
          on_game=None, odds_variants: dict | None = None, fmt: LeagueFormat = ESPN,
-         keep_sims: bool = False, chooser: dict | None = None) -> Replay:
+         keep_sims: bool = False, chooser: dict | None = None, mover: dict | None = None,
+         trader: dict | None = None, trade_weeks: tuple[int, ...] = ()) -> Replay:
     """Draft and play one league through week 17, grading as it goes.
     ``weekly``: week -> projected players (games before it only);
     ``points``: (week, player id) -> real PPR points; ``retentions``: other
@@ -309,7 +313,13 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
     p_title_<name>, exp_points_<name>); ``chooser``: team index ->
     ``f(week, roster, opponent's lineup)`` returning that team's starters in
     regular-season weeks, in place of the best projected (a lineup policy
-    tested against the default on the same leagues)."""
+    tested against the default on the same leagues); ``mover``: team index
+    -> ``f(week, snap)`` returning that team's (add, drop) claims, made in
+    place of the upgrade claim at its turn in the waiver order (``snap()``
+    builds the league as it stands, that team as yours; its holes are still
+    filled by the rule first); ``trader``: team index -> ``f(week, snap)``
+    returning (partner index, ids given, ids got) or None, offered before
+    the waivers of each of ``trade_weeks`` (the caller decides acceptance)."""
     rng = np.random.default_rng(seed)
     out = Replay(season, seed)
     rows = {w: {p.player_id: p for p in ps} for w, ps in weekly.items()}
@@ -337,6 +347,20 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
             waiver = sorted(range(fmt.n_teams), key=lambda t: (wins[t], pts[t]))
         owned = {pid for r in held for pid in r}
         free = [p for pid, p in here.items() if pid not in owned and p.position in NEEDS]
+
+        def snap(t: int, week=week, row=row) -> LeagueSnapshot:
+            return snapshot(season, week, [[row(pid) for pid in r] for r in held], list(free), wins, losses, pts,
+                            waiver, schedule, slots=slots, fmt=fmt, mine=t)
+
+        if trader and week in trade_weeks:
+            for t, f in trader.items():
+                deal = f(week, lambda t=t: snap(t))
+                if deal:
+                    partner, give, get = deal
+                    held[t] = [q for q in held[t] if q not in give] + list(get)
+                    held[partner] = [q for q in held[partner] if q not in get] + list(give)
+                    out.trades.append({"week": week, "team": t, "partner": partner,
+                                       "give": list(give), "get": list(get)})
         for t in waiver:
             roster = [row(pid) for pid in held[t]]
             for slot in _holes(roster, slots):
@@ -349,8 +373,19 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
                     held[t].remove(drop.player_id)
                     held[t].append(fa.player_id)
                     free.remove(fa)
+                    out.moves.append({"week": week, "team": t, "add": fa.player_id, "drop": drop.player_id,
+                                      "kind": "fill"})
                     roster = [row(pid) for pid in held[t]]
                     break
+            if mover and t in mover:
+                for fa, drop in mover[t](week, lambda t=t: snap(t)) or []:
+                    if fa in free and drop.player_id in held[t]:
+                        held[t].remove(drop.player_id)
+                        held[t].append(fa.player_id)
+                        free.remove(fa)
+                        out.moves.append({"week": week, "team": t, "add": fa.player_id, "drop": drop.player_id,
+                                          "kind": "mover"})
+                continue
             healthy = [p for p in free if p.status not in LONG_TERM_OUT_STATUSES]
             if healthy and upgrade is not None:
                 fa = max(healthy, key=_value)
@@ -359,6 +394,8 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
                     held[t].remove(drop.player_id)
                     held[t].append(fa.player_id)
                     free.remove(fa)
+                    out.moves.append({"week": week, "team": t, "add": fa.player_id, "drop": drop.player_id,
+                                      "kind": "upgrade"})
         rosters = [[row(pid) for pid in r] for r in held]
         owned = {pid for r in held for pid in r}
         free = [p for pid, p in here.items() if pid not in owned and p.position in NEEDS]

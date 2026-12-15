@@ -215,3 +215,32 @@ def test_the_simulators_bracket_fed_the_real_results_gives_the_real_field_and_ch
     made, _byes, champ = model._playoffs(real, sim_wins, sim_pts)
     assert set(np.flatnonzero(made[:, 0])) == set(r.finals["made"])
     assert int(np.asarray(champ).ravel()[0]) == r.finals["champion"]
+
+
+def test_a_mover_replaces_one_teams_upgrade_claims_and_a_trader_swaps_players(cfg, _quiet_schedule):
+    pool = _pool(220)
+    weekly = {w: pool for w in range(1, 18)}
+    points = {(w, p.player_id): p.ros_value for w in weekly for p in pool}
+    seen = []
+
+    def mover(week, snap):
+        s = snap()
+        seen.append((week, s.my_team.team_id))
+        if week != 3:
+            return []
+        best = max(s.free_agents, key=lambda p: p.ros_value)
+        drop = min((p for p in s.my_team.roster if p.position == best.position), key=lambda p: p.ros_value)
+        return [(best, drop)]
+
+    def trader(week, snap):
+        s = snap()
+        give, get = s.my_team.roster[0], s.teams[5].roster[0]
+        return 5, [give.player_id], [get.player_id]
+
+    r = lr.play(2024, 7, weekly, points, {}, cfg, n_sims=200, win_sims=200, checkpoints=(),
+                mover={2: mover}, trader={2: trader}, trade_weeks=(4,))
+    assert {t for _w, t in seen} == {"2"} and len(seen) == lr.LAST_WEEK
+    mine = [m for m in r.moves if m["team"] == 2]
+    assert [(m["kind"], m["week"]) for m in mine if m["kind"] != "fill"] == [("mover", 3)]
+    assert any(m["kind"] == "upgrade" for m in r.moves if m["team"] != 2)
+    assert len(r.trades) == 1 and r.trades[0]["partner"] == 5 and r.trades[0]["week"] == 4
