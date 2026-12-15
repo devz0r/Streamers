@@ -1593,7 +1593,7 @@ def _season(report: MatchupReport) -> str:
         "share of the other teams' scores a team beats in an average remaining week (all-play), from the "
         "same simulation and the same fading of team strength, so a team with a bad record and a strong "
         "roster ranks high here while its title odds stay low. <b>Pts/wk ahead</b> is the expected points a "
-        "week for the rest of the regular season (a little closer together than raw projections: "
+        "week for the rest of the regular season, or the playoff weeks once it is over (a little closer together than raw projections: "
         "managers' waiver moves level rosters), <b>so far</b> what the team has scored a week in the weeks "
         "counted; a big gap between the two means the roster has changed or the points came on luck. "
         "Tap a column heading to sort.</p></details>"

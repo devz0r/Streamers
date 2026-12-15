@@ -777,6 +777,10 @@ class SeasonModel:
         if champ is not None:
             title = np.bincount(np.asarray(champ).ravel(), minlength=n_t) / self.n
         mine = next((i for i, t in enumerate(self.teams) if t.is_mine), None)
+        reg = [k for k, w in enumerate(self.weeks) if w <= self.reg_weeks]
+        # Power and points ahead read the regular season left; once it is
+        # over they read the playoff weeks, every team's roster as it stands.
+        ahead = scores[:, :, reg or list(range(len(self.weeks)))]
         return SeasonOdds(
             team_ids=[t.team_id for t in self.teams], names=[t.name for t in self.teams],
             records=[f"{t.wins}-{t.losses}" + (f"-{t.ties}" if t.ties else "") for t in self.teams],
@@ -785,9 +789,8 @@ class SeasonModel:
             champion=np.asarray(champ) if champ is not None else None, notes=list(self.notes),
             exp_points=scores[:, :, [k for k, w in enumerate(self.weeks) if w <= self.reg_weeks]]
             .sum(axis=2).mean(axis=1),
-            power=all_play(scores[:, :, [k for k, w in enumerate(self.weeks) if w <= self.reg_weeks]]),
-            pts_ahead=scores[:, :, [k for k, w in enumerate(self.weeks) if w <= self.reg_weeks]]
-            .mean(axis=(1, 2)), pts_so_far=self._pts_so_far())
+            power=all_play(ahead), pts_ahead=ahead.mean(axis=(1, 2)) if ahead.shape[2] else None,
+            pts_so_far=self._pts_so_far())
 
     def champion(self, override: dict[str, np.ndarray] | None = None) -> np.ndarray | None:
         """The champion (team index) of every simulated season -- what

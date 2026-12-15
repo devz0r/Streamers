@@ -637,3 +637,13 @@ def test_seed_card_renders(cfg):
 
     html = _seeding(R())
     assert "Your seed" in html and "Bye if W" in html and "week 13" in html
+
+
+def test_power_and_points_ahead_read_the_playoff_weeks_once_the_regular_season_is_over(cfg):
+    snap = _league([1.0, 1.3, 0.9, 0.8, 1.0, 0.95])
+    snap.week = 11                                                                 # the regular season ended in week 10
+    for i, t in enumerate(snap.teams):
+        t.wins, t.losses, t.points_for = 10 - i, i, 1000.0
+    odds = SeasonModel(snap, cfg, n_sims=300).odds()
+    assert odds.power is not None and odds.power.argmax() == 1 and odds.power.std() > 0.05
+    assert odds.pts_ahead is not None and np.isfinite(odds.pts_ahead).all() and odds.pts_ahead.argmax() == 1
