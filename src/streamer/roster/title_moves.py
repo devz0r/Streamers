@@ -746,7 +746,13 @@ class TitleEngine:
         """Defences and kickers (or ``positions``) by playoff week, yours
         beside the best on the wire, for the D/ST & K tab (quarterbacks: the
         Waivers tab); None when there is nothing to show."""
-        weeks = self._playoff_weeks(snapshot)
+        weeks = [k for k in self._playoff_weeks(snapshot) if k >= int(snapshot.week)]
+        # A week you do not play (a bye, or after you are out) is left off,
+        # when the season model has said which weeks count.
+        if any(self.week_weights.get(k, 0.0) > 0 for k in weeks):
+            weeks = [k for k in weeks if self.week_weights.get(k, 0.0) > 0]
+        if not weeks:
+            return None
         me = snapshot.my_team
         rows = []
         for pos in positions or tuple(UNITS_EACH):
@@ -754,9 +760,12 @@ class TitleEngine:
                     and not p.in_ir_slot and not p.is_long_term_out]
             wire = [p for p in snapshot.free_agents if p.position == pos and p.team and p.schedule
                     and p.ros_value is not None and not p.is_long_term_out]
-            best = {k: max(wire, key=lambda p, k=k: self._level(p, k)).player_id for k in weeks if wire}
+            # Bold: the best that week among yours and the wire.
+            best = {k: max(mine + wire, key=lambda p, k=k: self._level(p, k)).player_id
+                    for k in weeks if mine or wire}
+            top_wire = {max(wire, key=lambda p, k=k: self._level(p, k)).player_id for k in weeks if wire}
             keep = sorted(wire, key=lambda p: -self._late(p, weeks, self.week_weights))[:per]
-            keep += [p for p in wire if p.player_id in best.values() and p not in keep]
+            keep += [p for p in wire if p.player_id in top_wire and p not in keep]
             for p in mine + keep:
                 rows.append({"pos": pos, "name": p.name, "team": p.team, "mine": p in mine,
                              "rostered": p.percent_owned,

@@ -476,6 +476,25 @@ def test_unit_table_lists_yours_first_and_marks_each_weeks_best(cfg):
     assert "Playoff weeks" in html and "<b>10.4</b>" in html
 
 
+def test_unit_table_drops_a_week_you_do_not_play_and_bolds_yours_when_best(cfg):
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    a, b = _fa("aD", "DST", 8.0), _fa("bD", "DST", 8.0)
+    a.schedule, b.schedule = {11: 1.3, 12: 0.7}, {11: 0.7, 12: 1.3}
+    _wire(snap, [a, b])
+    snap.week = 10
+    engine = TitleEngine(snap, cfg, n_sims=300, candidates=8)
+    mine = _fa("myD", "DST", 9.0)
+    mine.schedule = {11: 1.0, 12: 1.3}                 # 11.7 in week 12, above bD's 10.4
+    snap.my_team.roster.append(mine)
+    engine.week_weights = {11: 0.0, 12: 0.02}           # a bye in week 11
+    t = engine.unit_table(snap)
+    assert t["weeks"] == [12]
+    rows = {r["name"]: r for r in t["rows"] if r["pos"] == "DST"}
+    assert rows["myD"]["mine"] and rows["myD"]["best"] == [12] and rows["bD"]["best"] == []
+    snap.week = 13                                      # every playoff week behind you
+    assert engine.unit_table(snap) is None
+
+
 def test_rivals_out_of_the_playoffs_all_but_stop_claiming_in_the_playoff_weeks(cfg):
     """Teams that miss the playoffs make 0.21 pickups a week in the playoff
     weeks against 0.85 for teams still playing (1,865 Sleeper leagues)."""
