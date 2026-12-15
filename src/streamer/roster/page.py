@@ -1470,8 +1470,8 @@ def _unit_table(report: MatchupReport, attr: str = "unit_table",
     weight = (" Weighted by what a point is worth in each week to your title odds ("
               + ", ".join(f"week {k} {v / top:.0%}" for k, v in wts.items()) + " of the best week).") if top else ""
     return (f"<h3>{_e(title)}</h3>"
-            '<p class="sub">Each free agent\'s projected points for the playoff weeks (season level times that week\'s '
-            f"schedule), yours first. Bold is the best that week, yours or on the wire: {_e(note)}." + _e(weight) + " Projections three weeks out are "
+            '<p class="sub">Each free agent\'s projected points for the playoff weeks (this week: the week\'s own projection, as in your '
+            f"lineup; later weeks: season level times that week's schedule), yours first. Bold is the best that week, yours or on the wire: {_e(note)}." + _e(weight) + " Projections three weeks out are "
             "rough: trust the order more than the gaps.</p>" + "".join(blocks))
 
 

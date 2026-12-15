@@ -754,6 +754,20 @@ class TitleEngine:
         if not weeks:
             return None
         me = snapshot.my_team
+        now = int(snapshot.week)
+
+        def level(p: PlayerRow, k: int) -> float:
+            # This week: the week's own projection (lines, weather, news), the
+            # number the lineup shows; later weeks: season value x schedule.
+            if k == now and p.projection is not None:
+                return float(p.projection)
+            return self._level(p, k)
+
+        def late(p: PlayerRow) -> float:
+            w = np.array([max(self.week_weights.get(k, 0.0), 0.0) for k in weeks])
+            w = w if w.sum() > 0 else np.ones(len(weeks))
+            return float(np.average([level(p, k) for k in weeks], weights=w))
+
         rows = []
         for pos in positions or tuple(UNITS_EACH):
             mine = [p for p in me.roster if p.position == pos and p.schedule and p.ros_value is not None
@@ -761,16 +775,16 @@ class TitleEngine:
             wire = [p for p in snapshot.free_agents if p.position == pos and p.team and p.schedule
                     and p.ros_value is not None and not p.is_long_term_out]
             # Bold: the best that week among yours and the wire.
-            best = {k: max(mine + wire, key=lambda p, k=k: self._level(p, k)).player_id
+            best = {k: max(mine + wire, key=lambda p, k=k: level(p, k)).player_id
                     for k in weeks if mine or wire}
-            top_wire = {max(wire, key=lambda p, k=k: self._level(p, k)).player_id for k in weeks if wire}
-            keep = sorted(wire, key=lambda p: -self._late(p, weeks, self.week_weights))[:per]
+            top_wire = {max(wire, key=lambda p, k=k: level(p, k)).player_id for k in weeks if wire}
+            keep = sorted(wire, key=lambda p: -late(p))[:per]
             keep += [p for p in wire if p.player_id in top_wire and p not in keep]
             for p in mine + keep:
                 rows.append({"pos": pos, "name": p.name, "team": p.team, "mine": p in mine,
                              "rostered": p.percent_owned,
-                             "levels": [self._level(p, k) for k in weeks],
-                             "score": self._late(p, weeks, self.week_weights),
+                             "levels": [level(p, k) for k in weeks],
+                             "score": late(p),
                              "best": [k for k in weeks if best.get(k) == p.player_id]})
         return {"weeks": weeks, "weights": {k: self.week_weights.get(k, 0.0) for k in weeks}, "rows": rows} if rows else None
 

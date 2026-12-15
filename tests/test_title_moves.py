@@ -495,6 +495,20 @@ def test_unit_table_drops_a_week_you_do_not_play_and_bolds_yours_when_best(cfg):
     assert engine.unit_table(snap) is None
 
 
+def test_unit_table_prices_this_week_at_the_weeks_own_projection(cfg):
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    a, b = _fa("aD", "DST", 8.0), _fa("bD", "DST", 8.0)
+    a.schedule, b.schedule = {11: 1.3, 12: 1.0}, {11: 1.0, 12: 1.0}
+    a.projection, b.projection = 6.0, 12.0              # this week's lines say otherwise
+    _wire(snap, [a, b])
+    snap.week = 11
+    engine = TitleEngine(snap, cfg, n_sims=300, candidates=8)
+    engine.week_weights = {11: 0.02, 12: 0.02}
+    rows = {r["name"]: r for r in engine.unit_table(snap)["rows"]}
+    assert rows["aD"]["levels"] == [6.0, 8.0] and rows["bD"]["levels"] == [12.0, 8.0]
+    assert rows["bD"]["best"] == [11]
+
+
 def test_rivals_out_of_the_playoffs_all_but_stop_claiming_in_the_playoff_weeks(cfg):
     """Teams that miss the playoffs make 0.21 pickups a week in the playoff
     weeks against 0.85 for teams still playing (1,865 Sleeper leagues)."""
