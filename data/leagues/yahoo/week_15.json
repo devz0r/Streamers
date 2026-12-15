@@ -5922,7 +5922,7 @@
         },
         {
           "player_id": "100001",
-          "name": "Falcons",
+          "name": "Atlanta",
           "position": "DST",
           "team": "ATL",
           "status": "",
@@ -10622,7 +10622,7 @@
         },
         {
           "player_id": "100007",
-          "name": "Broncos",
+          "name": "Denver",
           "position": "DST",
           "team": "DEN",
           "status": "",
@@ -11760,7 +11760,7 @@
         },
         {
           "player_id": "100025",
-          "name": "49ers",
+          "name": "San Francisco",
           "position": "DST",
           "team": "SF",
           "status": "",
@@ -11834,7 +11834,7 @@
         },
         {
           "player_id": "100014",
-          "name": "Rams",
+          "name": "Los Angeles",
           "position": "DST",
           "team": "LA",
           "status": "",
@@ -31188,7 +31188,7 @@
     }
   ],
   "matchup": null,
-  "synced_at": "2026-12-15T16:14:28.068902+00:00",
+  "synced_at": "2026-12-15T16:23:35.188729+00:00",
   "extra": {
     "source": "yahoo-web"
   },
