@@ -6509,3 +6509,13 @@ page has none.
 
 ### News reader: Sonnet dropped from the shadow test (week 15)
 First grade of the three models reading the same news (week 13 only; the API credit ran out on Dec 7). "Plays this week" against whether he played: ESPN 189 player-weeks, Opus right 183, Haiku 169, Sonnet 166 (the platform's tag 130); Yahoo 91, Opus 89, Haiku 86, Sonnet 83 (tag 68). Return timelines: too few settled to separate the models (ESPN Opus 12 of 12, Haiku 12 of 13, Sonnet 11 of 11; the phrase parser 6 of 8). Sonnet was the worst at "plays this week" and is not the cheapest, so it is dropped (`roster.news_llm.models`). Haiku, about 40 times cheaper than Opus, stays in shadow two more weeks so the timeline comparison has settled cases; it makes about three times as many wrong "plays this week" calls as Opus so far. Nothing in the model reads either yet.
+
+### Consensus weight for season values, held out by week (week 15)
+`scripts/fit_consensus_weight.py` (job `consensus-fit`; the consensus log stays on the runner, aggregates only), on each league's own clean log, weeks 12-14 graded. Each week is scored at the weight fitted on the other two; mean squared error against the week's points:
+
+| league | ours alone | held-out weight | the page's weight today | weights fitted per held-out week | flat region |
+|---|---|---|---|---|---|
+| ESPN (739) | 46.61 | 46.56 | 46.15 (0.41) | 0.45, 0.20, 0.65 | 0.40-0.50 |
+| Yahoo (711) | 50.30 | 50.09 | 49.51 (0.48) | 0.60, 0.25, 0.75 | 0.50-0.60 |
+
+The consensus helps (every weight from 0.1 to 0.9 beats ours alone in both leagues), but three weeks cannot pin the weight down: fitted week by week it swings from 0.2 to 0.75, and that swing costs about what the blend gains. The page's weight, shrunk toward the 0.3 prior by 300 games, does better than the unshrunk held-out fit (it is fitted on all three weeks, so it is not a clean held-out number, but the curve is flat from 0.4 to 0.6). Yahoo's weight has already risen on its own (0.48, from 0.30 when its log was mixed with ESPN's), so the higher Yahoo weight this test was for is happening through the existing fit. No change. The rest-of-season target (points a game after the week, what a season value is for) has only one week with two later games; it is rerun after week 16.
