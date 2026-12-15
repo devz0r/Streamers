@@ -340,7 +340,31 @@ def probe(league_id: str, team_id: str | None, cookie: str, week: int | None = N
     results.append(schedule_probe(league_id, team_id, cookie, week or 1))
     if week and week > 1:
         results.append(scores_probe(league_id, cookie, week - 1))
+    results.append(standings_probe(league_id, cookie))
     return results
+
+
+#: Pages that may carry the standings table: the league home page loses it
+#: once the playoffs start (2026 week 15: the sync read one team, 0-0).
+STANDINGS_PAGES = ("", "?lhst=stand", "/standings", "?module=standings", "?lhst=stand#lhststand",
+                   "?module=standings&lhst=stand")
+
+
+def standings_probe(league_id: str, cookie: str) -> ProbeResult:
+    """Which page has the standings table, and how many teams it parses."""
+    res = ProbeResult(url="standings pages")
+    for suffix in STANDINGS_PAGES:
+        try:
+            html = fetch(f"{BASE}/f1/{league_id}{suffix}", cookie).text
+        except Exception as exc:  # noqa: BLE001
+            res.hints.append(f"/f1/<league>{suffix}: {type(exc).__name__}")
+            continue
+        _name, teams = parse_standings(html, league_id)
+        tables = [t.get("id") or ".".join(t.get("class") or [])[:40] for t in
+                  __import__("bs4").BeautifulSoup(html, "html.parser").find_all("table")][:8]
+        res.hints.append(f"/f1/<league>{suffix}: standings teams parsed {len(teams)}"
+                         f"{' (e.g. ' + teams[0]['name'][:20] + ' ' + str(teams[0]['wins']) + '-' + str(teams[0]['losses']) + ')' if teams else ''}; tables {tables}")
+    return res
 
 
 def scores_probe(league_id: str, cookie: str, week: int) -> ProbeResult:
