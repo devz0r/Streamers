@@ -27,7 +27,7 @@ os.environ.setdefault("STREAMER_CREDIT_FREE", "1")
 import numpy as np, pandas as pd
 
 if sys.argv[1] == "score":
-    df = pd.concat([pd.read_parquet(p) for p in sys.argv[2:]]).drop_duplicates(["season", "seed", "arm"], keep="last")
+    df = pd.concat([pd.read_pickle(p) for p in sys.argv[2:]]).drop_duplicates(["season", "seed", "arm"], keep="last")
     teams = df.pivot_table(index=["season", "seed"], columns="arm", values=["wins", "points", "made", "title"])
     arms = sorted(df["arm"].unique())
     for ref in ("rule", "engine"):
@@ -184,7 +184,7 @@ for season in seasons:
                 t.update(gain=lg["gain"], p_accept=lg["p_accept"])
             rows.append({"season": season, "seed": seed, "team": k, "arm": arm, "secs": time.time() - ta,
                          "offers_declined": sum(1 for x in tlog if "declined" in x), **res})
-        pd.DataFrame(rows).to_parquet(out_path)
+        pd.DataFrame(rows).to_pickle(out_path)
         print(f"{season} league {i}: {len(rows)} rows, {time.time() - t0:.0f}s", flush=True)
-pd.DataFrame(rows).to_parquet(out_path)
+pd.DataFrame(rows).to_pickle(out_path)
 print("finished", len(rows), f"{time.time() - t0:.0f}s", flush=True)

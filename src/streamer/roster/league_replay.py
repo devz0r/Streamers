@@ -371,7 +371,8 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
                         free[:] = [p for p in free if p.player_id not in new]
                     out.trades.append({"week": week, "team": t, "partner": partner,
                                        "give": list(give), "get": list(get),
-                                       "drops": dict(drops or {}), "adds": dict(adds or {})})
+                                       "drops": {str(a): list(b) for a, b in (drops or {}).items()},
+                                       "adds": {str(a): list(b) for a, b in (adds or {}).items()}})
         for t in waiver:
             roster = [row(pid) for pid in held[t]]
             for slot in _holes(roster, slots):
