@@ -6497,3 +6497,12 @@ locked bench players, so every move was measured against a slightly
 different team). Weeks after this one are streamed from the wire as before.
 Before the week's games a hole is still priced at nothing this week -- the
 move as written leaves it; a second pickup to fill it is its own move.
+
+## Yahoo standings in the playoffs (week 15, 2026)
+
+Once the playoffs start, Yahoo's league page shows the bracket and drops the
+standings table, so the first week-15 sync read one team ("My team", 0-0, 0
+points) and every season number on the page broke. Probed on the runner
+(`yahoo_web.standings_probe`): the standings tab, `/f1/<league>?lhst=stand`,
+still carries the table (14 teams). The sync now reads it whenever the league
+page has none.

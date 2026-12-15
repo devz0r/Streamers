@@ -415,3 +415,23 @@ def test_an_empty_player_list_is_the_end_of_the_list_not_a_fault(caplog):
     caplog.clear()
     assert parse_free_agents("<html><table><tr><td>x</td></tr></table></html>", 3) == []
     assert "parsed to no players" in caplog.text
+
+
+def test_in_the_playoffs_the_standings_come_from_the_standings_tab(monkeypatch):
+    """The league page shows the bracket once the playoffs start; the
+    standings tab (``?lhst=stand``) still has the table."""
+    import streamer.league.yahoo_web as yw
+
+    pages = _pages()
+    home = dict(pages)[f"/f1/{LEAGUE}"]
+    bracket = home.replace('id="standingstable"', 'id="playoffbracket"')
+    assert bracket != home
+    pages = [(f"/f1/{LEAGUE}?lhst=stand", home)] + [(k, bracket if k == f"/f1/{LEAGUE}" else v) for k, v in pages]
+    fake = _FakeSession(pages)
+    monkeypatch.setattr(yw, "_session", lambda cookie: fake)
+    monkeypatch.setenv("YAHOO_COOKIE", "A1=x; T=y; Y=z")
+    monkeypatch.setenv("YAHOO_LEAGUE_ID", LEAGUE)
+    monkeypatch.delenv("YAHOO_TEAM_ID", raising=False)
+    snap = yw.fetch_snapshot(2026, 3, "yahoo", pause=0)
+    assert len(snap.teams) > 1 and snap.my_team.name == "My Team Name"
+    assert any("lhst=stand" in u for u in fake.asked)

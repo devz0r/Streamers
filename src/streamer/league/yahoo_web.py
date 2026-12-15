@@ -1260,6 +1260,12 @@ def fetch_snapshot(season: int, week: int, profile: str, pause: float = 0.6,
 
     league_html = get(f"/f1/{league}")
     league_name, standings = parse_standings(league_html, league)
+    if not standings:
+        # In the playoffs the league page shows the bracket, not the standings
+        # table; the standings tab still has it (2026 week 15: probed).
+        name2, standings = parse_standings(get(f"/f1/{league}?lhst=stand"), league)
+        league_name = league_name or name2
+        log.info("Yahoo standings read from the standings tab: %d teams", len(standings))
     my_id = creds["team_id"] or my_team_id(league_html, league)
     if not my_id:
         raise RuntimeError("could not find your team on the league page; set YAHOO_TEAM_ID")
