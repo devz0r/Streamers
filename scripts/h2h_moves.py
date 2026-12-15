@@ -14,7 +14,8 @@ WEEKLY_CACHE: grade_league_odds.weekly_projections (2022-2025 walk-forward). ARM
   played only in leagues where ``engine`` made such a move (elsewhere it is ``engine`` move for move).
 * ``engine_quick``: as ``engine`` without the independent second simulation (``confirm=False``).
 * ``trade``: the rule's waivers, plus the trade finder's top offer each week 3-11 (by chance of a yes times
-  the gain), accepted with the finder's own chance of a yes; ``rule`` is its control.
+  the gain), accepted with the finder's own chance of a yes, with the drop or pickup it makes room with;
+  ``rule`` is its control.
 
 One team per league (seed mod 10) plays each arm; everything else is the same league from the same draft. Each
 arm records the team's wins, regular-season points, playoffs and title, and every move it made with the real
@@ -119,14 +120,17 @@ def trader(k, season, rng, log):
         if not board.top:
             return None
         t = board.top[0]
-        if u >= t.p_accept or t.their_drop is not None or t.my_drop is not None or t.my_add is not None:
-            # Uneven deals (a drop or a pickup to make room) are left out: the replay trades player for player.
-            if u < t.p_accept:
-                log.append({"week": week, "skipped": "uneven"})
+        if u >= t.p_accept:
+            log.append({"week": week, "declined": True})
             return None
+        partner = int(t.partner.team_id)
+        drops = {k: [t.my_drop.player_id]} if t.my_drop is not None else {}
+        if t.their_drop is not None:
+            drops[partner] = [t.their_drop.player_id]
+        adds = {k: [t.my_add.player_id]} if t.my_add is not None else {}
         log.append({"week": week, "give": [p.player_id for p in t.give], "get": [p.player_id for p in t.get],
                     "gain": t.gain, "p_accept": t.p_accept})
-        return int(t.partner.team_id), [p.player_id for p in t.give], [p.player_id for p in t.get]
+        return partner, [p.player_id for p in t.give], [p.player_id for p in t.get], drops, adds
     return f
 
 
@@ -179,7 +183,7 @@ for season in seasons:
             for t, lg in zip(res["trades"], [x for x in tlog if "give" in x]):
                 t.update(gain=lg["gain"], p_accept=lg["p_accept"])
             rows.append({"season": season, "seed": seed, "team": k, "arm": arm, "secs": time.time() - ta,
-                         "offers_uneven": sum(1 for x in tlog if "skipped" in x), **res})
+                         "offers_declined": sum(1 for x in tlog if "declined" in x), **res})
         pd.DataFrame(rows).to_parquet(out_path)
         print(f"{season} league {i}: {len(rows)} rows, {time.time() - t0:.0f}s", flush=True)
 pd.DataFrame(rows).to_parquet(out_path)

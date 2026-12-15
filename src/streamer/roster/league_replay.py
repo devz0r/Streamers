@@ -318,8 +318,10 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
     place of the upgrade claim at its turn in the waiver order (``snap()``
     builds the league as it stands, that team as yours; its holes are still
     filled by the rule first); ``trader``: team index -> ``f(week, snap)``
-    returning (partner index, ids given, ids got) or None, offered before
-    the waivers of each of ``trade_weeks`` (the caller decides acceptance)."""
+    returning (partner index, ids given, ids got[, drops, adds]) or None
+    (drops and adds: team index -> ids let go or picked up to make the
+    rosters fit), made before the waivers of each of ``trade_weeks`` (the
+    caller decides acceptance)."""
     rng = np.random.default_rng(seed)
     out = Replay(season, seed)
     rows = {w: {p.player_id: p for p in ps} for w, ps in weekly.items()}
@@ -356,11 +358,20 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
             for t, f in trader.items():
                 deal = f(week, lambda t=t: snap(t))
                 if deal:
-                    partner, give, get = deal
+                    partner, give, get, *extra = deal
+                    drops, adds = (extra + [{}, {}])[:2]
+                    taken = {pid for r in held for pid in r}
                     held[t] = [q for q in held[t] if q not in give] + list(get)
                     held[partner] = [q for q in held[partner] if q not in get] + list(give)
+                    for side, ids in (drops or {}).items():
+                        held[side] = [q for q in held[side] if q not in ids]
+                    for side, ids in (adds or {}).items():
+                        new = [q for q in ids if q not in taken and q in here]
+                        held[side] += new
+                        free[:] = [p for p in free if p.player_id not in new]
                     out.trades.append({"week": week, "team": t, "partner": partner,
-                                       "give": list(give), "get": list(get)})
+                                       "give": list(give), "get": list(get),
+                                       "drops": dict(drops or {}), "adds": dict(adds or {})})
         for t in waiver:
             roster = [row(pid) for pid in held[t]]
             for slot in _holes(roster, slots):
