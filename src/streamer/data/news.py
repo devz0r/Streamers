@@ -560,8 +560,10 @@ def price_signing(p, snapshot, cfg, team, at, now, stage_odds=1.0, lag=0):
     if schedule is not None and not schedule.empty and schedule.week.max() == nfl_end:
         from ..roster.locked import kickoff_utc
 
+        # Week order establishes later opportunities even if kickoff times
+        # are missing or provisional. Only this week can already be underway.
         games = sorted({int(g.week) for g in schedule.itertuples()
-                        if g.week >= week and (kickoff_utc(g.gameday, g.gametime) or now) >= now})
+                        if g.week > week or (g.week == week and (kickoff_utc(g.gameday, g.gametime) or now) >= now)})
         p.signing_games = [w for w in games if w <= LAST_WEEK]
     if len(games) <= lag:
         odds = 0.0
