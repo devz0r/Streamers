@@ -112,3 +112,21 @@ def test_plans_shown_are_judged_on_the_independent_simulation(engine):
         roster = [p for p in engine.me.roster if p not in plan.drops] + plan.adds
         assert plan.p_plan == pytest.approx(float(check._won([p.player_id for p in roster]).mean()))
         assert any("second, independent simulation" in r for r in plan.reasons)
+
+
+def test_confirmation_keeps_a_legal_single_when_the_cut_pool_changes(engine, monkeypatch):
+    check = engine.confirmation()
+    pools = PlanFinder.pools
+    cut = pools(PlanFinder(engine))[2]["rb-star"][1]
+
+    def changed(finder):
+        adds, drops, alone = pools(finder)
+        if finder.engine is check:
+            alone.pop("rb-star", None)
+        return adds, drops, alone
+
+    monkeypatch.setattr(PlanFinder, "pools", changed)
+    plans = PlanFinder(engine).find()
+    assert plans
+    expected = check._won([p.player_id for p in check.me.roster if p is not cut] + ["rb-star"])
+    assert plans[0].single_gains["rb-star"] == pytest.approx(expected.mean() - check.base)

@@ -204,7 +204,8 @@ class PlanFinder:
         return self._worth.get(p.player_id, 0.0), _ros(p) + float(p.ros_sd or 0.0)
 
     # -- pricing -----------------------------------------------------------
-    def find(self, n: int = 3, only: list[Plan] | None = None) -> list[Plan]:
+    def find(self, n: int = 3, only: list[Plan] | None = None,
+             original_drops: dict[str, PlayerRow] | None = None) -> list[Plan]:
         """The best plans, priced in title odds. ``only``: price just these
         (the shortlist, again on the engine's independent simulation: the
         best of many plans on one set of seasons is the luckiest, as for
@@ -219,7 +220,13 @@ class PlanFinder:
         p_base = float(base_won.mean())
 
         def alone(x: PlayerRow) -> np.ndarray:
-            y = best_alone[x.player_id][1]
+            # Independent worth estimates can move the only legal cut
+            # outside DROP_POOL. Keep the original legal single in that
+            # case, still pricing it on the fresh seasons.
+            if original_drops is not None and x.player_id not in best_alone:
+                y = original_drops[x.player_id]
+            else:
+                y = best_alone[x.player_id][1]
             return self._won([p for p in roster if p is not y] + [x])
 
         # The best single move, on the same seasons: the engine's top move
@@ -279,7 +286,8 @@ class PlanFinder:
                 break
         if only is None and kept and getattr(self.engine, "confirm", False):
             check = PlanFinder(self.engine.confirmation(), self.singles, self.seen)
-            return check.find(n, only=[Plan(moves=list(p.moves), proxy=p.proxy) for p in kept])
+            return check.find(n, only=[Plan(moves=list(p.moves), proxy=p.proxy) for p in kept],
+                              original_drops={pid: y for pid, (_, y) in best_alone.items()})
         _adds, pool, _best = self.pools()
         for plan in kept:
             self._drop_options(plan, pool)
