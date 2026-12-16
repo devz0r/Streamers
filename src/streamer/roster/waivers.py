@@ -96,6 +96,18 @@ def horizon_weight(week: int, max_week: int = 18) -> float:
     return 0.35 + 0.5 * frac
 
 
+def week_weight(snapshot: LeagueSnapshot, max_week: int = 18) -> float:
+    """The weight on this week's projection for this team. None when this week
+    is worth nothing to its title odds -- a playoff bye, or out of contention --
+    as the season model says (``snapshot._week_values``, set beside the title
+    engine): then only the rest of the season counts. On Yahoo's week-15 bye the
+    blend put 77% on week-15 projections that could not score a point."""
+    vals = getattr(snapshot, "_week_values", None) or {}
+    if vals and vals.get(int(snapshot.week), 0.0) <= 0.0:
+        return 0.0
+    return horizon_weight(snapshot.week, max_week)
+
+
 def _next_week(p: PlayerRow) -> float:
     if p.is_out:
         return 0.0
@@ -336,7 +348,7 @@ def recommend(
     """Ranked add/drop moves for the user's team, each priced on top of the last."""
     me = snapshot.my_team
     slots = snapshot.starting_slots
-    w_next = horizon_weight(snapshot.week, max_week)
+    w_next = week_weight(snapshot, max_week)
     nxt = next_week_basis(snapshot)
     roster = [p for p in me.roster if _has_value(p) and not p.in_ir_slot]
     if not roster:
@@ -528,7 +540,7 @@ def drop_watch(snapshot: LeagueSnapshot, n: int = 4, max_week: int = 18) -> list
     """The roster spots whose loss would cost the least, for pruning before waivers."""
     me = snapshot.my_team
     slots = snapshot.starting_slots
-    w_next = horizon_weight(snapshot.week, max_week)
+    w_next = week_weight(snapshot, max_week)
     nxt = next_week_basis(snapshot)
     roster = [p for p in me.roster if _has_value(p) and not p.in_ir_slot]
     pool = [fa for fa in snapshot.free_agents if _has_value(fa)]

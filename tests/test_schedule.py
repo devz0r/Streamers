@@ -77,3 +77,15 @@ def test_defences_follow_what_their_opponents_give_up_and_kickers_their_own_tota
     assert f[("KC", "DST")][5] > f[("SF", "DST")][5]
     # Kickers go with their own team's predicted total: KC's offence is the best.
     assert f[("KC", "K")][5] > f[("SF", "K")][5]
+
+
+def test_the_schedule_note_names_only_the_weeks_it_averages_and_leaves_week_18_out():
+    from streamer.roster import schedule
+
+    # At week 15 the factors run 16-18: week 18 is no fantasy week, and the
+    # playoff weeks left are 16-17, which are also the rest of the way.
+    note = schedule.describe({16: 1.10, 17: 1.08, 18: 0.70})
+    assert note == "easier schedule the rest of the way (+9%)"
+    note = schedule.describe({14: 1.0, 15: 1.0, 16: 1.10, 17: 1.12})
+    assert "playoff weeks 15-17" in note
+    assert "playoff week 17 +20%" in schedule.describe({14: 1.0, 17: 1.20})

@@ -144,15 +144,21 @@ def factors(cfg: Config, season: int, week: int, history: pd.DataFrame,
     return out
 
 
-def describe(sched: dict[int, float], playoffs: tuple[int, ...] = (15, 16, 17), threshold: float = 0.04) -> str:
-    """A card note when the weeks to come are clearly easier or harder."""
+def describe(sched: dict[int, float], playoffs: tuple[int, ...] = (15, 16, 17), threshold: float = 0.04,
+             last_week: int = 17) -> str:
+    """A card note when the weeks to come are clearly easier or harder: the
+    fantasy weeks left (through ``last_week``; week 18 is no one's), and the
+    playoff weeks still to come, named as the weeks it averages."""
+    sched = {int(w): f for w, f in (sched or {}).items() if int(w) <= last_week}
     if not sched:
         return ""
     rest = float(np.mean(list(sched.values())))
-    late = [sched[w] for w in playoffs if w in sched]
+    late_weeks = [w for w in playoffs if w in sched]
+    late = [sched[w] for w in late_weeks]
     bits = []
     if abs(rest - 1.0) >= threshold:
         bits.append(f"{'easier' if rest > 1 else 'harder'} schedule the rest of the way ({rest - 1:+.0%})")
-    if late and abs(np.mean(late) - 1.0) >= threshold:
-        bits.append(f"playoff weeks {playoffs[0]}-{playoffs[-1]} {np.mean(late) - 1:+.0%}")
+    if late and abs(np.mean(late) - 1.0) >= threshold and len(late_weeks) < len(sched):
+        span = f"week {late_weeks[0]}" if len(late_weeks) == 1 else f"weeks {late_weeks[0]}-{late_weeks[-1]}"
+        bits.append(f"playoff {span} {np.mean(late) - 1:+.0%}")
     return "; ".join(bits)
