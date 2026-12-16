@@ -337,3 +337,20 @@ def test_mixon_one_game_before_seven_days_on_both_feeds(tmp_cfg, monkeypatch, pr
         news.attach(snap, cfg, {}, allow_network=False, now=now)
         assert p.signing_seen == at.isoformat() and p.signing_weeks == 1
         assert p.signing_odds == pytest.approx(8/12, abs=.001)
+
+
+def test_idle_debut_and_end_of_season(tmp_cfg, monkeypatch):
+    import pandas as pd
+
+    snap = _league(tmp_cfg)
+    p = snap.teams[1].roster[0]
+    snap.week = 18
+    now = datetime(2027, 1, 13, tzinfo=UTC)
+    monkeypatch.setattr(news, "signing_schedule", lambda *a: pd.DataFrame([
+        dict(week=18, gameday="2027-01-10", gametime="13:00", home_score=7, away_score=17)]))
+    news.price_signing(p, snap, tmp_cfg, "SEA", NOW, now)
+    assert p.signing_odds == p.signing_share == 0
+    game = pd.DataFrame([dict(week=18, season=2026, team="SEA", fantasy_points_ppr=0)])
+    assert news.has_debuted(p, snap, tmp_cfg, game)
+    p.signing_seen = now.isoformat()
+    assert not news.has_debuted(p, snap, tmp_cfg, game)

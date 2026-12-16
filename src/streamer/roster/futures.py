@@ -157,6 +157,19 @@ def after_signing(weeks: int = 0) -> tuple[float, tuple[int, ...]]:
     return (n / (n + NEVER_AFTER_SIGNING) if n else 0.0), (tail if n else (1,))
 
 
+def signing_delays(since: int, lag: int, current_game: bool):
+    """Team games to sit. The current week is always out, but a bye costs no game."""
+    weights = np.asarray(after_signing(since)[1], dtype=float)
+    delays = np.maximum(lag + np.arange(len(weights)), int(current_game))
+    return delays, weights / weights.sum()
+
+
+def _signing_bye(p, week, byes):
+    if p.signing_odds is not None and p.signing_games is not None:
+        return week not in p.signing_games
+    return week in byes.get(p.signing_team or p.team, set())
+
+
 @dataclass
 class Futures:
     """Simulated weekly scores: ``scores[sim, player, week]``, plus the
@@ -315,9 +328,9 @@ def _initial_absence(p: PlayerRow, n: int, rng: np.random.Generator, conf: dict,
         # On no roster, with news of a team: he plays only if he signs and
         # makes it onto the field, after the weeks to sign and the measured
         # wait for a first game.
-        pmf = np.asarray(after_signing(int(getattr(p, "signing_weeks", 0) or 0))[1], dtype=float)
-        wait = int(getattr(p, "signing_wait", 0) or 0) + rng.choice(np.arange(len(pmf)), size=n, p=pmf / pmf.sum())
-        return np.where(rng.random(n) < float(odds), np.maximum(wait, 1), GONE)
+        delays, pmf = signing_delays(p.signing_weeks, p.signing_wait, ahead is None or week in ahead)
+        wait = rng.choice(delays, size=n, p=pmf)
+        return np.where(rng.random(n) < float(odds), wait, GONE)
     if p.status in LONG_TERM_OUT_STATUSES:
         got = _modelled(p, n, rng, week, ahead)
         if got is not None:
@@ -590,14 +603,14 @@ def simulate(
     shade = np.zeros((n_p, n_sims))
     first = weeks[min(current, len(weeks) - 1)] if weeks else None
     out_left = np.stack([_initial_absence(p, n_sims, rs[j]["absence"], conf, first,
-                                          [w for w in weeks[current:] if not (p.team and w in byes.get(p.team, set()))])
+                                          [w for w in weeks[current:] if not _signing_bye(p, w, byes)])
                          for j, p in enumerate(players)], axis=0) \
         if players else np.zeros((0, n_sims), int)
     # A return already confirmed (a suspension ending): he sits the weeks
     # before it, byes not counted, and nothing longer.
     for j, p in enumerate(players):
         back = getattr(p, "return_week", None)
-        if back is not None:
+        if back is not None and p.signing_odds is None:
             out_left[j] = sum(1 for w in weeks if w < int(back)
                                  and not (p.team and w in byes.get(p.team, set())))
     # A reported timeline ("expected to miss 6-10 weeks", ``reported_back``):
@@ -606,7 +619,7 @@ def simulate(
     # table, which know nothing of the report; a confirmed return wins.
     for j, p in enumerate(players):
         rb = getattr(p, "reported_back", None)
-        if not rb or getattr(p, "return_week", None) is not None:
+        if p.signing_odds is not None or not rb or getattr(p, "return_week", None) is not None:
             continue
         lo, hi = int(rb[0]), int(rb[1])
         playable = np.array([not (p.team and w in byes.get(p.team, set())) for w in weeks])
@@ -657,7 +670,7 @@ def simulate(
                            else float(youth.get("second", 1.0)) if p.experience == 1 else 1.0
                            for p in players])
     for k, week in enumerate(weeks):
-        on_bye = np.array([bool(p.team) and week in byes.get(p.team, set()) for p in players])
+        on_bye = np.array([_signing_bye(p, week, byes) for p in players])
         # A lead back from an absence: the heir keeps part of his takeover,
         # and the lead has lost it.
         for h, lead in heir_of.items():

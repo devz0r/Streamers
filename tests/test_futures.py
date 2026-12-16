@@ -335,3 +335,21 @@ def test_a_players_draws_are_his_whatever_else_is_simulated():
     # A different seed is a different simulation.
     c = simulate([qb, wr, rb, other], weeks, {}, n_sims=500, seed=4, opponents=opp)
     assert not np.array_equal(a.scores[:, 0, :], c.scores[:, 0, :])
+
+
+def test_signing_share_matches_simulation_with_a_bye_and_current_week_excluded(monkeypatch):
+    from streamer.data.news import expected_share
+    from streamer.roster import futures
+
+    monkeypatch.setattr(futures, "_hazard", lambda pos, risk, conf: np.zeros_like(risk))
+    for games in ([14, 16, 17], [15, 16, 17], [], [14]):
+        p = _p("vet", team=None)
+        p.signing_team, p.signing_odds, p.signing_games = "SEA", 8/12, games
+        p.signing_weeks = 1
+        p.reported_back = [14, 14]  # cannot replace his signing draw
+        share = expected_share(8/12, 0, 4, 1, games_left=len(games), current_game=14 in games)
+        f = simulate([p], [14, 15, 16, 17], {}, n_sims=24000)
+        assert not f.played[:, 0, 0].any()
+        assert abs(f.played.mean() - share) < .01
+    assert expected_share(8/12, 0, 0, 1) == 0
+    assert expected_share(8/12, 0, 3, 1) == 1/6

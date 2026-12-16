@@ -1431,7 +1431,11 @@ def project_snapshot(
     # one not yet named), not his old one (``data.news``).
     for p in players:
         if p.signing_odds is not None and p.player_id in matched.mapping:
-            current_teams[matched.mapping[p.player_id]] = p.signing_team or FREE_AGENT
+            pid = matched.mapping[p.player_id]
+            if news.has_debuted(p, snapshot, cfg, history[history.player_id == pid]):
+                news.clear_signing(p)
+            else:
+                current_teams[pid] = p.signing_team or FREE_AGENT
     pos_mean = history.groupby("position")["fantasy_points_ppr"].mean() if not history.empty else pd.Series(dtype=float)
 
     # D/ST and K from the streaming model.

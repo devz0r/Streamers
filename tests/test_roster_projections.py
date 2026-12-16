@@ -876,4 +876,4 @@ def test_on_team_signing_clock_survives_refresh_until_platform_projects(tmp_cfg,
         if projection:
             assert p.signing_share is None and p.signing_odds is None
         else:
-            assert p.signing_weeks == 1 and p.signing_odds == .667
+            assert p.signing_weeks == 1 and p.signing_odds == pytest.approx(8/12)

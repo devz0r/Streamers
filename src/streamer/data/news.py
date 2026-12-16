@@ -369,17 +369,16 @@ def trending_adds(cfg: Config, allow_network: bool = True) -> list[str]:
 LAST_WEEK = 17
 
 
-def expected_share(odds: float, lag: int, weeks_left: int, since: int = 0) -> float:
-    """Share of the ``weeks_left`` he is expected to play: his chance of
-    playing at all, times the weeks left after signing and the measured wait
-    for a first game (:data:`roster.futures.DEBUT_WAIT`), ``since`` weeks
-    after a signing he has not yet played from."""
-    from ..roster.futures import after_signing
+def expected_share(odds: float, lag: int, weeks_left: int, since: int = 0, *,
+                   games_left: int | None = None, current_game: bool = True) -> float:
+    """Expected fantasy weeks played through LAST_WEEK before unrelated injuries."""
+    from ..roster.futures import signing_delays
 
-    weights = [float(c) for c in after_signing(since)[1]]
-    total = sum(weights) or 1.0
-    left = sum(c * max(weeks_left - lag - w, 0) for w, c in enumerate(weights)) / total
-    return odds * left / max(weeks_left, 1)
+    if weeks_left <= 0:
+        return 0.0
+    delays, pmf = signing_delays(since, lag, current_game)
+    games = weeks_left if games_left is None else games_left
+    return float(odds * sum(p * max(games - d, 0) for d, p in zip(delays, pmf)) / weeks_left)
 
 
 # -- what the stage odds learn from -------------------------------------------
@@ -547,15 +546,46 @@ def price_signing(p, snapshot, cfg, team, at, now, stage_odds=1.0, lag=0):
     schedule = signing_schedule(cfg, team, snapshot.season)
     since = weeks_since(at, now, schedule)
     odds = stage_odds * after_signing(since)[0]
-    left = max(LAST_WEEK - int(snapshot.week) + 1, 0)
-    p.signing_team, p.signing_odds, p.signing_wait = team, round(odds, 3), lag
+    week = int(snapshot.week)
+    left = max(LAST_WEEK - week + 1, 0)
+    # A partial schedule cannot identify byes or prove the season is over.
+    nfl_end = 18 if snapshot.season >= 2021 else 17
+    games = list(range(week, nfl_end + 1))
+    p.signing_games = None
+    if schedule is not None and not schedule.empty and schedule.week.max() == nfl_end:
+        from ..roster.locked import kickoff_utc
+
+        games = sorted({int(g.week) for g in schedule.itertuples()
+                        if g.week >= week and (kickoff_utc(g.gameday, g.gametime) or now) >= now})
+        p.signing_games = [w for w in games if w <= LAST_WEEK]
+    if len(games) <= lag:
+        odds = 0.0
+    p.signing_team, p.signing_odds, p.signing_wait = team, odds, lag
     p.signing_weeks = since
-    p.signing_share = round(expected_share(odds, lag, left, since), 3)
+    p.signing_share = expected_share(odds, lag, left, since, games_left=sum(w <= LAST_WEEK for w in games),
+                                     current_game=week in games)
     p.signing_seen = at.isoformat() if at else ""
 
 
+def has_debuted(p, snapshot, cfg, appearances):
+    """A stat row or verified idle game after this sighting ends signing pricing."""
+    from ..roster.locked import kickoff_utc
+
+    if not p.signing_seen or not p.signing_team:
+        return False
+    played = set(appearances.loc[(appearances.season == snapshot.season)
+                                 & (appearances.week <= snapshot.week)
+                                 & (appearances.team == p.signing_team), "week"])
+    if not played:
+        return False
+    schedule = signing_schedule(cfg, p.signing_team, snapshot.season)
+    at = datetime.fromisoformat(p.signing_seen)
+    return schedule is not None and any(g.week in played and (kickoff_utc(g.gameday, g.gametime) or at) > at
+                                        for g in schedule.itertuples())
+
+
 def clear_signing(p):
-    p.signing_team = p.signing_odds = p.signing_share = None
+    p.signing_team = p.signing_odds = p.signing_share = p.signing_games = None
     p.signing_wait, p.signing_weeks, p.news, p.signing_seen = 0, 0, "", ""
 
 
@@ -648,7 +678,7 @@ def attach(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
         p.news = (f"news {sig.published:%b %d}: {sig.headline}"
                   + (" -- a legal case is also in the news" if sig.legal else ""))
         notes.append(f"{p.name}: {sig.stage}{' with ' + sig.team if sig.team else ''}, "
-                     f"{p.signing_odds:.0%} to play this season, {p.signing_share:.0%} of the rest of it")
+                     f"{p.signing_odds:.0%} to play this season, {p.signing_share:.0%} of fantasy weeks through week {LAST_WEEK}")
     if allow_network and learn:
         on_team = dict(signed_on)
         for q in snapshot.all_players():
