@@ -723,6 +723,12 @@ def attach(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
                             season=snapshot.season, repeats=repeats)
         except Exception as exc:  # noqa: BLE001 - a log; never block the page
             log.warning("signing log not written: %s", exc)
+    # Where each signing is listed right now, before the projections can end its signing price.
+    from ..roster import signing_status
+
+    added = signing_status.run(snapshot, cfg, now, allow_network)
+    if added:
+        log.info("signing status: %d new listing(s) logged", added)
     return notes
 
 
