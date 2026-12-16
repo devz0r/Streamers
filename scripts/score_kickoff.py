@@ -18,10 +18,10 @@ def summarize(group):
     wins = " | ".join(f"{values[arm].sum():g}" for arm in ARMS)
     points = " | ".join(f"{group[arm].sum():.2f}" for arm in ARMS)
     net = values["dynamic"] - values["refresh"]
-    changes = [group.refresh_changed.sum(), group.dynamic_vs_refresh.sum(), group.pivot.sum()]
+    changes = [group.refresh_changed.sum(), group.dynamic_vs_refresh.sum(), group["pivot"].sum()]
     return (f"{len(group)} | {group.scratch.sum()} | {wins} | {points} | "
             f"{changes[0]} | {changes[1]} | {changes[2]} | {net.clip(lower=0).sum():g} | "
-            f"{-net.clip(upper=0).sum():g}")
+            f"{net.clip(upper=0).abs().sum():g}")
 
 
 def main():
@@ -31,6 +31,8 @@ def main():
     data = pd.concat([pd.read_csv(file) for file in args.files], ignore_index=True)
     if data.duplicated(["season", "league", "week"]).any() or data.isna().any().any():
         raise ValueError("Check duplicate or incomplete matchup results")
+    if not data.groupby(["season", "league"]).week.apply(lambda w: set(w) == set(range(1, 15))).all():
+        raise ValueError("Each league needs all 14 regular season weeks")
     print("| Season | Weeks | Scratches | Plan W | Refresh W | Cover W | Dynamic W | Plan pts | "
           "Refresh pts | Cover pts | Dynamic pts | Refresh changes | Dynamic changes | Pivots | Gained | Lost |")
     print("|" + "---:|" * 16)
