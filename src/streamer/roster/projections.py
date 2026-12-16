@@ -1432,7 +1432,7 @@ def project_snapshot(
     for p in players:
         if p.signing_odds is not None and p.player_id in matched.mapping:
             pid = matched.mapping[p.player_id]
-            if news.has_debuted(p, snapshot, cfg, history[history.player_id == pid]):
+            if news.has_debuted(p, snapshot, cfg, history[history.player_id == pid], now):
                 news.clear_signing(p)
             else:
                 current_teams[pid] = p.signing_team or FREE_AGENT

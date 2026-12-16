@@ -351,6 +351,12 @@ def test_idle_debut_and_end_of_season(tmp_cfg, monkeypatch):
     news.price_signing(p, snap, tmp_cfg, "SEA", NOW, now)
     assert p.signing_odds == p.signing_share == 0
     game = pd.DataFrame([dict(week=18, season=2026, team="SEA", fantasy_points_ppr=0)])
-    assert news.has_debuted(p, snap, tmp_cfg, game)
+    assert news.has_debuted(p, snap, tmp_cfg, game, now)
     p.signing_seen = now.isoformat()
-    assert not news.has_debuted(p, snap, tmp_cfg, game)
+    assert not news.has_debuted(p, snap, tmp_cfg, game, now)
+
+
+def test_a_known_signed_stage_does_not_require_another_platform_confirmation(tmp_path):
+    path = tmp_path / "signing_log.parquet"
+    news.record_signings(path, [("A Vet", "RB", "signed", "SEA")], {}, NOW)
+    assert news._read_log(path).iloc[0].signed == 1

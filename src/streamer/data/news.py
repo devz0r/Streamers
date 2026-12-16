@@ -425,6 +425,8 @@ def _events(d):
 
     if d.empty:
         return
+    if "team" not in d:
+        d["team"] = ""
     stamps = pd.to_datetime(d.seen, format="mixed", utc=True, errors="coerce")
     for i, stamp in stamps.dropna().sort_values().items():
         r = d.loc[i]
@@ -476,6 +478,8 @@ def record_signings(path, sightings: list[tuple[str, str, str, str | None]], on_
             continue
         key = signing_key(r["name"], r.position, r.stage, r.team, r.season)
         team = on_team.get(key[:2]) if key[-1] == year else None
+        if r.stage == "signed" and r.team:
+            team = r.team
         if team and (r.stage != "signed" or not r.team or team == r.team):
             d.loc[i, ["signed", "signed_team", "resolved"]] = [1.0, team, now.isoformat()]
         elif now - stamps[i] > timedelta(days=resolve_days):
@@ -532,8 +536,9 @@ def weeks_since(at: datetime | None, now: datetime, schedule=None) -> int:
         kick = kickoff_utc(game.gameday, game.gametime)
         if not kick or not at < kick <= now:
             continue
-        final = str(getattr(game, "status", "")).lower() in ("final", "completed")
-        if not final and (getattr(game, "status", "") or now < kick + timedelta(hours=4)):
+        status = getattr(game, "status", "")
+        status = "" if pd.isna(status) else str(status).lower()
+        if status not in ("final", "completed") and (status or now < kick + timedelta(hours=4)):
             continue
         if pd.notna(game.home_score) and pd.notna(game.away_score):
             missed.add(game.week)
@@ -567,7 +572,7 @@ def price_signing(p, snapshot, cfg, team, at, now, stage_odds=1.0, lag=0):
     p.signing_seen = at.isoformat() if at else ""
 
 
-def has_debuted(p, snapshot, cfg, appearances):
+def has_debuted(p, snapshot, cfg, appearances, now=None):
     """A stat row or verified idle game after this sighting ends signing pricing."""
     from ..roster.locked import kickoff_utc
 
@@ -580,7 +585,8 @@ def has_debuted(p, snapshot, cfg, appearances):
         return False
     schedule = signing_schedule(cfg, p.signing_team, snapshot.season)
     at = datetime.fromisoformat(p.signing_seen)
-    return schedule is not None and any(g.week in played and (kickoff_utc(g.gameday, g.gametime) or at) > at
+    now = now or datetime.now(UTC)
+    return schedule is not None and any(g.week in played and at < (kickoff_utc(g.gameday, g.gametime) or at) <= now
                                         for g in schedule.itertuples())
 
 
@@ -634,7 +640,7 @@ def attach(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
         # The judgment by stage gives way to what the logged sightings did.
         for stage, (rate, n) in fitted_stage_odds(path, odds_by, float(learn.get("prior_cases", 10)),
                                                   int(learn.get("min_cases", 5))).items():
-            if n >= int(learn.get("min_cases", 5)):
+            if stage != "signed" and n >= int(learn.get("min_cases", 5)):
                 odds_by[stage] = rate
     rostered = {p.player_id for t in snapshot.teams for p in t.roster}
     watch = [p for p in snapshot.all_players() if p.position in ("QB", "RB", "WR", "TE") and p.unsigned]
