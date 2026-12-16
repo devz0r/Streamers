@@ -57,7 +57,21 @@ def main(argv: list[str]) -> int:
         prior = float(fp.conf(cfg).get("season_weight_prior", 0.3))
         print(f"\n{prof}: log weeks {sorted(c.week.unique().tolist())}, games through week {last}; "
               f"weight today {today:.2f} (on {n_today} graded games), prior {prior:.2f}")
+        # Games this season before the logged week: few games is where our model has the least to go on
+        # (a rookie, a player back from a long absence), and where the outside view might deserve more.
+        played = pts
+        def games_before(d):
+            g = d[["nfl_id", "season", "week"]].merge(played[["nfl_id", "season", "week"]].rename(columns={"week": "w0"}),
+                                                     on=["nfl_id", "season"], how="left")
+            n = g[g.w0 < g.week].groupby(["nfl_id", "season", "week"]).size().rename("n_before")
+            return d.merge(n.reset_index(), on=["nfl_id", "season", "week"], how="left").fillna({"n_before": 0})
+        wk, ros = games_before(wk), games_before(ros)
+        sets = []
         for name, d in (("week's points", wk), ("rest-of-season points a game", ros)):
+            sets.append((name, d))
+            sets.append((f"{name}, players with 3 or fewer games this season", d[d.n_before <= 3]))
+            sets.append((f"{name}, players with 4+ games", d[d.n_before > 3]))
+        for name, d in sets:
             if d.empty or d.week.nunique() < 2:
                 print(f"  {name}: too few weeks ({d.week.nunique()})")
                 continue
