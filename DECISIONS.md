@@ -6573,3 +6573,60 @@ Should the FantasyPros consensus count for more where our model has little to go
 
 ### News reader: why a veteran was available, and his role (week 15)
 The shadow reader (`data/news_llm.py`) now also reads veterans the news has signed or close to it (`PlayerRow.signing_team`, set by `news.attach`; they were skipped as unsigned before), and for them reports `why_available` (injury, released, retired, suspension, contract, personal, not_stated) and `team_role` (starter, rotation, depth, practice_squad, not_stated) with the sentence it rests on. Only from the items given; "not_stated" when they say nothing, and a long wait is never read as a reason. Nothing reads it: the fields are logged beside the others (`news_llm_log.parquet`, with `signing`), and `scripts/grade_news_llm.py` prints, for signed veterans, how many played afterwards by reason and by role. They are to be compared with what the signing history says without any reading (where the team put him, the contract). Older cached answers (no new fields) are still valid and log as not applicable; no cache was invalidated. The reader decides nothing about a player's price until that comparison shows it adds to the landing spot and the contract.
+
+### Veteran signing rebuild and predeclared tests (week 15)
+
+Builder [9a190341](https://github.com/devz0r/Streamers/commit/9a190341c8dbebbd2fe0f7ded934b0d860d0ebb6)
+ran successfully on the work branch in [run 49785375529](https://github.com/devz0r/Streamers/actions/runs/49785375529).
+The storage redirect denied log access. The CSV here is from the identical builder run locally with fresh public
+nflreadpy 0.1.5 downloads, SHA256 `35772c5763e73e71fb35f960a58a1aa2c353c5ac871ab70dc0114c7b9971fdb4`.
+The runner bytes remain unverified. From a clean checkout with empty data/raw run
+`.venv/bin/python scripts/build_signing_history.py > build.log` and extract with
+`sed -n '/^=== CSV ===$/,/^=== END ===$/p' build.log | sed '1d;$d' > candidate.csv`.
+The feeds change over time. This snapshot has final scores through Dec 14, 2026 and rosters through week 15.
+
+All scheduled finals (2013–20 each 256, 2021 and 2023–25 each 272, 2022 271, 2026 208)
+had both clubs in all three regular-season feeds. All offensive skill snap rows mapped to player IDs.
+Count one franchise/week with a stat or offensive snap, including zero on a snap without stats, also
+for the prior four-game threshold. The last qualifying **earlier season** supplies prior PPR. This
+reconstruction found 652 candidates. Removing 176 same-franchise returns first, then 5 SUS, 2 PUP,
+7 NWT and 2 EXE left 460. The last on-roster team and last status can come from different rows.
+No other codes excluded. In particular the older TR* and RS* codes are not evidence of a suspension.
+The first weekly status is a proxy for landing. A later ACT week is an outcome. Weekly files may miss
+short spells or already reflect a promotion. 2016 has 70 DEV rows across 27 teams, just 19 skill rows,
+against 4,933 across 32 clubs in 2017. Its zero qualifying DEV signings cannot establish a real absence.
+
+PPR sums follow the player across teams. Wait and PTG use the original club's completed games.
+For 2026 only observed games count, so an interim PTG of zero does not settle a pending debut.
+For opportunity use the scheduled game count at signing (including the later cancelled 2022 BUF–CIN
+game), subtracting only games already completed. No date_signed in the OverTheCap feed, only a
+year, so all 460 minimum flags are unknown. Same-year camp deals cannot be distinguished.
+Reserve changes in the preceding three weeks versus the preceding three before those require six
+weeks of context. This is a need proxy, with no inference about starters. Lead share requires two
+prior games. Both exclude the signing week.
+
+**Protocol fixed before viewing scores.** Run `.venv/bin/python scripts/validate_signings.py` offline.
+Hold out each year 2016–25. Keep 2026 descriptive only. Include all clean prior-season cases, including
+nonpositive priors. Repeat scoring on the 6+ subset using the same fits as a diagnostic only. Score
+each distinct signing at k=0 and across all at-risk checkpoints with a planned game remaining
+(including k=0, equal total weight per signing). Stop at debut. For waits condition on a debut,
+score residual game counts with summed squared CDF error on 0–17 (RPS). Truncate waits to available
+games and put an empty tail at the last opportunity. Separate never-play mass. Compare the historical
+17-case curve (source years overlap) with training-fold empirical probabilities and wait distributions.
+Use Jeffreys smoothing on global play rates. Pool within elapsed k (use signing distribution if empty),
+then remaining opportunity (1–4, 5–9, 10+), then landing (ACT, DEV, other), then position within landing.
+Test elapsed detail by additionally splitting the landing and position cell by exact remaining games
+at each k. Shrink each child toward its parent with ten parent cases fixed in advance, estimating
+all rates and effective weights from the training fold. Use the same folds for PPG among players,
+prior alone versus training median, then shrunk group medians. Combined PTG at signing is predicted
+PPG times play probability times expected fraction of games from debut on, assuming uninterrupted
+play after debut. Compare each complete combination to historical odds and waits with prior PPR.
+Add minimum, positive need and lead share ≥60% separately within landing versus landing alone.
+Missing features inherit the parent prediction. No reason/role history or comparable live season
+value series exists here. No retrospective cap or multiplier to live season value is eligible.
+
+Primary metrics are play log loss (clip to [0.000001,0.999999] only for logs), RPS and MAE.
+Show Brier too. Include every season with paired observations, even sparse ones. Require a lower
+overall loss and at most one worse year against each relevant simpler comparator, improvements in
+multiple exposed years, sufficient support and a credible live input. Ties and unexposed years
+give no wins. Flag within-year contrasts with either side below five. Report counts before scores.
