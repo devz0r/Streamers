@@ -8341,3 +8341,99 @@ PY
     .venv/bin/python scripts/score_kickoff.py /workspace/grade-"$profile"-202[2-5].csv
 done
 ```
+
+### Conditional waiver queues under rolling priority
+
+**Decision.** Keep the current recommendations in both formats. Ship the separate confirmation fix. In the second 2022 Yahoo draft the independent simulation changed the eight cheapest cuts, leaving a shortlisted pickup without a legal single in that pool. The comparison raised a KeyError. If this happens, retain the original legal single's drop and reprice it on the independent simulation. Use the existing second-pass choice whenever available. The regression test forces this loss of a pairing. Rerunning all 16 Yahoo 2022 drafts completed with the fix. The other seven batches completed without triggering that path.
+
+**Protocol.** The [experiment](https://github.com/devz0r/Streamers/tree/0ed2863deb21144610b4ceda54ec7e8db1e30315) uses 16 seeded drafts per format and year from 2022 through 2025, one manager and one intervention per draft. The seed is 1000 times the year plus i from 1 to 16. Manager i modulo league size acts in week 3, 6, 9 or 12 by i modulo four. Replay identical drafts up to that week. Vary the list, then play through Week 17 with the resulting rosters and priority. Score real player results with each format's rules. Compare titles first, requiring more overall, gains in multiple seasons, at most one worse season and no decline in total regular-season wins. Compare with the incumbent and the best screened single. Keep year and format separate. Drafts share NFL outcomes, so a handful of flips is weak evidence.
+
+* **incumbent** takes the highest-gain confirmed plan, otherwise the strongest ordinary confirmed claim or no move. Use the existing title engine with 1,200 seasons, candidate setting 8, two drops per target and five shortlisted moves. This represents a decision from the recommendations, with a smaller search budget than production.
+* **single** chooses at most one claim or holds. **candidate** optimizes up to three ordered requests. Search up to five distinct adds and three cuts drawn from the incumbent, shortlisted moves and inexpensive drops. Reusing a cut creates a fallback. Check each reachable intermediate roster for minimums and limits. Immediate adds go first without spending priority. For contested claims, use the chance a rival ahead wants the player until the first success, then the chance any rival does. Price all branches on common simulated seasons. Charge the existing priority cost once on branches that spend it.
+* **chosen** switches only if the selected list beats the incumbent and holding on fresh simulations, and also beats the single when submitting multiple requests. Require at least 0.002 in objective units and two paired standard errors. Keep the shortlist fixed for this test, with a new seed offset by 100003. Require a nonnegative edge over the incumbent when one common draw determines interest in all targets instead of independent draws.
+* Across all three alternatives, keep the incumbent on unsupported decisions, including an incumbent with an invalid partial roster. Include those drafts in totals. This explains multi-request lists in the single column. Supported drafts by year were 11/10/12/13 ESPN and 8/11/12/8 Yahoo. All 43 unsupported cases had three incumbent requests. For each policy, changed lists and title gains/losses are paired against the incumbent. Points and wins cover the regular season. Ties count half.
+
+**Replay assumptions.** Use the public league replay's weekly projections, scoring, draft and playoff formats (10 teams ESPN, 14 Yahoo). Start in reverse draft order. Cover lineup holes first without spending priority. Treat all remaining pickups as contested in the decision week. At their turn rivals seek one upgrade of at least 1.5 season points per game, taking the best remaining player if possible while protecting projected starters. Misses preserve priority and immediately advance to the next request. A win goes to the back. All teams use the rival rule in other weeks. Include QB, RB, WR and TE. Omit trades, IR moves, kickers and defenses. A failed list cannot be reconstructed from successful transactions. The replay uses simulated demand and the existing fallback interest model because historical ownership and losing requests are unavailable. Weekly status information and closing lines can postdate the waiver deadline. Treat this as a paired stress test. The actual pickup rates below describe these simulated rivals only.
+
+**ESPN**
+
+| Season | Policy | Drafts | Changed | Wins | Points | Playoffs | Titles | Titles gained | Titles lost |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2022 | incumbent | 16 | 0 | 115 | 21266.64 | 10 | 2 | 0 | 0 |
+| 2022 | single | 16 | 10 | 111 | 21415.58 | 11 | 0 | 0 | 2 |
+| 2022 | candidate | 16 | 11 | 109 | 21361.08 | 10 | 0 | 0 | 2 |
+| 2022 | chosen | 16 | 3 | 114 | 21309.16 | 10 | 2 | 0 | 0 |
+| 2023 | incumbent | 16 | 0 | 115 | 22439.26 | 10 | 2 | 0 | 0 |
+| 2023 | single | 16 | 10 | 109 | 22356.46 | 9 | 0 | 0 | 2 |
+| 2023 | candidate | 16 | 10 | 114 | 22551.44 | 10 | 0 | 0 | 2 |
+| 2023 | chosen | 16 | 2 | 112 | 22422.00 | 9 | 2 | 0 | 0 |
+| 2024 | incumbent | 16 | 0 | 128 | 22762.54 | 10 | 2 | 0 | 0 |
+| 2024 | single | 16 | 12 | 133 | 22559.14 | 12 | 2 | 1 | 1 |
+| 2024 | candidate | 16 | 12 | 129 | 22745.96 | 11 | 2 | 1 | 1 |
+| 2024 | chosen | 16 | 2 | 129 | 22787.74 | 11 | 2 | 0 | 0 |
+| 2025 | incumbent | 16 | 0 | 126 | 22701.16 | 11 | 2 | 0 | 0 |
+| 2025 | single | 16 | 12 | 122 | 22271.10 | 12 | 2 | 0 | 0 |
+| 2025 | candidate | 16 | 13 | 124 | 22539.06 | 12 | 2 | 0 | 0 |
+| 2025 | chosen | 16 | 3 | 124 | 22685.96 | 11 | 2 | 0 | 0 |
+| Total | incumbent | 64 | 0 | 484 | 89169.60 | 41 | 8 | 0 | 0 |
+| Total | single | 64 | 44 | 475 | 88602.28 | 44 | 4 | 1 | 5 |
+| Total | candidate | 64 | 46 | 476 | 89197.54 | 43 | 4 | 1 | 5 |
+| Total | chosen | 64 | 10 | 479 | 89204.86 | 41 | 8 | 0 | 0 |
+
+| Policy | Lists | Requests | First missed | Landed | Backups | Backup landed | Priced lists | Expected any | Actual any |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| incumbent | 55 | 151 | 21 | 106 | 0 | 0 | 37 | 59.9% | 94.6% |
+| single | 64 | 100 | 21 | 63 | 0 | 0 | 46 | 50.5% | 78.3% |
+| candidate | 64 | 192 | 24 | 130 | 20 | 5 | 46 | 73.6% | 100.0% |
+| chosen | 58 | 168 | 23 | 118 | 4 | 1 | 40 | 65.5% | 100.0% |
+
+**Yahoo**
+
+| Season | Policy | Drafts | Changed | Wins | Points | Playoffs | Titles | Titles gained | Titles lost |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2022 | incumbent | 16 | 0 | 137 | 23923.62 | 13 | 3 | 0 | 0 |
+| 2022 | single | 16 | 7 | 127 | 23339.54 | 11 | 3 | 1 | 1 |
+| 2022 | candidate | 16 | 8 | 134 | 23780.92 | 12 | 4 | 2 | 1 |
+| 2022 | chosen | 16 | 1 | 137 | 23860.52 | 13 | 3 | 0 | 0 |
+| 2023 | incumbent | 16 | 0 | 99 | 22236.56 | 3 | 0 | 0 | 0 |
+| 2023 | single | 16 | 10 | 95 | 21727.22 | 2 | 0 | 0 | 0 |
+| 2023 | candidate | 16 | 10 | 96 | 22301.50 | 1 | 0 | 0 | 0 |
+| 2023 | chosen | 16 | 1 | 99 | 22239.46 | 3 | 0 | 0 | 0 |
+| 2024 | incumbent | 16 | 0 | 132 | 25355.06 | 9 | 4 | 0 | 0 |
+| 2024 | single | 16 | 11 | 130 | 24952.76 | 9 | 4 | 1 | 1 |
+| 2024 | candidate | 16 | 11 | 129 | 25228.18 | 9 | 5 | 2 | 1 |
+| 2024 | chosen | 16 | 5 | 132 | 25466.98 | 10 | 5 | 1 | 0 |
+| 2025 | incumbent | 16 | 0 | 123 | 23515.48 | 9 | 1 | 0 | 0 |
+| 2025 | single | 16 | 8 | 123 | 23398.26 | 9 | 3 | 2 | 0 |
+| 2025 | candidate | 16 | 8 | 120 | 23435.88 | 8 | 1 | 0 | 0 |
+| 2025 | chosen | 16 | 1 | 124 | 23601.28 | 9 | 1 | 0 | 0 |
+| Total | incumbent | 64 | 0 | 491 | 95030.72 | 34 | 8 | 0 | 0 |
+| Total | single | 64 | 36 | 475 | 93417.78 | 31 | 10 | 4 | 2 |
+| Total | candidate | 64 | 37 | 479 | 94746.48 | 30 | 10 | 4 | 2 |
+| Total | chosen | 64 | 8 | 492 | 95168.24 | 35 | 9 | 1 | 0 |
+
+| Policy | Lists | Requests | First missed | Landed | Backups | Backup landed | Priced lists | Expected any | Actual any |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| incumbent | 62 | 178 | 11 | 142 | 0 | 0 | 37 | 49.5% | 97.3% |
+| single | 63 | 113 | 11 | 88 | 0 | 0 | 38 | 30.7% | 84.2% |
+| candidate | 63 | 188 | 13 | 139 | 20 | 4 | 38 | 56.0% | 100.0% |
+| chosen | 63 | 183 | 12 | 143 | 4 | 0 | 38 | 51.0% | 97.4% |
+
+Lists count drafts submitting a request. Landed counts pickups. Backups count requests reusing an earlier cut. Backup landed counts drafts acquiring one of those backups. The last two columns compare the mean chance of at least one pickup with the replayed frequency for supported, nonempty lists.
+
+**Interpretation.** The screened queues changed 10 ESPN decisions, tying on titles in all four years and losing five wins overall. They changed eight Yahoo decisions, adding a win and a title overall, with the only extra title in 2024. They fell one title short of the Yahoo single policy. All 18 changes were three-request lists. Only one of their eight backup requests landed. The unscreened optimizer lost four ESPN titles and eight wins. It added two Yahoo titles but lost three wins in every season. Neither the single nor either queue policy clears the rule against the incumbent.
+
+On changed lists priced for titles, the mean fresh priority-adjusted edge of candidate over incumbent was +0.374 percentage points ESPN (46) and +0.140 Yahoo (35). Two additional supported Yahoo drafts used the engine's remaining-wins objective. A common interest draw produced negative edges for 14 ESPN and nine Yahoo title lists, including four of 36 and six of 29 respectively with positive independent edges. Expected pickup chances fell well below realized chances against these rivals. Before another test, collect timestamped requests, outcomes and priority where available, and validate demand and joint pickup chances. Avoid fitting to these four seasons.
+
+**Reproduction.** Use the linked experiment commit with Python 3.11 and the same public history and weekly cache generation as “Reconsidering starters at kickoff” above. Use only trusted local caches. The original run reused the ESPN and Yahoo caches named there. With the generated kickoff caches run
+
+```bash
+export STREAMER_CREDIT_FREE=1 OPENBLAS_NUM_THREADS=1
+for profile in espn yahoo; do
+    for season in 2022 2023 2024 2025; do
+        .venv/bin/python scripts/grade_claims.py "$profile" "/workspace/kickoff-$profile.pkl" "$season" \
+            "/workspace/claims-$profile-$season.csv" --leagues 16 --sims 1200
+    done
+    .venv/bin/python scripts/score_claims.py /workspace/claims-"$profile"-202[2-5].csv
+done
+```

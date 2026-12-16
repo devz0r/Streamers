@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Waiver replay, 16 December 2026
+
+See “Conditional waiver queues under rolling priority” in DECISIONS.md for the 128 paired drafts,
+tables and commands. Keep the existing policy. The independent confirmation fix is on main.
+The queue experiment is on conditional-waivers at 0ed2863d. Neither format cleared the title
+and regular-season win requirements. The replay's simulated rivals surrendered too many pickups
+relative to the estimated probabilities. Check real request outcomes and priority before revisiting.
+
+The signing note below predates the current weekly landing model. See “Practice-squad signings
+priced from the practice-squad history” in DECISIONS.md. The 8/12 and 1/6 figures below are
+legacy fallback values. Use the latest derived signing values and treat missing rows as unknown.
+
 ## Signing update, 16 December 2026, before refresh
 
 This update supersedes sections 1 and 4 below. Do not redo the old fit or use its illustrative card numbers.
