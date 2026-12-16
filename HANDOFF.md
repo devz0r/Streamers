@@ -556,3 +556,7 @@ switch.
 | shadow mode | Logged and graded, read by nothing |
 | strong lean | Our chance at least 15 points above the books' |
 | forward | Bets flagged from 25 November on, after the rule was found |
+
+## Replacement scoring experiment
+
+The independent replacement scoring candidate is deferred after a paired ESPN replay. See DECISIONS.md, “Independent replacement scoring experiment”, for per-season results and commands. The candidate passed the full suite, but playoff Brier worsened overall and in three of four seasons. The incumbent remains in place. A local experimental patch is at `/workspace/replacement-scoring.patch` and the generated caches and replay outputs are under `/workspace/replacement-*`. These workspace artifacts may not persist. Future work should test a larger, independently sampled replay, both league formats, and a player-identity-aware treatment before adoption.

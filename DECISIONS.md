@@ -8206,3 +8206,26 @@ Joe Mixon, on Seattle's practice squad, was a "claim now" on Yahoo's Hub at +0.3
 The forward check is `results/signing_status_log.parquet` ("Signing roster status, logged at the time"): whether these listings, read when published, predict debuts as the history said.
 
 A claim on a signing also needs a clearer edge now: `title_moves.claim_bar` asks one point of title odds (`SIGNING_MIN_GAIN`, judgment) besides twice the simulation's noise, since a signing's price rests on a thin history the noise does not measure. Below it the move is a lean.
+
+### Independent replacement scoring experiment
+
+A candidate gave each team and repeated starting-slot instance its own stable replacement score draw, keeping the same draw across paired roster comparisons. The current model uses the same score noise for each team filling the same slot. Distinct replacements should not be perfectly correlated, although different slots can sometimes represent the same real player, so independence is also an approximation.
+
+A paired ESPN replay used eight leagues per season, 2,000 simulations, the same walk-forward weekly projections and freshly generated D/ST and kicker projections. Each season has 400 team checkpoints from 80 distinct teams. Brier scores are lower-is-better.
+
+| Season | Playoffs current | Playoffs candidate | Title current | Title candidate |
+|---|---:|---:|---:|---:|
+| 2022 | 0.161585 | 0.161090 | 0.085729 | 0.085510 |
+| 2023 | 0.155895 | 0.155965 | 0.088729 | 0.088836 |
+| 2024 | 0.190324 | 0.191064 | 0.084097 | 0.083906 |
+| 2025 | 0.156232 | 0.156740 | 0.089300 | 0.088937 |
+| Overall | 0.166009 | 0.166214 | 0.086964 | 0.086797 |
+
+The title score improved overall and in three seasons, but playoff calibration deteriorated overall and in three seasons. The sample is small and repeated checkpoints are not independent. Defer the candidate and retain the incumbent. The candidate passed the full test suite and a focused test of independence and stable paired draws. The cached walk-forward file at `data/backtest/dstk_walkforward.parquet` lacks the floor and ceiling fields required by this grader, so rebuild units using the command below rather than using that file.
+
+Reproduce both arms using the same weekly and unit caches, running the first command with the candidate patch applied and the second with the incumbent. Use separate output directories and compare `odds.parquet` by season. The candidate patch and outputs for this exploratory run are local workspace artifacts and are not part of the published model.
+
+```sh
+STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py --leagues 8 --sims 2000 --weekly /workspace/replacement-weekly.pkl --units /workspace/replacement-units.parquet --out /workspace/replacement-candidate
+STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py --leagues 8 --sims 2000 --weekly /workspace/replacement-weekly.pkl --units /workspace/replacement-units.parquet --out /workspace/replacement-baseline
+```
