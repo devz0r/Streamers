@@ -8190,3 +8190,6 @@ use all prior complete seasons at that landing, averaging PPG equally across deb
 reason or role text needs supporting language from a matching report. Recent work is described
 as usage, without inferring a starter's absence. The refresh writes public derived figures to
 `results/<profile>/signing_values.json` for verification without rounding the page back into odds.
+
+### Signing clock: a resolved talks sighting counts (week 15)
+The signing log keyed by club (previous entry) started Brandon Aiyuk's and Kendre Miller's clocks on 16 Dec, the first "signed" row for Washington and Dallas, though their talks sightings had resolved onto those clubs on 25 Nov and 11 Nov (the log saw them on the club then). Both were priced as fresh signings (76% to play, 31% of fantasy weeks). `news.signed_dates` now takes a talks or close sighting that resolved onto a club as the first time he was seen signed there, when it is earlier than the club's "signed" row, within the window, not across a signing with another club in between, and not for an explicit repeat spell (`tests/test_news.py`). Mixon is unaffected (his first sighting was already a "signed" row).

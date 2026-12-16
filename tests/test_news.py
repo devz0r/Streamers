@@ -360,3 +360,49 @@ def test_a_known_signed_stage_does_not_require_another_platform_confirmation(tmp
     path = tmp_path / "signing_log.parquet"
     news.record_signings(path, [("A Vet", "RB", "signed", "SEA")], {}, NOW)
     assert news._read_log(path).iloc[0].signed == 1
+
+
+def test_a_talks_sighting_resolved_onto_a_club_starts_that_clubs_signing_clock(tmp_path):
+    """Brandon Aiyuk: talks resolved onto Washington on 25 Nov, but his first
+    "signed" row for Washington was logged on 16 Dec; the clock starts on 25 Nov."""
+    from datetime import timedelta
+
+    import pandas as pd
+
+    path = tmp_path / "log.parquet"
+    talks_at, resolved_at = NOW, NOW + timedelta(days=1)
+    signed_at = NOW + timedelta(days=21)
+    pd.DataFrame([
+        dict(name="Brandon Aiyuk", position="WR", stage="signed", team="SF", season=2026.0,
+             seen=(NOW - timedelta(days=1)).isoformat(), signed=1.0, signed_team="SF",
+             resolved=(NOW - timedelta(days=1)).isoformat()),
+        dict(name="Brandon Aiyuk", position="WR", stage="talks", team="", season=2026.0, seen=talks_at.isoformat(),
+             signed=1.0, signed_team="WAS", resolved=resolved_at.isoformat()),
+        dict(name="Brandon Aiyuk", position="WR", stage="signed", team="WAS", season=2026.0,
+             seen=signed_at.isoformat(), signed=1.0, signed_team="WAS", resolved=signed_at.isoformat()),
+    ]).to_parquet(path)
+    key = news.signing_key("Brandon Aiyuk", "WR", "signed", "WAS", 2026)
+    got = news.signed_dates(path, signed_at)
+    assert got[key] == resolved_at
+    assert news.signing_key("Brandon Aiyuk", "WR", "signed", "SF", 2026) not in got   # the club he left
+
+
+def test_a_resolution_never_reaches_back_across_another_clubs_signing(tmp_path):
+    from datetime import timedelta
+
+    import pandas as pd
+
+    path = tmp_path / "log.parquet"
+    rows = [
+        dict(name="A Vet", position="RB", stage="talks", team="", season=2026.0, seen=NOW.isoformat(),
+             signed=1.0, signed_team="DAL", resolved=(NOW + timedelta(days=1)).isoformat()),
+        dict(name="A Vet", position="RB", stage="signed", team="NO", season=2026.0,
+             seen=(NOW + timedelta(days=5)).isoformat(), signed=1.0, signed_team="NO",
+             resolved=(NOW + timedelta(days=5)).isoformat()),
+        dict(name="A Vet", position="RB", stage="signed", team="DAL", season=2026.0,
+             seen=(NOW + timedelta(days=20)).isoformat(), signed=1.0, signed_team="DAL",
+             resolved=(NOW + timedelta(days=20)).isoformat()),
+    ]
+    pd.DataFrame(rows).to_parquet(path)
+    key = news.signing_key("A Vet", "RB", "signed", "DAL", 2026)
+    assert news.signed_dates(path, NOW + timedelta(days=20))[key] == NOW + timedelta(days=20)

@@ -490,14 +490,40 @@ def record_signings(path, sightings: list[tuple[str, str, str, str | None]], on_
 
 def signed_dates(path, now: datetime, days: float = 150.0) -> dict[tuple, datetime]:
     """First sighting of each current signing spell, never a future row."""
+    import pandas as pd
+
+    d = _read_log(path)
+    events = list(_events(d))
     out = {}
-    for key, at in _events(_read_log(path)):
+    for key, at in events:
         if key[2] == "signed" and key[3] and timedelta(0) <= now - at <= timedelta(days=days):
             # A club left for a later signing is no longer a current spell.
             for old in list(out):
                 if old[:3] == key[:3] and old[4] == key[4] and old != key:
                     del out[old]
             out[key] = at
+    # A talks or close sighting that resolved onto a club is the first time he was seen
+    # signed there, often weeks before a "signed" sighting for that club: Brandon Aiyuk's
+    # talks resolved onto Washington on 25 Nov and Kendre Miller's onto Dallas on 11 Nov,
+    # while their "signed" rows were first logged on 16 Dec, which restarted both clocks.
+    if d.empty or "resolved" not in d:
+        return out
+    signed_rows = {k for k, _at in events if k[2] == "signed"}
+    repeats = {k for k in signed_rows if sum(e == k for e, _at in events) > 1}
+    for r in d[d.stage.isin(["talks", "close"])].itertuples():
+        if not (r.signed == 1.0 and isinstance(r.signed_team, str) and r.signed_team and r.resolved):
+            continue
+        at = pd.to_datetime(r.resolved, format="mixed", utc=True, errors="coerce")
+        if pd.isna(at):
+            continue
+        at = at.to_pydatetime()
+        key = signing_key(r.name, r.position, "signed", r.signed_team, r.season)
+        if key not in out or key in repeats or not (at < out[key] and now - at <= timedelta(days=days)):
+            continue
+        # Not across a signing with another club in between.
+        if any(k[:3] == key[:3] and k[4] == key[4] and k[3] != key[3] and at < t < out[key] for k, t in events):
+            continue
+        out[key] = at
     return out
 
 
