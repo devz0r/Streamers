@@ -1,0 +1,528 @@
+# HANDOFF: streamer
+
+For an AI coding agent picking this repository up mid-season. Written Wednesday 16 December 2026 (NFL week 15) at
+the end of a long working session with the owner. It holds what the code and DECISIONS.md do not: the working
+rules agreed in conversation, the state of the work in progress, what failed, and what is known to be wrong.
+
+Read this file first, then README.md (what the page does). After that, read the DECISIONS.md entries named here.
+DECISIONS.md is about 6,600 lines with the newest entries at the end: search its headings rather than reading it
+through.
+
+---
+
+## 1. The task
+
+The work in progress is **pricing veterans who sign with an NFL team mid-season**. Joe Mixon is the case that
+started it (section 4.1). A six-step plan was agreed with the owner; four steps are done:
+
+| # | Step | State |
+|---|---|---|
+| 1 | Signed veterans who have not played yet stay priced as signings until they play; each week without a debut counts against them | Done (commit `a11bd97`). Has a bug: section 4.6 |
+| 2 | More weight on outside projections (the FantasyPros consensus) for players with few games this season | Tested; failed the held-out test; no change |
+| 3 | Build a history of every in-season veteran signing, 2016-2026 | Done: `data/signing_history.csv`. Needs cleaning: section 4.4 |
+| 4 | News reader logs why a signed veteran was available and his role (shadow mode) | Done (commit `4b5c89f`) |
+| **5** | **Fit what holds up from the history, held out by season, and wire it into the pricing** | **To do: section 4.5** |
+| **6** | **The player-card note for a signing** | **To do, after 5: section 4.7** |
+
+Steps 5 and 6 are what this handoff was written for. The owner's main worry for step 5 is overfitting: there are
+about 100 usable cases and many tempting splits. A wrong fit changes every recommendation that involves these
+players, so ship only what passes the validation rule (section 2). If the owner hands you something else,
+section 5 lists the other open work.
+
+---
+
+## 2. Rules that are not negotiable
+
+These were set by the owner over many sessions. Most are not written anywhere else.
+
+1. **Secrets.** Never ask for, accept, paste, echo or log an API key, token or cookie. They live in GitHub
+   Actions secrets or a gitignored `.env`. The names:
+   - `ODDS_API_KEY`
+   - `ESPN_LEAGUE_ID`, `ESPN_S2`, `ESPN_SWID`, `ESPN_TEAM_ID`
+   - `YAHOO_COOKIE`, `YAHOO_LEAGUE_ID`, `YAHOO_TEAM_ID`, and `YAHOO_CLIENT_ID`/`_SECRET`/`REFRESH_TOKEN`
+   - `FANTASYPROS_API_KEY`, `SPORTSGAMEODDS_API_KEY`, `ANTHROPIC_API_KEY`, `SLEEPER_SEED`
+
+   If one is needed, tell the owner which secret to set.
+2. **The repository and the workflow logs are public.** Scripts and probes print no secrets, and only aggregates
+   or public data. Issues and commits contain no secret values. Nothing about the owner personally goes in any
+   file.
+3. **FantasyPros.** Their data stays on the runner (`data/raw/fantasypros/`, gitignored). It is never displayed
+   raw: only analysis derived from it appears, credited. It is never committed, and its text is never sent to the
+   language model. The news reader reads ESPN's player feed only.
+4. **Validation.** A model change ships only if, held out, it is better overall and worse in at most one season.
+   "Held out" means by season; by week when only this season's logs exist. Otherwise there are three options:
+   - no change;
+   - shadow mode (log it and grade it as results come in);
+   - a judgment parameter in `config.yaml`, clearly labelled as judgment, that learns from logged outcomes (like
+     the signing stage odds).
+
+   Every decision, adopted or not, gets a DECISIONS.md entry with the numbers.
+5. **Betting.** Recommend only +EV bets. "Strong leans" stay a trial until the forward sample (section 5) is in.
+6. **Before every push**, run the full suite and confirm exit 0:
+   `timeout 900 .venv/bin/python -m pytest -q -p no:warnings -n 4` (`-n 2` when the machine is busy).
+7. **Pushing.** The owner wants verified work on `main`, because GitHub Pages builds from main. The session branch
+   is updated too:
+
+   ```
+   git fetch -q origin main && git rebase -q origin/main && git push -q origin HEAD:main \
+     && git push -q --force-with-lease origin HEAD:<your session branch>
+   ```
+
+   - Stash and pop if unstaged changes block the rebase.
+   - Unverified or risky code goes to the session branch only.
+   - After a change that affects the page, dispatch a refresh (section 3).
+   - This permission to push to main was given in conversation. If your environment's branch instructions say
+     otherwise, ask the owner.
+8. **No pull requests** unless the owner asks.
+9. **No model names or model identifiers** in commits (other than any required trailer), code, comments, docs or
+   PRs.
+10. **Times in ET** when talking to the owner.
+11. **Subagents** only when they would do the job well and cost less overall. Say when you use one.
+
+### Working with the owner
+
+- Answer the question asked, directly and briefly. When asked a question, answer it; do not act instead.
+- "Do X" means: implement it, test it, push it, refresh the page, then report in a few lines what changed and
+  what it means for their team.
+- The owner pastes tables from the live page. Trust those over anything in the container (section 3).
+- They notice when the same player-week shows two different numbers on two tabs. Keep one number per
+  player-week across the page.
+- Before giving lineup or waiver advice, think through the real-world timing:
+  - a lineup slot locks at that player's kickoff;
+  - official inactives come out about 90 minutes before kickoff;
+  - waivers process Wednesday around 4 AM ET;
+  - Yahoo lets you drop a bench player after his game starts.
+- If something cannot be done well, say so plainly rather than half-doing it.
+- Model and effort recommendations: only when asked. Then give one table with the order of the steps and a model
+  and effort for each, and no commentary about saving usage (the owner rejected that).
+- They read in the Claude app, sometimes on a phone. Put any file they should read inside the repository.
+
+---
+
+## 3. Environment and tooling
+
+### The cloud container
+
+- **Python:** `.venv/bin/python` (3.11). In a fresh container:
+  `python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pip install -e .`
+- **Reachable:** the GitHub REST API through `gh api`, and PyPI.
+  - GitHub GraphQL is refused, so `gh pr`, `gh issue`, `gh run` and `gh release` fail. Use `gh api` REST only.
+- **Not reachable:** Sleeper's API, Open-Meteo, ESPN, Yahoo, the live page, and GitHub's artifact storage. The
+  Pages artifact cannot be downloaded here.
+- **nflverse downloads are unreliable** from here. The contracts table loaded in a local test; `ff_playerids`
+  did not. Run anything that needs nflverse data on the runner.
+- **Gitignored data:** `data/raw/*.parquet` (the nflverse caches), so a fresh clone has none of it. The signing
+  history is committed as `data/signing_history.csv`. Tests are offline: autouse fixtures in `tests/conftest.py`
+  block nflverse and schedule fetches. Use the `cfg` and `tmp_cfg` fixtures.
+- **Stale local page files:** `docs/index.html`, `docs/latest.json` and `docs/views/` are not committed; Actions
+  builds and deploys them. Any copy in a container is a stale local build, so never read the live page from it.
+  To see live numbers, use one of these instead:
+  - the `results/` logs the workflow commits;
+  - `data/leagues/<profile>/week_N.json`: league snapshots, with no projections in them;
+  - the run logs, e.g. `espn news: Joe Mixon: signed with SEA, 76% to play this season, ...`;
+  - or ask the owner.
+- **Offline builds** write into the real `results/`, `docs/` and `data/`. Afterwards run
+  `git checkout -- results docs data && git clean -fdq results docs data`.
+
+### Workflows (`.github/workflows/`)
+
+| Workflow | What it does | Notes |
+|---|---|---|
+| `weekly.yml` | Builds the page | Schedules (UTC): Tue/Wed 07:17 (score the week and publish); Sun 08:17; a refresh every 2 hours at :41 and hourly on Sundays 13-21 at :11; waivers Wed 07:47 and 09:47; night-game inactives 22:55/23:55 Sun/Mon/Thu. Manual input `job`: `refresh` (spends no Odds API credits; the one to use), `both`/`update`/`publish` (spend credits), probes, fits (`consensus-fit`, `sleeper-fit`, `wind-fit`, `weather-skill`, `dstk-*`), `golden` (compares the page between two refs). Concurrency group `weekly` (queued, never cancelled). It commits results to main as "weekly: refresh rankings (...)", so **main moves every couple of hours**; always rebase before pushing. |
+| `runner-script.yml` | Runs `scripts/<script>.py` on the runner | Read-only token, so outputs must be printed. 90-minute timeout. Its own concurrency group. |
+| `sleeper-analysis.yml` | Runs `scripts/<script>.py archive/sleeper` against the Sleeper archive release | Default tag `sleeper-archive-20261205-47459039297`. 120-minute timeout. |
+| `sleeper-archive.yml` | The crawl | Uses the `SLEEPER_SEED` secret. |
+| `odds-check.yml` | | Not touched recently. |
+
+### Commands
+
+```bash
+# refresh the page (no credits)
+gh api repos/devz0r/Streamers/actions/workflows/weekly.yml/dispatches -X POST -f ref=main -f 'inputs[job]=refresh'
+# run a script on the runner
+gh api repos/devz0r/Streamers/actions/workflows/runner-script.yml/dispatches -X POST -f ref=main -f 'inputs[script]=build_signing_history'
+# latest run id of a workflow
+gh api "repos/devz0r/Streamers/actions/workflows/runner-script.yml/runs?per_page=1" --jq '.workflow_runs[0].id'
+# wait (run in the background; background commands stop at 2 hours, so re-arm; foreground sleep is blocked)
+until s=$(gh api repos/devz0r/Streamers/actions/runs/$RUN --jq .status) && [ "$s" = completed ]; do sleep 60; done
+# the log, timestamps stripped
+J=$(gh api repos/devz0r/Streamers/actions/runs/$RUN/jobs --jq '.jobs[0].id')
+gh api repos/devz0r/Streamers/actions/jobs/$J/logs | sed -E 's/^[0-9TZ:.-]+ //' > run.log
+# a table printed between markers (how data/signing_history.csv was made)
+sed -n '/=== CSV ===/,/=== END ===/p' run.log | sed '1d;$d' > data/signing_history.csv
+# a release asset (the Sleeper archive zip)
+gh api -H "Accept: application/octet-stream" repos/devz0r/Streamers/releases/assets/835232259 > sleeper.zip
+```
+
+Artifacts cannot be fetched from here. Getting data back from the runner works only by printing it to the log;
+only public data, and aggregates for anything licensed.
+
+---
+
+## 4. The signing work in detail
+
+### 4.1 Why
+
+**Mixon's situation:**
+- He last played in 2024, averaging 17.2 PPR a game for Houston.
+- He was unsigned through 2025 and most of 2026, and signed with Seattle on Tuesday 9 December 2026.
+- Seattle already has Zach Charbonnet (15, 23 and 18 carries in weeks 12-14) and Emanuel Wilson (14 and 10).
+- Yahoo lists Mixon "NA" (not active) on SEA; ESPN lists no team. Probably practice squad; not verified.
+
+**What the page showed:** about 12.3 a game for him. That is his value *when he plays*, and the owner read it as
+far too high.
+
+**The owner's point:** the reason a player went unsigned matters, and it varies:
+- a has-been joining a desperate team or one that needs depth;
+- a return from retirement that works, or one that does not;
+- an injury (fans say his foot was badly damaged);
+- he no longer has it;
+- personality;
+- the contract.
+
+**The agreed approach:**
+1. Measure the league's verdict, which shows up in data: time unsigned, how he left, practice squad or active
+   roster, contract, team need.
+2. Fit only what holds up.
+3. Have the news reader collect the stated reason and role, in shadow mode.
+4. Say it on the player card.
+
+### 4.2 How a signing is priced today
+
+The fields, in `league/model.py` on `PlayerRow`:
+
+| Field | Meaning |
+|---|---|
+| `unsigned` | No team, or a not-on-roster status (Yahoo "NA") |
+| `signing_team` | The team he signed with |
+| `signing_odds` | His chance of playing this season |
+| `signing_wait` | Weeks before he could sign |
+| `signing_weeks` | New: weeks since he signed without a game |
+| `signing_share` | Expected share of the remaining weeks he plays |
+| `news` | The news line behind it |
+
+The pipeline order is in `publish.py` around lines 960-1030:
+`news.attach` → `news_llm.shadow` → `projections.project_snapshot` → blends → season simulation → title engine.
+
+1. **`data/news.py` `attach`** resets every signing field, then:
+   - watches unsigned QB/RB/WR/TE who are on a fantasy roster, 2%+ owned, or trending on Sleeper;
+   - reads ESPN's news for the furthest stage reached (signed / close / talks), and Sleeper's database (a team plus
+     status "Active" counts as signed);
+   - sets `odds = stage_odds[stage]` (config `roster.free_agent_news`; learned from `results/signing_log.parquet`
+     once 5 sightings per stage resolve) `× after_signing(weeks since the first "signed" sighting)[0]`;
+   - sets `share = expected_share(odds, lag, weeks_left, since)`;
+   - logs each sighting (first per name and stage) to `results/signing_log.parquet`.
+2. **`roster/projections.py` `project_snapshot`:**
+   - A player whose last game was more than `long_gone_weeks` (18) ago gets 0, unless he is a signing.
+   - A signing gets the model's history-based value as `ros_value` ("when he plays") and 0 this week.
+   - His first signal is rewritten to "news ...; priced at X a game for TEAM when he plays, Y% to play this season,
+     about Z% of the rest of it" (the "Not on a roster yet" block, about line 1916).
+   - **New:** a player the platform lists on a *new* team gets the same signing price when all of these hold (the
+     block right after `signing = ...`, about line 1700):
+     - more than 18 weeks since his last game;
+     - no platform projection;
+     - no injury tag;
+     - a "signed" sighting in the log within 150 days.
+
+     If the platform projects him, the ordinary path applies: the platform's number becomes his season value, or
+     the model's when the platform is near his history.
+3. **`roster/futures.py` `_initial_absence`:** a signing plays only with probability `signing_odds`. His debut comes
+   after `signing_wait` plus a draw from the conditional debut wait (`after_signing(signing_weeks)[1]`), and never
+   this week.
+4. **`roster/waivers.py` `_ros`:** the ranking value is `ros_value × signing_share`.
+5. **`roster/consensus.py` `_clean`:** signings are left out of the consensus blend and log (no team or not
+   active), so FantasyPros never moves them.
+
+**The constants** (`futures.py`):
+- `PLAYS_AFTER_SIGNING = 13/17`
+- `DEBUT_WAIT = (5,3,0,0,1,0,1,2,0,1)`: weeks after signing to the first game, as counts
+- `NEVER_AFTER_SIGNING = 4`
+
+They come from 17 fantasy-relevant veterans signed in season, 2022-2025 (DECISIONS: "Free agents the news has
+close to signing"). `after_signing(k)` keeps only those still waiting k weeks on: 13/17, 8/12, 5/9, 5/9, 5/9, 4/8,
+4/8, 3/7, 1/5, 1/5, then 0.
+
+**Mixon right now** (07:46 UTC 16 Dec run, both leagues): "signed with SEA, 76% to play this season, 41% of the
+rest of it", with a value of 12.33 when he plays. It is 76% rather than the intended 67% because of bug 1 in
+section 4.6.
+
+### 4.3 The news reader's new fields (shadow)
+
+`data/news_llm.py` reads the ESPN player feed with a language model and logs a structured answer. It now:
+- also reads players with `signing_team` set;
+- adds three fields:
+  - `why_available`: injury, released, retired, suspension, contract, personal, not_stated, or not_applicable;
+  - `team_role`: starter, rotation, depth, practice_squad, or not_stated;
+  - `role_evidence`: the sentence the answer rests on.
+
+These go to `results/<profile>/news_llm_log.parquet` with a `signing` flag. `scripts/grade_news_llm.py` prints,
+for signed veterans, how many played afterwards, by reason and by role. It runs on the runner:
+`runner-script`, `script=grade_news_llm`.
+
+Nothing reads these fields. Use them in the model only if they add to the landing spot and contract on graded
+cases; none are graded yet.
+
+Caveat: `shadow` runs **before** `project_snapshot`, so the on-team returners priced in projections are never
+read. Only players the platform still shows as unsigned are.
+
+### 4.4 The signing history (`data/signing_history.csv`)
+
+**How it was built:** `scripts/build_signing_history.py`, on the runner via `runner-script`, from nflverse's weekly
+rosters, player stats, snap counts, schedules and OverTheCap contracts. It has 611 rows.
+
+**A signing**, as defined there: a QB/RB/WR/TE on a roster (statuses ACT, RES, INA, DEV) in a regular-season week
+of 2016-2026, week 2 or later, after 3+ regular-season weeks on none, who had a 4+-game season before.
+
+**Columns:**
+- At the signing:
+  - `gap_weeks`, `seasons_since_game`, `age`;
+  - `left_as`: the status/description on the last roster week before the gap;
+  - `landed_as`: ACT, DEV (practice squad), RES or INA;
+  - `apy_pct`, `value`, `minimum`: the contract;
+  - `need`: teammates at his position just moved to IR;
+  - `lead_share`, `n_regulars`: teammates' snap shares in the two games before;
+  - `prior_season`, `prior_ppg`: his last 4+-game season.
+- After, through that regular season:
+  - `played`: an offensive snap or a stat;
+  - `debut_wait`: the signing team's games before his first;
+  - `games`;
+  - `snap_pct`;
+  - `ppg`: PPR a game played;
+  - `ptg`: PPR per team game from the signing on;
+  - `ratio`: `ppg / prior_ppg`.
+
+**It must be cleaned before fitting.** Found while writing this handoff; recorded as a correction in DECISIONS
+"Signing history: every in-season veteran signing, 2016-2026 (week 15)":
+
+1. **Returns that are not signings.** Players coming back from the suspended (SUS), PUP, exempt (EXE) or
+   "not with team" (NWT) lists. Those statuses are not in the on-roster list, so the return looks like a signing.
+   Among the 143 with `prior_ppg >= 6`: SUS 14, PUP 6, EXE 5, NWT 5. Older seasons use status codes the recent
+   ones do not; check `left_as` value counts per season.
+2. **Same-team returns.** The weekly rosters sometimes just have a gap: Tom Brady, 2016 week 5, during his
+   suspension, shows as ACT/A01. The builder does not record the team he left. Add `left_team` (his team on the
+   last on-roster week before the gap) and drop same-team rows. In 2022-2025, 35 of 219 signings were to the team
+   he left.
+3. **`minimum` is wrong for missing contracts.** It is `apy_pct < 0.0065`, so NaN counts as "more than minimum".
+   The contract match is also loose: OverTheCap row by `gsis_id`, with `year_signed` in {season, season-1}, so it
+   can pick up an offseason contract (Marcus Mariota 2020, Tom Brady 2016). Require the team to match. Treat
+   "no contract found" as unknown.
+4. **Smaller points:**
+   - `ppg` is PPR, not league scoring.
+   - `debut_wait` counts the signing team's games.
+   - A later move to another team still counts his games.
+   - `prior` ignores games earlier in the same season (a player cut in week 5 and re-signed in week 9).
+
+**Numbers after dropping SUS/PUP/EXE/NWT, for players with `prior_ppg >= 6`** (113 rows; same-team rows are still
+in):
+
+| Landed | n | Played | PPR a game when he played | Of old level (median) | Per team game | Debut wait (team games: count) |
+|---|---|---|---|---|---|---|
+| Active roster | 51 | 75% | 6.7 | 0.57 | 2.9 | 0: 27, 1: 6, 2: 3, 3: 1, 8: 1 |
+| Practice squad | 52 | 35% | 4.7 | 0.41 | 0.8 | spread from 1 to 10 |
+| Other (RES/INA) | 10 | 50% | 10.8 | 0.86 | 2.1 | |
+
+- **By position:** QBs played 39% (signed as depth), RBs 62%, WRs 57%.
+- **Contract:** the minimum is 93 cases (played 55%, 5.3 a game); above it 10 (70%, 12.7, some not real in-season
+  deals); none found 10. **The contract says nothing yet.**
+- **Weak or no signal:** whether a teammate just went on IR, and whether a lead back takes 60%+ of the snaps.
+
+### 4.5 Step 5: fit what holds up
+
+**Goal:** replace the 17-case constants with quantities conditioned on the league's verdict, and decide the value
+he scores when he plays. Do it only where a held-out-by-season test says so.
+
+**a. Clean the history.** Make the fixes in 4.4, rerun on the runner and cut the CSV out of the log (section 3),
+then commit it. Worth adding while there:
+- `left_team`;
+- elevation or promotion: the week a practice-squad signing first appears ACT, which comes before most
+  practice-squad debuts;
+- a cleaner contract match.
+
+**b. Fit**, leaving out one season at a time (2016-2025; 2026 is partial, so use it only as an extra check). Shrink
+small cells toward pooled rates and keep the splits few.
+1. **P(plays this season)** given landing (ACT / DEV / other), position, and weeks since signing without a debut.
+   Score by log loss or Brier against two baselines: today's `after_signing` constants, and landing alone.
+   - Fit on all clean signings with a prior season, not only `prior_ppg >= 6`: the play rate matters for
+     everyone priced.
+2. **Debut wait by landing.**
+3. **The level when he plays.** The live model's `ros_value` for these players is history-based, not
+   `prior_ppg`: Mixon's 12.33 is 0.72 of his 17.2. The walk-forward backtest (`ros_backtest`) does not reproduce
+   the live signing path, so evaluate in the file's own terms: predict `ppg` and `ptg` from `prior_ppg` and the
+   signals, then decide whether to scale or cap `ros_value` for in-season signings. Say so in DECISIONS.
+4. The quantity that matters to the season simulation is availability × level, so `ptg` is a useful check of the
+   two together.
+
+**c. Live inputs.** The landing (active or practice squad) has to be known for a current signing.
+
+| Source | Notes |
+|---|---|
+| nflverse weekly rosters for the current season | `nflreadpy.load_rosters_weekly([season])`; status DEV is the practice squad. Runner only; check how fresh it is mid-week. `ros_backtest.rosters` and `live.py` already load it. |
+| Sleeper's player database `status` | Verify the exact value strings for the practice squad before relying on them. |
+| Yahoo "NA" and ESPN "no team" | Ambiguous: both also cover players who are simply unsigned. |
+
+Set the landing where the signing fields are set: `news.attach`, and the on-team path in `project_snapshot`.
+
+**d. Wire it in.**
+- Extend `futures.after_signing` (e.g. `after_signing(weeks, landed=...)`), or replace it, and use it in
+  `expected_share` and `_initial_absence`.
+- Keep the fallback when the landing is unknown.
+- Add tests in `tests/test_roster_projections.py` and `tests/test_futures.py`.
+- Write a DECISIONS entry with the held-out table, whether or not it ships.
+
+**e. Fix the known bugs** in 4.6 while you are in this code.
+
+### 4.6 Known problems in what exists
+
+1. **Weeks since signing are counted in whole days ÷ 7** from the first logged "signed" sighting
+   (`news.weeks_since`). Mixon was logged 9 Dec at 15:14 UTC, missed Seattle's week-14 game, and still had
+   `signing_weeks = 0` at the 16 Dec 07:46 UTC run. That is why he shows 76% rather than 67%. It turns to 1 seven
+   days after the sighting.
+   - **Fix:** count completed NFL weeks, or better the signing team's games, since the signing date, from the
+     schedule. Byes then stop counting as missed debuts.
+2. **The signing log keeps only the first sighting per (name, stage), ever** (`record_signings`). A player cut and
+   re-signed keeps his old date, or none once it is over 150 days old.
+   - **Fix:** key by team and season as well.
+3. **`news_llm.shadow` runs before `project_snapshot`** (4.3).
+4. **What the page shows:** ROS columns show `ros_value`, the value when he plays (Mixon 12.3), which reads as an
+   expected value. The ranking itself uses `ros_value × signing_share`. Step 6 should make this plain.
+5. **The on-team path depends on an earlier sighting.** It needs the log to have seen him "signed" while the
+   platform still listed him unsigned. A player the platforms list on a new team before any sighting is priced the
+   ordinary way.
+6. **The `PlayerRow` fields persist.** The on-team path sets signing fields inside `project_snapshot`. Only
+   `news.attach` resets them, so calling `project_snapshot` twice on one snapshot without `attach` keeps them.
+
+### 4.7 Step 6: the card note
+
+Cards show `p.signals[0]` (some lists show `[:2]`; `page.py` around lines 525 and 1704; trade views use
+`signals[0]`). For a signing, the first signal should say what the owner asked for, along the lines of:
+
+> signed 9 Dec after two seasons out; practice squad; behind Charbonnet and Wilson; signings like him played 35% of
+> the time, 4.7 a game when they did
+
+- **Where to build it:** where signals are set for signings: `projections.py`, the "Not on a roster yet" block,
+  and the on-team block.
+- **Incumbents:** available from the projection inputs: backfield and target shares, next-man-up, and Sleeper's
+  depth charts (`attach_depth`).
+- **What it may change:** display only; no numbers change.
+- **Expected value:** make it visible next to the when-he-plays value.
+- **Test it.**
+
+---
+
+## 5. Other open work
+
+| When | What |
+|---|---|
+| After weeks 15-16 (around 22-29 Dec) | **News reader: which model.** Grade the two models in `roster.news_llm.models` on settled players (`runner-script`, `script=grade_news_llm`). The owner prefers the cheaper model if quality is not significantly lower. The switch is the order of that list: the first model is the one the model would use. Week-13 standing: the larger model was most accurate on "plays this week", the smaller one close behind at a small fraction of the cost; return timelines were too few to settle. |
+| After week 16 | **Consensus weight:** rerun `weekly.yml` with `job=consensus-fit` for the rest-of-season target. Only one week had two later games before. |
+| About week 15-16 | **Betting "strong lean" trial** (`data/betting.py`: `STRONG_GAP = 0.15`, `FORWARD_FROM = "2026-11-25"`, `STRONG_NEEDED = 150`). After week 14: 69-50, +15.0 units, 119 of 150 settled; the market moved toward these bets 56% of the time and away 24%; only 39% beat the closing price. Promotion needs it to be profitable and the market to move toward it more than away. Give the verdict when 150 are settled. Plain model leans are losing (928-894, -38.5 units). |
+| After the season | Out-indefinitely probe (`job=indefinite-probe`). Manager skill and trade-acceptance grading on the Sleeper archive: the head-to-head trade arm assumed a yes at the finder's own estimate. Review the betting board's QB rushing distribution. An ESPN quirk with two quarterbacks (Maye and Cam Ward) only if the owner asks. |
+| Minor | `scripts/grade_sleeper_odds.py` skipped one league on a TypeError; ignored. |
+
+---
+
+## 6. Recent results (context)
+
+Details are in DECISIONS.md.
+
+- **Season odds on 922 real Sleeper leagues** ("Grading the season odds on real leagues (Sleeper) and on ours
+  (week 15)"): the model beats standings-only odds by about 1% Brier in all 4 seasons, for both P(playoffs) and
+  P(title), and is well calibrated. On the owner's own two leagues: a tie, with too few teams to tell.
+- **Head-to-head on 240 replayed leagues** ("Head-to-head: waivers and trades (after week 14)"):
+  - title engine vs a simple rule: +0.32 wins a season;
+  - drop bar: no effect, not adopted;
+  - trade finder: +1.74 wins, but acceptance is untested.
+- **Consensus weight:** no change; the few-games split failed held out.
+- **QB rematch vs a division opponent** (answered in chat, not in DECISIONS): the second game carries only a
+  little of the first. Correlation +0.09 above other pairs, standard error 0.05, about 1 point either way; rookies
+  60 cases, not distinguishable. Not adopted.
+- **Fixed this week:**
+  - Power and Pts/wk ahead read the playoff weeks once the regular season is over (they showed #1 50% for
+    everyone).
+  - The playoff-week QB and D/ST & K tables price the current week at the week's own projection, as the lineup
+    does (Goff showed 18.0 there and 15.4 in the lineup).
+  - Those tables show only weeks you play, and bold your own unit when it is the best.
+
+---
+
+## 7. What failed, and lessons
+
+- **Sleeper ids.** Sleeper's player database leaves the NFL id blank for many players. The first archive odds
+  grade mapped 6 players a team and was void. Use nflverse `ff_playerids` too, and **print coverage before
+  trusting a result**.
+- **Parquet with int dict keys** fails. Key by str, or pickle.
+- **`gh` porcelain and GraphQL** fail; use REST. Release assets go through the asset API. Artifacts are
+  unreachable: print to the log.
+- **An event definition taken on trust.** The signing history counted suspension and PUP returns as signings,
+  and missing contracts as above the minimum. I reported the inflated numbers to the owner before checking, and
+  they were corrected the same day. Check what an event really is, and how NaN flows through a comparison,
+  before reporting.
+- **End-of-season edge cases.** Power averaged over zero regular-season weeks and showed 50% for everyone. Check
+  what every summary does when its window is empty.
+- **Two bases for one number.** The QB table used season level × schedule; the lineup used the week's
+  projection. One number per player-week.
+- **Advice that ignored lineup locks.** I suggested waiting on Detroit's inactives (about 6:50 PM ET) to decide
+  whether to start the 4:25 PM ET quarterback instead. Impossible: his slot locks at his kickoff. The owner
+  called it nonsense.
+- **"When he plays" values** shown without the chance he plays read as expected values.
+- **Recurring background waits** stop at 2 hours: re-arm them.
+
+---
+
+## 8. League context (16 December 2026, week 15)
+
+- **Yahoo (14 teams).** The owner finished 10-4, clinched the 2 seed, and has a week-15 bye. Yahoo reseeds: the
+  highest seed left plays the lowest seed left, so the 2 seed meets the higher-seeded first-round winner in
+  week 16. The final is week 17. Title odds about 34%.
+- **ESPN (10 teams).** The owner is eliminated, and the page is in spoiler mode. The owner uses the page's team
+  picker to advise league-mates, which is how the Goff/Mendoza and Mixon questions came up.
+- **Week-15 timing:** Sunday is 20 December. In the games discussed: DEN at LV 4:25 PM ET, DET at MIN 8:20 PM ET.
+
+---
+
+## 9. Map of the code
+
+The package is `src/streamer`; the entry point is `python -m streamer` (`cli.py`; `--profile espn|yahoo|all`,
+`--offline`). There are two profiles, each with its own scoring and calibration, and one page with a league
+switch.
+
+| Stage of a refresh (`publish.publish_profiles` → `publish.publish`) | Modules |
+|---|---|
+| League sync → `LeagueSnapshot` / `TeamRow` / `PlayerRow`, saved to `data/leagues/<profile>/week_N.json` | `league/espn.py`, `league/yahoo_web.py` (cookie session), `league/model.py` |
+| News: signings, return timelines, language-model shadow | `data/news.py` (`attach`, `timelines`), `data/news_llm.py` |
+| Projections: nflverse history, volume × efficiency, Vegas scaling, next man up, team share, snaps, weather, future-week schedule factors, comps; D/ST & K from the streaming model | `roster/projections.py`, `roster/schedule.py`, `rankings.py`, `models/` |
+| Blends: props, FantasyPros consensus, Sleeper, platform catch-up; the consensus season blend | `roster/vegas.py` (`blend_market`), `roster/consensus.py`, `roster/sleeper_proj.py` |
+| Season simulation: per-player weekly scores with absences and signings; season and playoffs on the real schedule and bracket | `roster/futures.py`, `roster/season.py` (`SeasonModel` → `SeasonOdds`) |
+| Decisions: moves in title odds (claim/lean/wait, unit tables), waivers, trades, P(win) lineup | `roster/title_moves.py` (`TitleEngine`), `roster/waivers.py`, `roster/trades.py`, `roster/lineup.py`, `roster/add_drop.py`, `roster/waiver_plans.py` |
+| Betting boards | `data/betting.py`, `data/game_lines.py`, `data/props*.py` |
+| Render | `roster/page.py`, `publish.py` → `docs/` (deployed by Actions) |
+
+- **Logs the workflow commits:**
+  - `results/<profile>/`: `odds_log`, `predictions`, `rec_log`, `value_history`, `news_llm_log`/`_cache`,
+    `skill_log`, `timeline_log`, ...
+  - `results/`: `bet_log`, `prop_lines`, `signing_log`, the game boards.
+- **Research:**
+  - `scripts/fit_*.py` (fits), `scripts/grade_*.py` (grading);
+  - `scripts/h2h_*.py`, replays through `roster/league_replay.py`;
+  - `roster/ros_backtest.py`, walk-forward rest-of-season;
+  - the Sleeper archive release: 2,000 real leagues, 2022-2025.
+- **Config:** `config.yaml`. Most model parameters live under `roster:`, with comments citing DECISIONS entries.
+  `long_gone_weeks` is not in it (code default 18).
+- **Conventions:**
+  - Measured constants live in code with a comment citing the data.
+  - Judgment is labelled as judgment.
+  - Tests are named as sentences.
+  - DECISIONS entries are plain prose with the numbers and a "(week N)" heading suffix.
+  - Player signals are short lower-case phrases.
+
+### Glossary
+
+| Term | Meaning |
+|---|---|
+| season value / `ros_value` | Points a game when he plays, for the rest of the season |
+| share | The part of the remaining weeks he is expected to play |
+| title points | Percentage points of P(title) |
+| claim / lean / wait | The title engine's verdicts on a move; claim is confirmed on a second simulation |
+| shadow mode | Logged and graded, read by nothing |
+| strong lean | Our chance at least 15 points above the books' |
+| forward | Bets flagged from 25 November on, after the rule was found |
