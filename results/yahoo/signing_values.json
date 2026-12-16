@@ -1,18 +1,7 @@
 {
   "week": 15,
-  "synced_at": "2026-12-16T11:41:36.337630+00:00",
+  "synced_at": "2026-12-16T12:20:24.889283+00:00",
   "values": [
-    {
-      "name": "Kendre Miller",
-      "team": "DAL",
-      "seen": "2026-12-16T11:42:03.717632+00:00",
-      "roster": null,
-      "missed": 0,
-      "odds": 0.7647058823529411,
-      "share": 0.3137254901960784,
-      "playing": 5.39,
-      "expected": 1.6909803921568627
-    },
     {
       "name": "Joe Mixon",
       "team": "SEA",
