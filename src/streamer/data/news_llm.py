@@ -60,6 +60,21 @@ class Reading(BaseModel):
     back_latest_week: int | None = Field(
         description="The latest NFL week number by which he is expected to play again. Null as above.")
     evidence: str = Field(description="The one sentence from the news the answer rests on, quoted exactly.")
+    why_available: Literal["injury", "released", "retired", "suspension", "contract", "personal", "not_stated",
+                           "not_applicable"] = Field(
+        default="not_applicable",
+        description="Only for a player who was without a team or was just signed or added: why the news says he "
+                    "was available (injury; released or cut by his team; retired or came out of retirement; "
+                    "suspension; a contract dispute or free agency; personal or off-field reasons). 'not_stated' "
+                    "when the news gives no reason; 'not_applicable' when he was on his team all along.")
+    team_role: Literal["starter", "rotation", "depth", "practice_squad", "not_stated"] = Field(
+        default="not_stated",
+        description="What the news says his role is with his current team: expected starter, part of a "
+                    "rotation or committee, depth or a backup, or on the practice squad. 'not_stated' when "
+                    "the news does not say.")
+    role_evidence: str = Field(
+        default="", description="The one sentence from the news that says why he was available or what his "
+                                "role is, quoted exactly; empty if neither is stated.")
 
 
 SYSTEM = (
@@ -70,7 +85,10 @@ SYSTEM = (
     "When the news gives a range, keep the range; when it gives a minimum (\"at least four games\", the IR "
     "minimum), the earliest week is that minimum and the latest is your best reading of the report, not the "
     "end of the season. Do not invent a timetable: if the news gives none, say so with no_timetable. "
-    "Hedged words (could, might, fears, possible) are not a timetable."
+    "Hedged words (could, might, fears, possible) are not a timetable. "
+    "For a player who was without a team or has just signed, also report why the news says he was available "
+    "and what role it says he has; take both only from the items, and use not_stated when they say nothing: "
+    "never guess a reason, and do not read a long wait as a reason."
 )
 
 
@@ -159,10 +177,11 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
     rows, lines, asked, cached, failed = [], [], Counter(), Counter(), Counter()
     dead: set[str] = set()
     for p in snapshot.all_players():
-        if p.position not in ("QB", "RB", "WR", "TE") or p.unsigned:
+        signing = getattr(p, "signing_team", None) is not None      # a veteran the news has signed or close to it
+        if p.position not in ("QB", "RB", "WR", "TE") or (p.unsigned and not signing):
             continue
         key = normalize_name(p.name)
-        if not (p.is_out or p.is_long_term_out or p.in_ir_slot or p.is_questionable or key in news_names):
+        if not (signing or p.is_out or p.is_long_term_out or p.in_ir_slot or p.is_questionable or key in news_names):
             continue
         eid = espn_ids.get(key)
         if not eid:
@@ -207,6 +226,9 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
                          "llm_plays": got["plays_this_week"], "llm_season_over": bool(got["season_over"]),
                          "llm_no_timetable": bool(got["no_timetable"]), "llm_lo": got["back_earliest_week"],
                          "llm_hi": got["back_latest_week"], "evidence": str(got["evidence"])[:300],
+                         "why_available": got.get("why_available", "not_applicable"),
+                         "team_role": got.get("team_role", "not_stated"),
+                         "role_evidence": str(got.get("role_evidence", ""))[:300], "signing": signing,
                          "model": model, "logged_at": now.isoformat()})
             lines.append(f"{p.name} [{model}]: parser {parser[0]}-{parser[1]}; model "
                          + ("season over" if got["season_over"] else "no timetable" if got["no_timetable"]

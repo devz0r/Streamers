@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -120,3 +121,38 @@ def test_a_model_that_fails_from_the_start_is_given_up_after_three_tries(tmp_cfg
     fake.beta.messages.parse = boom
     news_llm.shadow(snap, tmp_cfg, {p.name.lower(): str(i) for i, p in enumerate(players)}, now=NOW, client=fake)
     assert fake.calls == 3
+
+
+def test_a_signed_veteran_is_read_for_why_he_was_available_and_his_role(tmp_cfg, monkeypatch):
+    monkeypatch.setattr(news, "player_items", lambda *a, **k: [
+        {"id": 7, "type": "Rotowire", "published": "2026-11-17T12:00:00Z", "headline": "Drake Maye signs with Patriots",
+         "story": "Maye, released after foot surgery, signed to the practice squad."}])
+    tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["claude-opus-5-5"]}
+    snap = _snap()
+    p = snap.my_team.roster[0]
+    p.status, p.slot, p.team = "", "FA", ""                             # on no roster, but the news has him signed
+    p.signing_team, p.signing_odds = "NE", 0.6
+    reading = _reading(plays_this_week="unknown", no_timetable=False, why_available="injury",
+                       team_role="practice_squad", role_evidence="Maye ... signed to the practice squad.")
+    fake = _Fake(reading)
+    news_llm.shadow(snap, tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
+    row = pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG).iloc[0]
+    assert row["why_available"] == "injury" and row["team_role"] == "practice_squad" and bool(row["signing"])
+    assert "practice squad" in row["role_evidence"]
+
+
+def test_an_older_cached_answer_without_the_new_fields_still_logs(tmp_cfg, monkeypatch):
+    monkeypatch.setattr(news, "player_items", _items)
+    tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["claude-opus-5-5"]}
+    fake = _Fake(_reading())
+    news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
+    cache = tmp_cfg.results_dir / news_llm.CACHE
+    old = json.loads(cache.read_text())
+    for v in old.values():
+        for k in ("why_available", "team_role", "role_evidence"):
+            v.pop(k)
+    cache.write_text(json.dumps(old))
+    (tmp_cfg.results_dir / news_llm.LOG).unlink()
+    news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
+    row = pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG).iloc[0]
+    assert fake.calls == 1 and row["why_available"] == "not_applicable" and row["team_role"] == "not_stated"

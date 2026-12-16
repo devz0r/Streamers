@@ -63,6 +63,22 @@ def main(argv: list[str]) -> int:
                 tag = ~wk["status"].astype(str).str.upper().isin(["O", "OUT", "D", "DOUBTFUL", "IR", "INJURY_RESERVE", "PUP", "NA"])
                 print(f"  plays this week, {m} ({len(wk)} player-weeks): model right "
                       f"{sum(a == b for a, b in zip(said, did))}, platform tag right {sum(a == b for a, b in zip(tag, did))}")
+        # Signed veterans: what the reader says about why he was available and his role, against whether
+        # he played in the weeks after (the signing history, scripts/build_signing_history.py, is the
+        # long record this is meant to explain).
+        if "signing" in df and df["signing"].fillna(False).astype(bool).any():
+            sg = df[df["signing"].fillna(False).astype(bool)].sort_values("logged_at")
+            for m in [x for x in sg["model"].dropna().unique()]:
+                first = sg[sg["model"] == m].drop_duplicates(["player_id"], keep="first").dropna(subset=["nfl_id"])
+                if first.empty:
+                    continue
+                later = [any(played.get((n, w), False) for w in range(int(wk) + 1, last + 1))
+                         for n, wk in zip(first["nfl_id"], first["week"])]
+                first = first.assign(later=later)
+                print(f"  signed veterans, {m}: {len(first)} players, {first['later'].mean():.0%} played afterwards")
+                for col in ("why_available", "team_role"):
+                    for val, grp in first.groupby(col):
+                        print(f"    {col} {val}: {len(grp)} players, {grp['later'].mean():.0%} played afterwards")
     return 0
 
 
