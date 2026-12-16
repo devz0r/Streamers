@@ -81,3 +81,29 @@ def test_offline_rebuild_and_csv_round_trip(tmp_path, monkeypatch, capsys):
     with pytest.raises(ValueError, match="missing snaps"):
         history.appearances(None, pd.DataFrame(stats), pd.DataFrame(columns=["season", "week", "team"]),
                             {(2022, 1, "KC")})
+
+
+def test_fold_never_learns_from_held_year_or_partial_outcomes(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from scripts.validate_signings import Fold, checkpoints, score
+
+    data = pd.read_csv(Path(__file__).parents[1] / "data/signing_history.csv")
+    monkeypatch.chdir(tmp_path)
+    data.to_csv("history.csv", index=False)
+    rows = list(pd.read_csv("history.csv").itertuples())
+    history.verify(pd.read_csv("history.csv"))
+    held = next(r for r in rows if r.season == 2020)
+    past = [r for r in rows if r.season not in (2020, 2026)]
+    first = Fold(rows, 2020).predict(held, 0)
+    second = Fold(past, 2020).predict(held, 0)
+    for label in first:
+        assert first[label].play == second[label].play
+        assert first[label].level == second[label].level
+        assert first[label].wait.tolist() == second[label].wait.tolist()
+        assert first[label].wait.sum() == pytest.approx(1)
+    assert first["contract"] is first["landing"]
+    assert not checkpoints(held._replace(complete=False, played=None))
+    result = score(rows)
+    assert set(result.year) == set(range(2016, 2026))
+    assert len(result[result.k == 0].signing.unique()) == len(data[data.season < 2026])
