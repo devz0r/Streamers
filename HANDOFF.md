@@ -564,3 +564,7 @@ The independent replacement scoring candidate is deferred after a paired ESPN re
 ## Waiver wire availability experiment
 
 The tested candidate reused the existing initial absence and signing models when building per-week replacement ladders. It missed the adoption rule in both formats. ESPN playoff Brier worsened overall and in three of four seasons. Yahoo title Brier worsened overall and in two seasons. See DECISIONS.md under “Availability on the simulated waiver wire” for the full paired results, commands and limits. The candidate passed the full suite and is saved locally in `/workspace/wire-availability.patch` against `ca67804f`. The patch and caches are workspace artifacts and may not persist. Production continues to use the incumbent. A future experiment would benefit from timestamped wire snapshots that retain platform NA and signing forecasts.
+
+## Kickoff decisions experiment
+
+See DECISIONS.md under “Reconsidering starters at kickoff” for all results and commands. The tested policy, replay, summary and regression tests are on the [kickoff-decisions branch](https://github.com/devz0r/Streamers/tree/da281073725445ab9304ebe8d8f518426606de6b). Across 2,688 team-weeks the dynamic policy lost one win on ESPN and tied on Yahoo versus refreshing the current optimizer. Retain the incumbent. The replay uses assumed announcement times, completed games and skill players only. An evaluation of decisions during games would need point-in-time fantasy scoring and verified injury updates.

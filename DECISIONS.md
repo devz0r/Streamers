@@ -8278,3 +8278,66 @@ for profile in espn yahoo; do
         --units "/workspace/wire-$profile-units.parquet" --wire-availability --out "/workspace/wire-$profile-candidate"
 done
 ```
+
+### Reconsidering starters at kickoff
+
+The current optimizer can already respect locks and use finals when refreshed. Its pregame plan reserves a backup once. With two independent receivers each 80% likely to play and a 10-point bench receiver available at the same time, that assignment recovers 2.0 expected points. Covering whichever receiver sits recovers 3.6, including just one replacement if both sit. The focused test checks all four combinations.
+
+The candidate is on the [kickoff-decisions branch](https://github.com/devz0r/Streamers/tree/da281073725445ab9304ebe8d8f518426606de6b). It groups draws by scratches and acts on the announcements in time order. Earlier lineups lock, unlocked starters can move through FLEX, and a later scratch can trigger another choice. It compares the lineup with the most expected points including cover to the highest simulated win chance. A switch needs a win edge exceeding both half a percentage point and two paired standard errors on fresh draws. For a confirmed switch it reports the contiguous whole-point range around the current margin where the same two lineups clear that threshold. The range holds outstanding players and their distributions fixed.
+
+**Protocol.** Test each format independently on 24 seeded drafts per season, 2022–2025. Follow one team per draft for Weeks 1–14. Use the same weekly rosters, pickups, opponents and league scoring for all arms. Count half a win for a tie. Require more head-to-head wins overall than rerunning the current optimizer, gains in at least two seasons, and losses in at most one. Points are diagnostic. The baseline projection and win models have seen some of these years. This tests a fixed decision policy on historical games with walk-forward player projections. Leagues sharing NFL outcomes are dependent.
+
+* **Plan** starts the incumbent pregame lineup and uses its preassigned bench backups for scratches as the slots allow.
+* **Refresh** reruns the incumbent optimizer with new information, preserving locks.
+* **Cover** chooses expected points with conditional coverage at the same updates.
+* **Dynamic** also allows the confirmed win-based switches. All three updated policies begin with the same pregame lineup. At five minutes before each roster kickoff, reprice when a new status or final is available. Selection and confirmation each use 2,000 draws.
+
+Use nflverse schedule kickoffs, and approximate announcements using ACT and INA from the weekly roster at 90 minutes before kickoff. A confirmed active takes his projection conditional on playing. The weekly roster is a proxy for the announcement, with no archived publication time. Use scores only ten minutes after the last recorded play timestamp for that game. Keep projections for games in progress. The replay uses full-week injury reports and closing lines as in the league replay, which may be more than an early-week manager knew. It covers skill positions and bench moves, holds the opposing lineup fixed, and uses a common standings and waiver path. It cannot measure the impact of moving waiver priority, streaming, opponent reactions, in-game box scores, or playoff advancement.
+
+**Results.** A week is one managed team against one opponent. Scratches count weeks with at least one pregame starter marked INA. Refresh changes compare final starters to Plan, Dynamic changes compare to Refresh, and pivots compare Dynamic to Cover. Gained and lost count wins versus Refresh. All points are totals over those team-weeks.
+
+**ESPN**
+
+| Season | Weeks | Scratches | Plan W | Refresh W | Cover W | Dynamic W | Plan pts | Refresh pts | Cover pts | Dynamic pts | Refresh changes | Dynamic changes | Pivots | Gained | Lost |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2022 | 336 | 43 | 166 | 167 | 166 | 166 | 33253.60 | 33243.24 | 33195.16 | 33210.48 | 49 | 12 | 2 | 0 | 1 |
+| 2023 | 336 | 32 | 164 | 163 | 163 | 163 | 33117.12 | 33029.62 | 33076.58 | 33053.26 | 34 | 12 | 2 | 0 | 0 |
+| 2024 | 336 | 44 | 165 | 165 | 165 | 165 | 33671.10 | 33616.24 | 33647.16 | 33639.86 | 50 | 8 | 2 | 0 | 0 |
+| 2025 | 336 | 12 | 181 | 182 | 182 | 182 | 33761.34 | 33868.76 | 33838.28 | 33849.68 | 27 | 3 | 1 | 0 | 0 |
+| Overall | 1344 | 131 | 676 | 677 | 676 | 676 | 133803.16 | 133757.86 | 133757.18 | 133753.28 | 160 | 35 | 7 | 0 | 1 |
+
+**Yahoo**
+
+| Season | Weeks | Scratches | Plan W | Refresh W | Cover W | Dynamic W | Plan pts | Refresh pts | Cover pts | Dynamic pts | Refresh changes | Dynamic changes | Pivots | Gained | Lost |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2022 | 336 | 86 | 173 | 173 | 173 | 173 | 33745.30 | 33818.90 | 33791.40 | 33798.00 | 74 | 5 | 1 | 0 | 0 |
+| 2023 | 336 | 61 | 147 | 147 | 147 | 147 | 33035.20 | 33160.86 | 33201.58 | 33195.96 | 64 | 5 | 4 | 0 | 0 |
+| 2024 | 336 | 53 | 186 | 187 | 187 | 187 | 35908.90 | 35957.30 | 35973.40 | 35973.40 | 48 | 3 | 0 | 0 | 0 |
+| 2025 | 336 | 31 | 175 | 175 | 175 | 175 | 34471.26 | 34436.96 | 34431.16 | 34428.26 | 32 | 1 | 1 | 0 | 0 |
+| Overall | 1344 | 231 | 681 | 682 | 682 | 682 | 137160.66 | 137374.02 | 137397.54 | 137395.62 | 218 | 14 | 6 | 0 | 0 |
+
+**Decision.** Defer both the new coverage policy and the score-based switches. Relative to Refresh, Dynamic changed 35 of 1,344 ESPN lineups, lost one matchup in 2022, and scored 4.58 fewer points overall. On Yahoo it changed 14 of 1,344, tied on wins every year, and scored 21.60 more points. Across 9,525 updates the win rule cleared its threshold 15 times. It changed 13 final lineups versus Cover, flipped zero results, and cost 5.82 points total. Evidence on contested backup situations is sparse. In the 362 team-weeks with an original starter inactive, Dynamic changed 11 final lineups versus Refresh with identical matchup outcomes. This provides little evidence about the specific case of multiple simultaneous scratches. Rerunning the incumbent itself gained one net win over Plan in each format, also too small to establish a reliable edge.
+
+Reproduce from the experiment commit with Python 3.11 and the public historical inputs for the league replay, weekly rosters, schedules and play-by-play. Use trusted local caches produced by `grade_league_odds.weekly_projections` for each profile. The original ESPN cache is `/workspace/replacement-weekly.pkl` and Yahoo's is `/workspace/wire-yahoo-weekly.pkl`. These commands build missing caches.
+
+```bash
+export STREAMER_CREDIT_FREE=1 OPENBLAS_NUM_THREADS=1
+for profile in espn yahoo; do
+    cache="/workspace/kickoff-$profile.pkl"
+    PYTHONPATH=scripts .venv/bin/python - "$profile" "$cache" <<'PY'
+import sys
+from grade_league_odds import weekly_projections
+from streamer.config import get_config
+from streamer.roster import lineup
+
+cfg = get_config(sys.argv[1])
+lineup.use_profile(cfg)
+weekly_projections(cfg, sys.argv[2])
+PY
+    for season in 2022 2023 2024 2025; do
+        .venv/bin/python scripts/grade_kickoff.py "$profile" "$cache" "$season" \
+            "/workspace/grade-$profile-$season.csv" --leagues 24 --sims 2000
+    done
+    .venv/bin/python scripts/score_kickoff.py /workspace/grade-"$profile"-202[2-5].csv
+done
+```
