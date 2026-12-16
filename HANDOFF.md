@@ -1,5 +1,35 @@
 # HANDOFF: streamer
 
+## Signing update, 16 December 2026, before refresh
+
+This update supersedes sections 1 and 4 below. Do not redo the old fit or use its illustrative card numbers.
+The corrected builder (9a190341) succeeded on runner-script run 49785375529, job 153378932057.
+The storage redirect was blocked here. The committed CSV is the verified equivalent local run with
+fresh public data through Dec 14 finals. To compare runner bytes when storage access is available:
+
+```bash
+set -o pipefail
+gh api repos/devz0r/Streamers/actions/jobs/153378932057/logs 2>/dev/null |
+  sed -E 's/^[0-9TZ:.-]+ //' | sed -n '/^=== CSV ===$/,/^=== END ===$/p' | sed '1d;$d' > /tmp/signings.csv
+cmp /tmp/signings.csv data/signing_history.csv
+.venv/bin/python scripts/validate_signings.py
+```
+
+See DECISIONS under “Veteran signing rebuild” for all ten folds. 460 retained, 422 complete, 38 partial.
+No new coefficients. Weekly landing predicted debut and wait but may reflect the game itself. For
+a future fit collect timestamped pregame landing records and comparable live per-game forecasts.
+Do not tune on these folds. The signing clock, log, fantasy availability and card note are corrected.
+Mixon was on Houston reserve in 2025. His Seattle sighting was Wednesday Dec 9 at 10:14 a.m. ET,
+the archived report refers to Tuesday, and nflverse has SEA DEV/P07 weeks 14 and 15. One completed
+Seattle game without a debut gives 8/12 season play odds and 1/6 expected fantasy share at week 15.
+Check both leagues' refresh news lines and derived results/<profile>/signing_values.json at the
+workflow commit. Missing news is unknown. Never estimate odds from the page. Before **every** push
+fetch and rebase onto origin/main, then run the full suite with four workers and require exit 0.
+No force pushes to main, no PRs.
+
+---
+
+
 For an AI coding agent picking this repository up mid-season. Written Wednesday 16 December 2026 (NFL week 15) at
 the end of a long working session with the owner. It holds what the code and DECISIONS.md do not: the working
 rules agreed in conversation, the state of the work in progress, what failed, and what is known to be wrong.

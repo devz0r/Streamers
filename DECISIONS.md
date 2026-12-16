@@ -8163,3 +8163,30 @@ pool → landing | N | K | E | Fixed
 2024 | 2 | 2 | 2 | 2.93454/1.65664/-1.27791
 2025 | 1 | 1 | 1 | 0.74317/1.65392/+0.91074
 All | 72 | 72 | 72 | 2.93857/3.30008/+0.36152 (5/5)
+
+### A signing clock and two different values (week 15)
+
+The log's normalized name and position work across league IDs. Include stage, canonical club and
+NFL season. Recover legacy years from Eastern time (Jan–Feb belong to the previous season), recover
+a blank signed club from the resolved team where possible, otherwise keep it separate. Deduplicate
+refreshes. A move via another club or a later explicitly dated re-signing starts a new spell. A
+same-club cut and return with neither kind of evidence is indistinguishable from a refresh.
+A confirmed signing is already signed. Talks and close retain their learned stage odds and lags.
+
+Count the club's regular-season games kicked off after first sighting with both final scores by
+the snapshot. Without explicit final status allow four hours from kickoff for a historical score
+to count. This can delay credit for a short game. With no team schedule, fall back to whole elapsed
+weeks. No bye advances the clock when the schedule is present. The on-team path uses the same clock.
+With no NFL opportunity the odds are zero. Otherwise preserve the historical curve, including its
+long tail. Its season odds are distinct from expected fantasy weeks through week 17. Exclude this
+week in both the calculation and simulation, without charging a bye as a missed game. The share
+is before unrelated future injuries. With one completed Seattle game and week 15 current, 8/12
+times 3/8 times 2/3 gives 1/6. Previously the formula allowed a current game the simulator sat.
+
+The first card signal gives both the league points when playing and their product with that share.
+Any nflverse landing label is the first matched weekly observation in the history, display only.
+The sighting must fall in that game week, with matching franchise and player. Historical figures
+use all prior complete seasons at that landing, averaging PPG equally across debutants. Logged
+reason or role text needs supporting language from a matching report. Recent work is described
+as usage, without inferring a starter's absence. The refresh writes public derived figures to
+`results/<profile>/signing_values.json` for verification without rounding the page back into odds.
