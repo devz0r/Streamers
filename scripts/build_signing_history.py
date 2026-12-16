@@ -1,46 +1,21 @@
-"""Every in-season signing of a veteran skill player, 2016 on, with what the
-league's own verdict looked like at the time and what happened after.
+"""Build the public veteran history from nflverse, one row per signing.
 
-A signing: a QB/RB/WR/TE on an NFL roster (active, practice squad, reserve or
-game-day inactive) in a regular-season week after at least ``MIN_GAP`` weeks
-on none, who had scored before (a season of 4+ games). Read from nflverse's
-weekly rosters, player stats, snap counts, schedules and OverTheCap contracts
-(public data; runs on the runner, which reaches nflverse's downloads).
-
-What the league knew, at the signing:
-
-* ``gap_weeks`` -- regular-season weeks on no roster before it (across
-  seasons), ``seasons_since_game`` and ``age``;
-* ``left_as`` -- how he left his last roster: the last status before the gap
-  (``R01`` injured reserve, ``RET`` retired, ``CUT``, ...);
-* ``landed_as`` -- where the new team put him: ``ACT``, ``DEV`` (practice
-  squad), ``RES``/``INA``;
-* ``apy_pct`` -- the contract's yearly value as a share of the cap
-  (OverTheCap; missing where it lists none), ``minimum`` when it is a
-  minimum-salary deal;
-* ``need`` -- teammates at his position moved to injured reserve in the
-  three weeks before, ``lead_share`` -- the busiest teammate's offensive snap
-  share over the team's two games before, ``n_regulars`` -- teammates at 40%+.
-
-What happened, the rest of that regular season: ``played`` (an offensive
-snap), ``debut_wait`` (team games before his first), ``games``, ``snap_pct``
-(mean over the team's games after his debut), ``ppg`` (PPR a game played),
-``ptg`` (PPR a team game from the signing on) and ``ratio`` (ppg over his
-last full season's).
-
-Prints aggregates and the table itself (public data) between ``=== CSV ===``
-markers, for ``data/signing_history.csv``.
-
-    python scripts/build_signing_history.py [first_season] [last_season]
+Weekly roster status is an observation, not an exact transaction timestamp.
+Only earlier weeks supply context. Games and promotions are outcomes. Run
+python scripts/build_signing_history.py [first_season] [last_season].
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
+from collections import Counter, defaultdict
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
+
+from streamer.teams import normalize_team
 
 SKILL = ("QB", "RB", "WR", "TE")
 ON = ("ACT", "RES", "INA", "DEV")
@@ -48,213 +23,247 @@ MIN_GAP = 3
 RAW = Path("data/raw")
 
 
-def _load(name: str, season: int | None, loader):
-    """A cached nflverse table where the sandbox has one, else the download."""
-    path = RAW / (f"{name}_{season}.parquet" if season is not None else f"{name}.parquet")
+def _load(name, season=None):
+    path = RAW / (f"{name}_{season}.parquet" if season else f"{name}.parquet")
     if path.exists():
         return pd.read_parquet(path)
     import nflreadpy
 
-    fn = getattr(nflreadpy, loader)
-    frame = fn(seasons=[season]) if season is not None else fn()
-    return frame.to_pandas()
+    loader = getattr(nflreadpy, f"load_{name}")
+    return (loader(seasons=[season]) if season else loader()).to_pandas()
 
 
-def _contracts() -> pd.DataFrame:
+def _regular(frame):
+    d = frame[frame.get("game_type", frame.get("season_type")) == "REG"].copy()
+    d["team"] = d.team.map(normalize_team)
+    return d
+
+
+def contract(deals, gid, team, season, start, end):
+    """A year alone cannot distinguish a camp deal from an in-season deal."""
+    unknown = dict(apy_pct=None, value=None, minimum=None)
+    if not {"gsis_id", "team", "year_signed", "date_signed"} <= set(deals):
+        return unknown
+    hit = deals[(deals.gsis_id == gid) & (deals.team.map(normalize_team) == team)
+                & (deals.year_signed == season)]
+    dates = pd.to_datetime(hit.date_signed, errors="coerce")
+    hit = hit[(dates > start) & (dates <= end)]
+    if len(hit) != 1:
+        return unknown
+    row = hit.iloc[0]
+    pct = row.get("apy_cap_pct")
+    return dict(apy_pct=pct, value=row.get("value"), minimum=None if pd.isna(pct) else pct < 0.0065)
+
+
+def compact(values):
+    return json.dumps(values, separators=(",", ":"), allow_nan=False)
+
+
+def outcomes(weeks, completed, games, complete):
+    """Games are distinct (week, franchise, PPR) triples, including later clubs."""
+    observed = [w for w, done in zip(weeks, completed, strict=True) if done]
+    debut = games[0][0] if games else None
+    points = sum(g[2] for g in games)
+    return dict(team_weeks=compact(weeks), completed=compact(completed), qualifying=compact(games),
+                team_games_left=len(weeks), debut_week=debut, games=len(games),
+                played=True if games else False if complete else None,
+                debut_wait=sum(w < debut for w in observed) if debut else None,
+                ppg=round(points / len(games), 4) if games else None,
+                ptg=round(points / len(observed), 4) if observed else None)
+
+
+def appearances(rosters, stats, snaps, finished):
+    """Require both feeds for each finished game before imputing any zero."""
+    keys = ["season", "week", "team"]
+    for label, feed in (("stats", stats), ("snaps", snaps)):
+        missing = finished - set(feed[keys].itertuples(index=False, name=None))
+        if missing:
+            raise ValueError(f"missing {label}: {sorted(missing)[:10]}")
+    ids = rosters.dropna(subset=["pfr_id", "gsis_id"])[["pfr_id", "gsis_id"]].drop_duplicates()
+    ids = ids[~ids.pfr_id.duplicated(keep=False)]
+    snaps["gsis_id"] = snaps.pfr_player_id.map(ids.set_index("pfr_id").gsis_id)
+    on = snaps[snaps.offense_snaps > 0]
+    print("unmapped offensive skill snap rows by season",
+          on[on.position.isin(SKILL) & on.gsis_id.isna()].season.value_counts().to_dict())
+    key = keys + ["gsis_id"]
+    pts = stats.rename(columns={"player_id": "gsis_id"})[key + ["fantasy_points_ppr"]].drop_duplicates()
+    if pts.duplicated(key).any() or pts.fantasy_points_ppr.isna().any():
+        raise ValueError("conflicting or missing PPR")
+    field = on.dropna(subset=["gsis_id"])[key + ["offense_pct"]].drop_duplicates(key)
+    d = pts.merge(field, on=key, how="outer")
+    d = d[d[keys].apply(tuple, axis=1).isin(finished)].copy()
+    print("snap-only zeroes by season", d[d.fantasy_points_ppr.isna()].season.value_counts().to_dict())
+    d["points"] = d.fantasy_points_ppr.fillna(0.0).round(5)
+    return d.sort_values(["season", "week", "team"])
+
+
+def scheduled_count(year):
+    # Buffalo at Cincinnati in week 17 of 2022 was later cancelled.
+    return 256 if year < 2021 else 271 if year == 2022 else 272
+
+
+def build(first, last):
+    seasons = range(first - 3, last + 1)
+    sched = _load("schedules")
+    sched = sched[sched.season.isin(seasons) & sched.game_type.eq("REG")].copy()
+    sched["date"] = pd.to_datetime(sched.gameday)
+    sched["done"] = sched.home_score.notna() & sched.away_score.notna()
+    calendar = sorted(set(zip(sched.season, sched.week)))
+    idx = {key: i for i, key in enumerate(calendar)}
+    weeks = defaultdict(list)
+    finished = set()
+    for r in sched.sort_values("week").itertuples():
+        for team in (normalize_team(r.home_team), normalize_team(r.away_team)):
+            weeks[r.season, team].append(int(r.week))
+            if r.done:
+                finished.add((r.season, r.week, team))
+    starts = sched.groupby(["season", "week"]).date.min()
+    cutoff = sched[sched.done].date.max().date().isoformat()
+    frames = defaultdict(list)
+    for year in seasons:
+        season = sched[sched.season == year]
+        if len(season) != scheduled_count(year):
+            raise ValueError(f"incomplete schedule {year}")
+        if year < last and not season.done.all():
+            raise ValueError(f"unfinished season {year}")
+        for name in ("rosters_weekly", "snap_counts", "player_stats"):
+            frames[name].append(_regular(_load(name, year)))
+        roster = frames["rosters_weekly"][-1]
+        missing = {(w, t) for y, w, t in finished if y == year} - set(zip(roster.week, roster.team))
+        if missing:
+            raise ValueError(f"missing rosters {year}: {sorted(missing)}")
+        print(year, "completed", int(season.done.sum()), "roster weeks", roster.week.nunique(),
+              "DEV teams", roster[roster.status == "DEV"].team.nunique(),
+              "statuses", roster.status.value_counts().to_dict())
+    rost, snaps, stats = (pd.concat(frames[k], ignore_index=True) for k in
+                          ("rosters_weekly", "snap_counts", "player_stats"))
+    games = appearances(rost, stats, snaps, finished)
     try:
-        c = _load("contracts", None, "load_contracts")
-    except Exception as exc:  # noqa: BLE001 - optional
-        print(f"contracts unavailable: {type(exc).__name__}")
-        return pd.DataFrame()
-    print("contract columns:", ", ".join(map(str, c.columns[:30])))
-    return c
-
-
-def build(first: int, last: int) -> pd.DataFrame:
-    seasons = list(range(first - 3, last + 1))
-    rost, stats, snaps = [], [], []
-    for s in seasons:
-        try:
-            r = _load("rosters_weekly", s, "load_rosters_weekly")
-        except Exception as exc:  # noqa: BLE001
-            print(f"rosters {s} unavailable: {type(exc).__name__}")
-            continue
-        r = r[r["position"].isin(SKILL) & r["gsis_id"].notna()]
-        if "game_type" in r:
-            r = r[r["game_type"].eq("REG")]
-        rost.append(r[["season", "week", "team", "gsis_id", "pfr_id", "full_name", "position", "status",
-                       "status_description_abbr", "birth_date"]])
-        st = _load("player_stats", s, "load_player_stats")
-        st = st[st["season_type"].eq("REG")]
-        stats.append(st[["player_id", "season", "week", "team", "fantasy_points_ppr"]])
-        try:
-            sn = _load("snap_counts", s, "load_snap_counts")
-            snaps.append(sn[sn["game_type"].eq("REG")][["season", "week", "team", "pfr_player_id", "position",
-                                                         "offense_snaps", "offense_pct"]])
-        except Exception as exc:  # noqa: BLE001
-            print(f"snaps {s} unavailable: {type(exc).__name__}")
-    rost = pd.concat(rost, ignore_index=True)
-    stats = pd.concat(stats, ignore_index=True).rename(columns={"player_id": "gsis_id"})
-    snaps = pd.concat(snaps, ignore_index=True) if snaps else pd.DataFrame()
-    pfr = rost.dropna(subset=["pfr_id"]).drop_duplicates("pfr_id").set_index("pfr_id")["gsis_id"]
-    if len(snaps):
-        snaps["gsis_id"] = snaps["pfr_player_id"].map(pfr)
-    sched = _load("schedules", None, "load_schedules")
-    sched = sched[sched["game_type"].eq("REG")]
-    team_games = pd.concat([sched[["season", "week", "home_team"]].rename(columns={"home_team": "team"}),
-                            sched[["season", "week", "away_team"]].rename(columns={"away_team": "team"})])
-    contracts = _contracts()
-
-    # The calendar of regular-season weeks, in order, across seasons.
-    cal = rost[["season", "week"]].drop_duplicates().sort_values(["season", "week"]).reset_index(drop=True)
-    cal["t"] = np.arange(len(cal))
-    tix = {(int(a), int(b)): int(t) for a, b, t in cal[["season", "week", "t"]].itertuples(index=False)}
-    rost["t"] = [tix[(int(a), int(b))] for a, b in zip(rost["season"], rost["week"])]
-    on = rost[rost["status"].isin(ON)]
-    played = stats.merge(cal, on=["season", "week"])
-    pts = played.groupby(["gsis_id", "season"]).agg(g=("fantasy_points_ppr", "size"),
-                                                   ppg=("fantasy_points_ppr", "mean")).reset_index()
+        deals = _load("contracts")
+    except Exception as exc:  # optional, never impute a contract
+        print("contracts unavailable", type(exc).__name__)
+        deals = pd.DataFrame()
+    print("contract dates available", "date_signed" in deals)
+    gmap = defaultdict(dict)
+    for (gid, year), rows in games.groupby(["gsis_id", "season"]):
+        gmap[gid][year] = rows
+    rost = rost[rost.position.isin(SKILL) & rost.gsis_id.notna()].copy()
+    rost["t"] = [idx[y, w] for y, w in zip(rost.season, rost.week)]
+    rost = rost.sort_values(["t", "team", "status"])
+    mates = {k: g for k, g in rost.groupby(["team", "position"])}
+    shares = {k: g for k, g in snaps.groupby(["season", "team", "position"])}
     rows = []
-    for gid, g in on.groupby("gsis_id"):
-        ts = np.sort(g["t"].unique())
-        if len(ts) < 2:
-            continue
-        gaps = np.diff(ts) - 1
-        for k in np.where(gaps >= MIN_GAP)[0]:
-            t_sign = int(ts[k + 1])
-            s, w = (int(x) for x in cal.loc[t_sign, ["season", "week"]])
-            if s < first or w < 2:
-                continue                                   # a training-camp signing is not in season
-            here = g[g["t"] == t_sign].iloc[0]
-            before = rost[(rost["gsis_id"] == gid) & (rost["t"] < t_sign)].sort_values("t")
-            left = before.iloc[-1] if len(before) else None
-            hist = pts[(pts["gsis_id"] == gid) & (pts["season"] < s) & (pts["g"] >= 4)]
-            if hist.empty:
+    audit = Counter()
+    statuses = defaultdict(Counter)
+    for gid, history in rost.groupby("gsis_id"):
+        on = history[history.status.isin(ON)]
+        times = on.t.unique()
+        for prev, now in zip(times, times[1:]):
+            year, week = map(int, calendar[now])
+            gap = int(now - prev - 1)
+            if year < first or week < 2 or gap < MIN_GAP:
                 continue
-            prior = hist.sort_values("season").iloc[-1]
-            games_before = played[(played["gsis_id"] == gid) & (played["t"] < t_sign)]
-            last_game_season = int(games_before["season"].max()) if len(games_before) else None
-            team = str(here["team"])
-            pos = str(here["position"])
-            # What the team needed: teammates at his position newly on reserve, and who had the work.
-            mates = rost[(rost["team"] == team) & (rost["position"] == pos) & (rost["gsis_id"] != gid)]
-            new_res = mates[(mates["t"].between(t_sign - 3, t_sign)) & (mates["status"] == "RES")]["gsis_id"]
-            was_act = mates[(mates["t"].between(t_sign - 6, t_sign - 4)) & (mates["status"] == "ACT")]["gsis_id"]
-            need = int(len(set(new_res) & set(was_act)))
-            lead, regulars = np.nan, np.nan
-            if len(snaps):
-                prev = team_games[(team_games["team"] == team)].merge(cal, on=["season", "week"])
-                prev = prev[prev["t"] < t_sign].sort_values("t").tail(2)
-                sn = snaps[(snaps["team"] == team) & (snaps["position"] == pos)].merge(prev[["season", "week"]])
-                sn = sn[sn["gsis_id"] != gid]
-                if len(sn):
-                    share = sn.groupby("gsis_id")["offense_pct"].sum() / max(len(prev), 1)
-                    lead, regulars = float(share.max()), int((share >= 0.4).sum())
-            # What happened, the rest of that regular season.
-            left_games = team_games[(team_games["season"] == s) & (team_games["week"] >= w)]
-            # His games for any team after signing (a later move keeps counting).
-            mine = played[(played["gsis_id"] == gid) & (played["season"] == s) & (played["week"] >= w)]
-            # On the field counts as played even without a stat (a receiver never targeted).
-            on_field = set(mine["week"].astype(int))
-            if len(snaps):
-                sp_all = snaps[(snaps["gsis_id"] == gid) & (snaps["season"] == s) & (snaps["week"] >= w)
-                               & (snaps["offense_snaps"] > 0)]
-                on_field |= set(sp_all["week"].astype(int))
-            n_team = int(len(left_games[left_games["team"] == team]))
-            debut = min(on_field) if on_field else None
-            debut_wait = int(((left_games["team"] == team) & (left_games["week"] < debut)).sum()) if debut else None
-            snap_pct = np.nan
-            if len(snaps) and debut:
-                sp = snaps[(snaps["gsis_id"] == gid) & (snaps["season"] == s) & (snaps["week"] >= debut)]
-                after = left_games[(left_games["team"] == team) & (left_games["week"] >= debut)]
-                snap_pct = float(sp["offense_pct"].sum() / max(len(after), 1))
-            age = np.nan
-            try:
-                age = (pd.Timestamp(f"{s}-09-01") - pd.Timestamp(here["birth_date"])).days / 365.25
-            except Exception:  # noqa: BLE001
-                pass
-            apy_pct, value = np.nan, np.nan
-            if len(contracts):
-                c = contracts
-                key = "gsis_id" if "gsis_id" in c else None
-                hit = c[c[key] == gid] if key else c[c["player"] == here["full_name"]]
-                if "year_signed" in hit:
-                    hit = hit[hit["year_signed"].isin([s, s - 1])]
-                if len(hit):
-                    h = hit.sort_values("year_signed").iloc[-1]
-                    apy_pct = float(h.get("apy_cap_pct", np.nan))
-                    value = float(h.get("value", np.nan))
+            past = gmap[gid]
+            prior = max((y for y in past if y < year and len(past[y]) >= 4), default=None)
+            if not prior:
+                continue
+            audit["eligible"] += 1
+            earlier, landing = on[on.t == prev], on[on.t == now]
+            left = history[history.t < now].iloc[-1]
+            statuses[year][left.status] += 1
+            if len(earlier) != 1 or len(landing) != 1:
+                audit["ambiguous"] += 1
+                continue
+            here = landing.iloc[0]
+            team, pos = here.team, here.position
+            left_team = earlier.iloc[0].team
+            if team == left_team:
+                audit["same_team"] += 1
+                continue
+            if left.status.startswith(("SUS", "PUP", "EXE", "NWT")):
+                audit[left.status[:3]] += 1
+                continue
+            # Use only weeks strictly before the signing, including for reserve moves.
+            m = mates[team, pos]
+            m = m[(m.gsis_id != gid) & (m.season == year) & (m.t < now)]
+            active = set(m[m.t.between(now-6, now-4) & (m.status == "ACT")].gsis_id)
+            reserve = set(m[m.t.between(now-3, now-1) & (m.status == "RES")].gsis_id)
+            need = len(active & reserve) if week >= 7 else None
+            previous = [w for w in weeks[year, team] if w < week][-2:]
+            sn = shares.get((year, team, pos))
+            lead = regulars = None
+            if sn is not None and len(previous) == 2:
+                sn = sn[sn.week.isin(previous) & (sn.gsis_id != gid)]
+                if sn.week.nunique() == 2 and sn.gsis_id.notna().all():
+                    share = sn.groupby("gsis_id").offense_pct.sum() / 2
+                    lead, regulars = round(share.max(), 5), int((share >= .4).sum())
+            rem = [w for w in weeks[year, team] if w >= week]
+            done = [(year, w, team) in finished for w in rem]
+            complete = bool(sched[sched.season == year].done.all())
+            mine = past.get(year, games.iloc[:0])
+            later = mine[mine.week >= week]
+            played = [[int(r.week), r.team, float(r.points)] for r in later.itertuples()]
+            labels = outcomes(rem, done, played, complete)
+            before = max([y for y in past if y < year] + ([year] if (mine.week < week).any() else []))
+            prior_ppg = round(float(past[prior].points.mean()), 5)
+            promotion = on[(on.season == year) & (on.week > week) & (on.team == team) & (on.status == "ACT")]
+            birth = pd.to_datetime(here.birth_date, errors="coerce")
+            after = sum(w >= labels["debut_week"] and ok for w, ok in zip(rem, done)) if played else 0
             rows.append(dict(
-                gsis_id=gid, name=here["full_name"], position=pos, season=s, week=w, team=team,
-                gap_weeks=int(gaps[k]), seasons_since_game=(s - last_game_season) if last_game_season else np.nan,
-                age=round(age, 1) if np.isfinite(age) else np.nan,
-                left_as=(f"{left['status']}/{left['status_description_abbr']}" if left is not None else ""),
-                landed_as=str(here["status"]), apy_pct=apy_pct, value=value, need=need,
-                lead_share=lead, n_regulars=regulars, prior_season=int(prior["season"]),
-                prior_ppg=round(float(prior["ppg"]), 2), team_games_left=n_team,
-                played=bool(on_field), debut_wait=debut_wait, games=int(len(on_field)),
-                snap_pct=round(snap_pct, 3) if np.isfinite(snap_pct) else np.nan,
-                ppg=round(float(mine["fantasy_points_ppr"].mean()), 2) if len(mine) else np.nan,
-                ptg=round(float(mine["fantasy_points_ppr"].sum()) / max(n_team, 1), 2),
-            ))
-    out = pd.DataFrame(rows)
-    if len(out):
-        out["ratio"] = (out["ppg"] / out["prior_ppg"]).round(3)
-        out["minimum"] = out["apy_pct"] < 0.0065
-    return out
+                gsis_id=gid, name=here.full_name, position=pos, season=year, week=week, team=team,
+                gap_weeks=gap, seasons_since_game=year-before,
+                age=round((pd.Timestamp(year, 9, 1)-birth).days / 365.25, 1) if pd.notna(birth) else None,
+                left_team=left_team, left_as=f"{left.status}/{left.status_description_abbr or ''}",
+                landed_as=here.status, promotion_week=promotion.week.min() if here.status == "DEV" else None,
+                **contract(deals, gid, team, year, starts[year, week-1], starts[year, week]),
+                need=need, lead_share=lead, n_regulars=regulars, prior_season=prior, prior_ppg=prior_ppg,
+                snap_pct=round(later.offense_pct.sum(min_count=1) / after, 4) if after else None,
+                ratio=round(labels["ppg"]/prior_ppg, 4) if played and prior_ppg > 0 else None,
+                # Planned opportunities at signing, before a future cancellation.
+                planned=len(rem) + int(year == 2022 and team in ("BUF", "CIN") and week <= 17),
+                cutoff=cutoff, complete=complete, **labels))
+    for y in sorted(statuses):
+        print(y, "latest status before gap return", dict(statuses[y]))
+    print("sequential exclusions", dict(audit), "retained", len(rows))
+    return pd.DataFrame(rows)
 
 
-def report(d: pd.DataFrame) -> None:
-    if d.empty:
-        print("no signings found")
-        return
-    real = d[d["prior_ppg"] >= 6]
-    print(f"\n{len(d)} in-season signings of skill players who had scored before; {len(real)} averaged 6+ PPR "
-          "in their last 4+-game season (the rest of this report)")
-
-    def line(lab, x):
-        if len(x) == 0:
-            return
-        p = x[x["played"]]
-        print(f"  {lab:<34} n={len(x):>4}  played {x['played'].mean():>4.0%}  games {x['games'].mean():4.1f} "
-              f"of {x['team_games_left'].mean():4.1f}  ppg {p['ppg'].mean():5.1f} (before {p['prior_ppg'].mean():5.1f}, "
-              f"median ratio {p['ratio'].median():.2f})  per team game {x['ptg'].mean():4.1f}  "
-              f"snap% {p['snap_pct'].mean():.0%}")
-
-    line("all", real)
-    for pos in SKILL:
-        line(pos, real[real["position"] == pos])
-    for lab, m in (("landed on the active roster", real["landed_as"] == "ACT"),
-                   ("landed on the practice squad", real["landed_as"] == "DEV"),
-                   ("gap 3-8 weeks", real["gap_weeks"].between(3, 8)),
-                   ("gap 9-17 weeks", real["gap_weeks"].between(9, 17)),
-                   ("gap 18+ weeks (a season or more)", real["gap_weeks"] >= 18),
-                   ("left on injured reserve", real["left_as"].str.startswith("RES")),
-                   ("left as cut", real["left_as"].str.startswith("CUT")),
-                   ("left retired", real["left_as"].str.startswith("RET")),
-                   ("age 30+", real["age"] >= 30),
-                   ("age under 30", real["age"] < 30),
-                   ("minimum deal", real["minimum"] == True),     # noqa: E712
-                   ("more than minimum", real["minimum"] == False),     # noqa: E712
-                   ("a teammate just went on IR", real["need"] > 0),
-                   ("no teammate just on IR", real["need"] == 0),
-                   ("a lead with 60%+ of snaps", real["lead_share"] >= 0.6),
-                   ("no lead over 60%", real["lead_share"] < 0.6)):
-        line(lab, real[m.fillna(False)])
-    w = real["debut_wait"].dropna().astype(int).value_counts().sort_index()
-    print("  debut wait (team games):", ", ".join(f"{k}: {v}" for k, v in w.items()))
-    print("  left as:", real["left_as"].value_counts().head(12).to_dict())
-
-
-def main() -> None:
-    first = int(sys.argv[1]) if len(sys.argv) > 1 else 2016
-    last = int(sys.argv[2]) if len(sys.argv) > 2 else 2026
-    d = build(first, last)
-    report(d)
-    print("\n=== CSV ===")
-    print(d.to_csv(index=False), end="")
-    print("=== END ===")
+def verify(table):
+    """Independent of raw files and network. Reject truncated or inconsistent exports."""
+    if table.empty or table.duplicated(["gsis_id", "season", "week"]).any():
+        raise ValueError("empty or duplicate signings")
+    for r in table.itertuples():
+        weeks, flags, games = map(json.loads, (r.team_weeks, r.completed, r.qualifying))
+        if not (r.prior_season < r.season and r.week >= 2 and r.gap_weeks >= MIN_GAP
+                and r.left_team != r.team and r.landed_as in ON and r.position in SKILL
+                and not r.left_as.startswith(("SUS", "PUP", "EXE", "NWT"))
+                and weeks == sorted(set(weeks)) and all(w >= r.week for w in weeks)
+                and all(type(f) is bool for f in flags) and (not r.complete or all(flags))
+                and games == sorted(games) and len({(w, t) for w, t, _ in games}) == len(games)
+                and all(w >= r.week and normalize_team(t) and pd.notna(p) for w, t, p in games)
+                and pd.isna(r.minimum) == pd.isna(r.apy_pct)
+                and (pd.isna(r.minimum) or r.minimum == (r.apy_pct < .0065))):
+            raise ValueError(f"invalid signing at row {r.Index}")
+        labels = outcomes(weeks, flags, games, r.complete)
+        labels["ratio"] = round(labels["ppg"]/r.prior_ppg, 4) if games and r.prior_ppg > 0 else None
+        for key, value in labels.items():
+            got = getattr(r, key)
+            if value is None:
+                valid = pd.isna(got)
+            elif isinstance(value, str):
+                valid = value == got
+            else:
+                valid = abs(float(got) - value) < .00011
+            if not valid:
+                raise ValueError(f"{key} at row {r.Index}")
 
 
 if __name__ == "__main__":
-    main()
+    table = build(int(sys.argv[1]) if len(sys.argv) > 1 else 2016,
+                  int(sys.argv[2]) if len(sys.argv) > 2 else 2026)
+    verify(table)
+    csv = table.to_csv(index=False)
+    print("sha256", hashlib.sha256(csv.encode()).hexdigest())
+    print("=== CSV ===")
+    print(csv, end="")
+    print("=== END ===")
