@@ -8229,3 +8229,52 @@ Reproduce both arms using the same weekly and unit caches, running the first com
 STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py --leagues 8 --sims 2000 --weekly /workspace/replacement-weekly.pkl --units /workspace/replacement-units.parquet --out /workspace/replacement-candidate
 STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py --leagues 8 --sims 2000 --weekly /workspace/replacement-weekly.pkl --units /workspace/replacement-units.parquet --out /workspace/replacement-baseline
 ```
+
+### Availability on the simulated waiver wire
+
+The incumbent ranks free agents off bye by per-game value and prices a skill slot at the second-best available level before waiver competition. It can include a Yahoo NA player with a stale team, and it excludes the reserve list for the whole horizon. The candidate builds the same ladder for each simulation and week. It removes owned players and unsigned players without a timed signing forecast. It reuses the season model's initial absence, injury return and signing draws, and excludes a started game from the current wire. The same availability draw applies across all teams and slots. The tested change leaves scoring noise, the second-best rule, the one-player fallback, the streaming premium, and the waiver competition approximation as before. It does not simulate new injuries among wire players, alternate future claims, or the specific players who fill starters' slots. Static comparison values shown on the page are outside this experiment.
+
+The Dec. 16, 2026 Yahoo snapshot at 2:41 p.m. ET and its saved projected values reproduced the unopposed Week 16 RB floor changing from 5.35 to 4.65 points. The corresponding ESPN snapshot at 2:40 p.m. ET moved from 5.84 to 5.94 on the same check, with reserve returns restoring some depth. This was a wire-only diagnostic using saved public-safe values and platform status, with no signing forecasts attached.
+
+Compare on the same replayed leagues, weekly walk-forward projections and walk-forward D/ST and kicker forecasts. Each format uses eight leagues per season, 2,000 draws, and checkpoints at Weeks 1, 4, 7, 10 and 13. Compare playoff and title Brier as the primary metrics. Require improvement overall and deterioration in at most one season on each primary score to enable the candidate for a format. Compare the season simulator's current-week win probability on the same games as a diagnostic. No parameters were selected on these scores. Existing absence models were fitted on overlapping years and the replay contains neither archived signing forecasts nor platform-specific NA rows. This is a paired historical evaluation of the wire rule. The fixed signing case and the current snapshot exercise availability inputs absent from the replay. Checkpoints from a league and leagues sharing NFL results are dependent.
+
+| Format | Season | Team checkpoints | Playoffs incumbent | Playoffs candidate | Title incumbent | Title candidate |
+|---|---:|---:|---:|---:|---:|---:|
+| ESPN | 2022 | 400 | 0.161585 | 0.161712 | 0.085729 | 0.085642 |
+| ESPN | 2023 | 400 | 0.155895 | 0.156005 | 0.088729 | 0.088608 |
+| ESPN | 2024 | 400 | 0.190324 | 0.190430 | 0.084097 | 0.084095 |
+| ESPN | 2025 | 400 | 0.156232 | 0.156185 | 0.089300 | 0.089255 |
+| ESPN | Overall | 1,600 | 0.166009 | 0.166083 | 0.086964 | 0.086900 |
+| Yahoo | 2022 | 560 | 0.174980 | 0.174887 | 0.064294 | 0.064268 |
+| Yahoo | 2023 | 560 | 0.168880 | 0.168835 | 0.059278 | 0.059387 |
+| Yahoo | 2024 | 560 | 0.155163 | 0.155045 | 0.063877 | 0.063874 |
+| Yahoo | 2025 | 560 | 0.170975 | 0.170898 | 0.063975 | 0.064060 |
+| Yahoo | Overall | 2,240 | 0.167500 | 0.167416 | 0.062856 | 0.062897 |
+
+| Format | Season | Matchups at checkpoints | Season win Brier incumbent | Season win Brier candidate |
+|---|---:|---:|---:|---:|
+| ESPN | 2022 | 200 | 0.247372 | 0.247315 |
+| ESPN | 2023 | 200 | 0.233009 | 0.232766 |
+| ESPN | 2024 | 200 | 0.235515 | 0.235794 |
+| ESPN | 2025 | 200 | 0.224627 | 0.226688 |
+| ESPN | Overall | 800 | 0.235131 | 0.235641 |
+| Yahoo | 2022 | 280 | 0.240262 | 0.239067 |
+| Yahoo | 2023 | 280 | 0.229253 | 0.229293 |
+| Yahoo | 2024 | 280 | 0.236224 | 0.235772 |
+| Yahoo | 2025 | 280 | 0.216553 | 0.216285 |
+| Yahoo | Overall | 1,120 | 0.230573 | 0.230104 |
+
+Defer for both formats. ESPN's title Brier improved in four seasons, but playoff Brier worsened in three and by 0.000074 overall. Yahoo's playoff Brier improved in four seasons, but title Brier worsened in two and by 0.000041 overall. The separate weekly lineup odds were identical in all 5,376 replayed games. Both formats had matching checkpoints and outcomes between arms. The ESPN control reproduced the previous experiment's control byte for byte. The candidate passed the full test suite with focused tests for unowned players, locked players, known return dates, byes, and a signing shared across RB and FLEX.
+
+The experiment patch was saved outside the repo at `/workspace/wire-availability.patch`, based on `ca67804f`. Apply it locally to reproduce the experiment. Run each arm per profile using the same cache paths. The original run's ESPN cache names were `replacement-weekly.pkl` and `replacement-units.parquet`. The commands build missing caches. Compare `p_playoffs` with `made` and `p_title` with `won_title` in `odds.parquet`, and `p_win_season` with `won` in `games.parquet`, using Brier score by season and overall.
+
+```sh
+for profile in espn yahoo; do
+    OPENBLAS_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py \
+        --profile "$profile" --leagues 8 --sims 2000 --weekly "/workspace/wire-$profile-weekly.pkl" \
+        --units "/workspace/wire-$profile-units.parquet" --out "/workspace/wire-$profile-baseline"
+    OPENBLAS_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py \
+        --profile "$profile" --leagues 8 --sims 2000 --weekly "/workspace/wire-$profile-weekly.pkl" \
+        --units "/workspace/wire-$profile-units.parquet" --wire-availability --out "/workspace/wire-$profile-candidate"
+done
+```

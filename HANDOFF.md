@@ -560,3 +560,7 @@ switch.
 ## Replacement scoring experiment
 
 The independent replacement scoring candidate is deferred after a paired ESPN replay. See DECISIONS.md, “Independent replacement scoring experiment”, for per-season results and commands. The candidate passed the full suite, but playoff Brier worsened overall and in three of four seasons. The incumbent remains in place. A local experimental patch is at `/workspace/replacement-scoring.patch` and the generated caches and replay outputs are under `/workspace/replacement-*`. These workspace artifacts may not persist. Future work should test a larger, independently sampled replay, both league formats, and a player-identity-aware treatment before adoption.
+
+## Waiver wire availability experiment
+
+The tested candidate reused the existing initial absence and signing models when building per-week replacement ladders. It missed the adoption rule in both formats. ESPN playoff Brier worsened overall and in three of four seasons. Yahoo title Brier worsened overall and in two seasons. See DECISIONS.md under “Availability on the simulated waiver wire” for the full paired results, commands and limits. The candidate passed the full suite and is saved locally in `/workspace/wire-availability.patch` against `ca67804f`. The patch and caches are workspace artifacts and may not persist. Production continues to use the incumbent. A future experiment would benefit from timestamped wire snapshots that retain platform NA and signing forecasts.
