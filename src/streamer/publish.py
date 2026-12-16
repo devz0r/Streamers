@@ -1121,6 +1121,14 @@ def team_panels_for(
                 except Exception as exc:  # noqa: BLE001 - the consensus is a bonus input
                     log.warning("FantasyPros season blend for %s skipped: %s", name, exc)
             try:
+                from .roster import signing_cards
+
+                signing_cards.refresh_prices(snap)
+                if allow_network:
+                    signing_cards.record(snap, bound)
+            except Exception as exc:
+                log.warning("signing diagnostics for %s skipped: %s", name, type(exc).__name__)
+            try:
                 from .roster.vegas import log_season_values
 
                 log_season_values(snap, bound)

@@ -877,3 +877,45 @@ def test_on_team_signing_clock_survives_refresh_until_platform_projects(tmp_cfg,
             assert p.signing_share is None and p.signing_odds is None
         else:
             assert p.signing_weeks == 1 and p.signing_odds == pytest.approx(8/12)
+
+
+@pytest.mark.parametrize("platform_team", [None, "SEA"])
+def test_signing_card_uses_first_roster_week_and_does_not_change_prices(tmp_cfg, platform_team, monkeypatch):
+    from datetime import UTC, datetime
+
+    from streamer.data import news
+    from streamer.roster import signing_cards
+    from streamer.roster.waivers import _ros
+
+    cfg = tmp_cfg.for_profile("espn")
+    snap = _stale_snapshot("", None, platform_team)
+    snap.week = 15
+    p = snap.free_agents[0]
+    p.nfl_id, p.signing_seen = "nfl-g1", "2026-12-09T15:14:00+00:00"
+    p.signing_team, p.signing_share, p.signing_odds, p.ros_value = "SEA", 1/6, 8/12, 12.
+    now = datetime(2026, 12, 16, tzinfo=UTC)
+    monkeypatch.setattr(news, "signing_schedule", lambda *a: None)
+    monkeypatch.setattr(signing_cards, "signing_schedule", lambda *a: pd.DataFrame([
+        dict(week=14, gameday="2026-12-13"), dict(week=15, gameday="2026-12-20")]))
+    history = _stale_history()
+    history.loc[len(history)] = dict(player_id="other", player_display_name="Other Guy", season=2026, week=14,
+                                     position="WR", team="SEA")
+    history["targets"] = 6
+    read = dict(name=p.name, season=2026, player_id=p.player_id, signing=True, team_role="depth",
+                role_evidence="The Seahawks signed him as depth", why_available="injury", logged_at=now.isoformat())
+    pd.DataFrame([read]).to_parquet(cfg.results_dir / "news_llm_log.parquet")
+    row = dict(gsis_id=p.nfl_id, season=2026, team="SEA", landed_as="DEV", week=14, complete=False, ppg=None)
+    prior = dict(row, gsis_id="prior", season=2025, complete=True, ppg=3.)
+    for week in (15, 14):
+        pd.DataFrame([dict(row, week=week, landed_as="ACT" if week == 15 else "DEV"),
+                      prior]).to_csv(cfg.data_dir / "signing_history.csv", index=False)
+        before = (_ros(p), p.ros_value, p.projection, p.signing_odds, p.signing_share)
+        signing_cards.annotate(snap, cfg, history, now)
+        text = p.signals[0]
+        assert "last played in 2024" in text and "first seen Dec 09" in text
+        assert "Other Guy 6" in text and "injury" not in text
+        assert "12.00 a game" in text and "2.00 expected" in text
+        assert ("historical DEV veterans: 1/1" in text) == (week == 14)
+        assert "active roster" not in text
+        assert ("reported role: depth" in text) == (week == 15)
+        assert (_ros(p), p.ros_value, p.projection, p.signing_odds, p.signing_share) == before

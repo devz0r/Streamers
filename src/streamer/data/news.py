@@ -585,7 +585,7 @@ def has_debuted(p, snapshot, cfg, appearances):
 
 
 def clear_signing(p):
-    p.signing_team = p.signing_odds = p.signing_share = p.signing_games = None
+    p.signing_team = p.signing_odds = p.signing_share = p.signing_games = p.signing_landing = None
     p.signing_wait, p.signing_weeks, p.news, p.signing_seen = 0, 0, "", ""
 
 

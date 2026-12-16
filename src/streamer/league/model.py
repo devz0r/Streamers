@@ -160,6 +160,7 @@ class PlayerRow:
     signing_wait: int = 0
     signing_share: float | None = None
     signing_seen: str = ""
+    signing_landing: str | None = None  # first verified weekly listing, display only
     signing_games: list[int] | None = None  # remaining fantasy game weeks for the signing club
     #: Completed games since signing without a debut: the measured signings that had
     #: not played by then are the ones that price him (``futures.after_signing``).

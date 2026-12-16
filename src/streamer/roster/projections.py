@@ -1726,7 +1726,6 @@ def project_snapshot(
                 at = signed_at.get(news.signing_key(p.name, p.position, "signed", p.team, snapshot.season))
                 if at is not None:
                     news.price_signing(p, snapshot, cfg, p.team, at, clock)
-                    p.signals.append(f"signed by {p.team}, first seen {at:%b %d}")
                     signing = True
             # Back from a long absence: out more than ``inactive_weeks`` with no tag left, and the
             # platform projecting him near his old level, is a return from injury -- his history
@@ -1916,12 +1915,6 @@ def project_snapshot(
             # when he plays, at the chance and timing the simulation draws.
             own = mean = sd = 0.0
             p.play_probability = 0.0
-            if ros is not None and p.news:
-                where = f"for {p.signing_team}" if p.signing_team else "on a new team"
-                p.signals = [f"{p.news}; priced at {ros:.1f} a game {where} when he plays, "
-                             f"{p.signing_odds:.0%} to play this season, about {p.signing_share or 0:.0%} "
-                             "of the rest of it"] + [q for q in p.signals if not any(
-                                   w in q for w in ("no value until", "not on an NFL roster", "has missed his team"))]
         if platform_says_sits and p.position not in ("DST", "K"):
             own = mean = sd = 0.0
             p.play_probability = 0.0
@@ -1986,6 +1979,9 @@ def project_snapshot(
     for p in players:
         p.nfl_opponent = opponents.get(p.team) if p.team else None
 
+    from . import signing_cards
+
+    signing_cards.annotate(snapshot, cfg, history, now)
     if report.unmatched:
         report.notes.append(f"{len(report.unmatched)} player(s) could not be matched to nflverse history")
     mine = {p.name for p in snapshot.my_team.roster}
