@@ -2,24 +2,24 @@
  "season": 2026,
  "teams": {
   "1": {
+   "-16025": "49ers D/ST",
    "-16027": "Buccaneers D/ST",
-   "-16030": "Jaguars D/ST",
    "2976212": "Stefon Diggs",
    "3046779": "Jared Goff",
+   "3052587": "Baker Mayfield",
    "3916387": "Lamar Jackson",
    "4047650": "DK Metcalf",
    "4241478": "DeVonta Smith",
    "4262921": "Justin Jefferson",
-   "4361529": "Isiah Pacheco",
    "4431459": "Tyler Warren",
    "4432620": "Parker Washington",
-   "4567104": "Will Reichard",
    "4569987": "Jaylen Warren",
    "4575131": "Jacory Croskey-Merritt",
    "4608686": "Kyle Monangai",
    "4682745": "Jaylen Wright",
+   "4686361": "Cam Little",
    "4702555": "Jonah Coleman",
-   "4837248": "Fernando Mendoza"
+   "5220680": "Ted Hurst III"
   },
   "10": {
    "-16007": "Broncos D/ST",
@@ -159,6 +159,7 @@
   "7": {
    "-16009": "Packers D/ST",
    "-16016": "Vikings D/ST",
+   "3124679": "Jason Sanders",
    "4036378": "Jordan Love",
    "4038441": "Justice Hill",
    "4239993": "Tee Higgins",
@@ -171,8 +172,7 @@
    "4571557": "Spencer Shrader",
    "4612826": "Ladd McConkey",
    "4685720": "Bryce Young",
-   "4871023": "Carnell Tate",
-   "4912274": "Sione Vaki"
+   "4871023": "Carnell Tate"
   },
   "9": {
    "-16005": "Browns D/ST",
