@@ -296,7 +296,7 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
          retentions: tuple[float, ...] = (), units: dict[int, list[PlayerRow]] | None = None,
          on_game=None, odds_variants: dict | None = None, fmt: LeagueFormat = ESPN,
          keep_sims: bool = False, chooser: dict | None = None, mover: dict | None = None,
-         trader: dict | None = None, trade_weeks: tuple[int, ...] = ()) -> Replay:
+         trader: dict | None = None, trade_weeks: tuple[int, ...] = (), waiver_round=None) -> Replay:
     """Draft and play one league through week 17, grading as it goes.
     ``weekly``: week -> projected players (games before it only);
     ``points``: (week, player id) -> real PPR points; ``retentions``: other
@@ -321,7 +321,8 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
     returning (partner index, ids given, ids got[, drops, adds]) or None
     (drops and adds: team index -> ids let go or picked up to make the
     rosters fit), made before the waivers of each of ``trade_weeks`` (the
-    caller decides acceptance)."""
+    caller decides acceptance). An optional waiver_round(snapshot) replaces
+    the standard claims loop and returns roster IDs and the next priority order."""
     rng = np.random.default_rng(seed)
     out = Replay(season, seed)
     rows = {w: {p.player_id: p for p in ps} for w, ps in weekly.items()}
@@ -345,7 +346,7 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
             return here.get(pid) or _stub(pid, last_seen.get(pid))
 
         # Waivers, worst record first.
-        if week > 1:
+        if week > 1 and waiver_round is None:
             waiver = sorted(range(fmt.n_teams), key=lambda t: (wins[t], pts[t]))
         owned = {pid for r in held for pid in r}
         free = [p for pid, p in here.items() if pid not in owned and p.position in NEEDS]
@@ -373,7 +374,11 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
                                        "give": list(give), "get": list(get),
                                        "drops": {str(a): list(b) for a, b in (drops or {}).items()},
                                        "adds": {str(a): list(b) for a, b in (adds or {}).items()}})
-        for t in waiver:
+        if waiver_round is not None:
+            # A paired experiment can clear every queue from one pre-claim
+            # snapshot, carrying successful claims' priority through the season.
+            held, waiver = waiver_round(snap)
+        for t in waiver if waiver_round is None else ():
             roster = [row(pid) for pid in held[t]]
             for slot in _holes(roster, slots):
                 cands = sorted((p for p in free if _plays(p) and p.position in ELIGIBLE[slot]),
