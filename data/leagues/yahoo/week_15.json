@@ -5924,7 +5924,7 @@
         },
         {
           "player_id": "100001",
-          "name": "Falcons",
+          "name": "Atlanta",
           "position": "DST",
           "team": "ATL",
           "status": "",
@@ -7152,7 +7152,7 @@
         },
         {
           "player_id": "100030",
-          "name": "Jaguars",
+          "name": "Jacksonville",
           "position": "DST",
           "team": "JAX",
           "status": "",
@@ -8305,7 +8305,7 @@
         },
         {
           "player_id": "100013",
-          "name": "Raiders",
+          "name": "Las Vegas",
           "position": "DST",
           "team": "LV",
           "status": "",
@@ -11839,7 +11839,7 @@
         },
         {
           "player_id": "100025",
-          "name": "49ers",
+          "name": "San Francisco",
           "position": "DST",
           "team": "SF",
           "status": "",
@@ -11914,7 +11914,7 @@
         },
         {
           "player_id": "100014",
-          "name": "Rams",
+          "name": "Los Angeles",
           "position": "DST",
           "team": "LA",
           "status": "",
@@ -13143,7 +13143,7 @@
         },
         {
           "player_id": "100003",
-          "name": "Bears",
+          "name": "Chicago",
           "position": "DST",
           "team": "CHI",
           "status": "",
@@ -15676,7 +15676,7 @@
         },
         {
           "player_id": "100002",
-          "name": "Bills",
+          "name": "Buffalo",
           "position": "DST",
           "team": "BUF",
           "status": "",
@@ -16828,7 +16828,7 @@
         },
         {
           "player_id": "100020",
-          "name": "Jets",
+          "name": "New York",
           "position": "DST",
           "team": "NYJ",
           "status": "",
@@ -31527,7 +31527,7 @@
     }
   ],
   "matchup": null,
-  "synced_at": "2026-12-16T02:45:32.167113+00:00",
+  "synced_at": "2026-12-16T02:59:37.353605+00:00",
   "extra": {
     "source": "yahoo-web"
   },
