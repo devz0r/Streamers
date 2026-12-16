@@ -815,3 +815,37 @@ def test_back_from_a_long_absence_keeps_his_history(cfg, monkeypatch, platform, 
     assert back.projection_source.startswith(expect), back.projection_source
     if expect == "model":
         assert back.ros_value > 8.0          # his games (15 a game, shrunk), not a cautious first week back
+
+
+def test_a_veteran_signed_after_a_season_away_is_priced_as_a_signing_until_he_plays(cfg, monkeypatch):
+    """Joe Mixon: last game 2024, signed by Seattle in December 2026, listed on
+    its roster with no projection. Priced as an in-season signing a week on."""
+    from datetime import UTC, datetime, timedelta
+
+    import streamer.data.news as news
+    import streamer.roster.projections as pj
+    from streamer.roster.futures import after_signing
+
+    snap = _stale_snapshot("", None, "LV")
+    monkeypatch.setattr(pj, "_implied_scale", lambda *a, **k: ({}, "test"))
+    monkeypatch.setattr(pj, "match_players",
+                        lambda rows, index: type("M", (), {"mapping": {"g1": "nfl-g1"}, "unmatched": []})())
+    monkeypatch.setattr(news, "signed_dates", lambda *a, **k: {"gone guy": datetime.now(UTC) - timedelta(days=8)})
+    pj.project_snapshot(snap, cfg.for_profile("espn"), rankings=None, allow_network=False,
+                        history=_stale_history())
+    g = snap.free_agents[0]
+    assert g.projection_source.startswith("model") and g.ros_value > 5.0 and g.projection == 0.0
+    assert g.signing_weeks == 1 and g.signing_odds == pytest.approx(after_signing(1)[0], abs=1e-3)
+    assert 0 < g.signing_share < g.signing_odds
+    assert any("signed by LV" in s for s in g.signals)
+
+
+def test_a_week_without_a_debut_lowers_the_chance_he_plays():
+    from streamer.data.news import expected_share
+    from streamer.roster.futures import PLAYS_AFTER_SIGNING, after_signing
+
+    assert after_signing(0)[0] == pytest.approx(PLAYS_AFTER_SIGNING)
+    assert after_signing(1)[0] == pytest.approx(8 / 12)
+    assert after_signing(1)[1][0] == 3                      # the ones who debuted a week on lead the wait
+    assert after_signing(20)[0] == 0.0
+    assert expected_share(0.6, 0, 3, since=1) < expected_share(0.6, 0, 3, since=0)

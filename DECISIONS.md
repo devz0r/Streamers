@@ -6546,3 +6546,26 @@ Are the page's P(playoffs) and P(title) better than odds from the standings alon
 | P(title) | 0.0746 | 0.0753 (+0.9%) | 4 of 4 seasons; every week |
 
 Calibration is close throughout: said 40% happened 39.7%, said 77% happened 77.8%, said 99% happened 98.1%; for titles said 14% happened 13.1%, said 39% happened 39.1%. The edge over standings is small (most of what decides a playoff spot by week 13 is the record already banked) but it passes the held-out rule. On our own two leagues (`scripts/grade_my_odds.py`, 24 teams, logged odds against the final field) the model and standings tied within noise (ESPN 0.215 vs 0.203, Yahoo 0.070 vs 0.068): too few teams to tell. No change; the odds stand as they are.
+
+### Veterans signed in season: until they play (week 15)
+Joe Mixon (last game 2024, unsigned all of 2026) signed with Seattle on 9 December. The page priced him on his chance of signing until the news said he had, then at his value when he plays (12.3 a game, 72% of his 2024) times the measured chance a signing plays and how long his debut takes (`futures.PLAYS_AFTER_SIGNING`, `DEBUT_WAIT`, 17 veterans 2022-2025). Two gaps, both closed:
+
+- **A week without a debut now counts against him.** The chance and the wait were the ones at signing, every week. Now they are the measured signings still waiting that many weeks on (`futures.after_signing`): 13/17 at signing, 8/12 a week on, 5/9 two weeks on. The weeks come from the signing log's first sighting of him signed (`data.news.signed_dates`).
+- **A platform listing no longer ends it.** Once a platform lists him on the new team and drops the not-active tag, he was an ordinary player: nothing without a platform projection, or the platform's projection as his season value. Now a player on a new team, more than a season since his last game, seen signing by the log, with no platform projection and no tag, is priced the same way until he plays. A platform projection means he is active, and the ordinary path stands (tested in `test_roster_projections.py`).
+
+The measured odds stay those of the 17 for now; the larger history below says where they should go next.
+
+### Signing history: every in-season veteran signing, 2016-2026 (week 15)
+`scripts/build_signing_history.py` (job `runner-script`), from nflverse's weekly rosters, player stats, snap counts and OverTheCap contracts; the table is `data/signing_history.csv` (611 signings of skill players who had scored before, after 3+ weeks on no roster). Of the 143 who averaged 6+ PPR in their last 4+-game season, 57% played that season, at a median 0.61 of their old points a game. Where the team put him is the league's verdict, and it splits them cleanly:
+
+| landed | n | played | points a game when he played | of his old level (median) | points a team game |
+|---|---|---|---|---|---|
+| active roster | 69 | 81% | 7.8 | 0.65 | 4.3 |
+| practice squad | 55 | 35% | 4.5 | 0.38 | 0.8 |
+| backs, active roster | 29 | 93% | | 0.66 | 5.4 |
+| backs, practice squad | 22 | 36% | | 0.31 | 0.5 |
+
+A deal above the minimum (38) played 63% at 11.4 a game, the minimum (105) 55% at 5.4; teams with a teammate just on injured reserve did not play the signing more (51% vs 64%). Time unsigned, age and how he left split far less. Nothing is fitted from it yet: the fit, held out by season, is the next step, with the landing (active or practice squad) and the contract first.
+
+### Consensus weight for players with few games this season (week 15)
+Should the FantasyPros consensus count for more where our model has little to go on? `scripts/fit_consensus_weight.py` now splits players with three or fewer games this season. ESPN 55 player-weeks, Yahoo 44: in sample the best weight is higher (0.60 and 0.80, against 0.40-0.50 for everyone else), but held out by week it fails (ESPN worse than ours alone in all three weeks, Yahoo 2 of 3), and the page's weight today already takes most of the gain (ESPN 45.09 against the best 44.92). No separate weight. The players this was for -- a veteran signing with no games -- are not in the consensus log at all (no team, or not active), so this cannot speak for them; it is rerun with the rest-of-season target after week 16.

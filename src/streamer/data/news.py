@@ -369,13 +369,14 @@ def trending_adds(cfg: Config, allow_network: bool = True) -> list[str]:
 LAST_WEEK = 17
 
 
-def expected_share(odds: float, lag: int, weeks_left: int) -> float:
+def expected_share(odds: float, lag: int, weeks_left: int, since: int = 0) -> float:
     """Share of the ``weeks_left`` he is expected to play: his chance of
     playing at all, times the weeks left after signing and the measured wait
-    for a first game (:data:`roster.futures.DEBUT_WAIT`)."""
-    from ..roster.futures import DEBUT_WAIT
+    for a first game (:data:`roster.futures.DEBUT_WAIT`), ``since`` weeks
+    after a signing he has not yet played from."""
+    from ..roster.futures import after_signing
 
-    weights = [float(c) for c in DEBUT_WAIT]
+    weights = [float(c) for c in after_signing(since)[1]]
     total = sum(weights) or 1.0
     left = sum(c * max(weeks_left - lag - w, 0) for w, c in enumerate(weights)) / total
     return odds * left / max(weeks_left, 1)
@@ -432,6 +433,29 @@ def record_signings(path, sightings: list[tuple[str, str, str, str | None]], on_
     d.to_parquet(path, index=False)
 
 
+def signed_dates(path, now: datetime, days: float = 150.0) -> dict[str, datetime]:
+    """Normalized name -> when the log first saw him signed, within ``days``."""
+    import pandas as pd
+
+    from ..roster.players import normalize_name
+
+    d = _read_log(path)
+    if d.empty:
+        return {}
+    d = d[d["stage"] == "signed"]
+    out: dict[str, datetime] = {}
+    for name, seen in zip(d["name"], pd.to_datetime(d["seen"], utc=True, errors="coerce")):
+        if pd.notna(seen) and now - seen.to_pydatetime() <= timedelta(days=days):
+            k = normalize_name(str(name))
+            out[k] = min(out.get(k, seen.to_pydatetime()), seen.to_pydatetime())
+    return out
+
+
+def weeks_since(at: datetime | None, now: datetime) -> int:
+    """Whole weeks between a signing and now (0 when unknown)."""
+    return max(int((now - at).days // 7), 0) if at is not None else 0
+
+
 def fitted_stage_odds(path, prior: dict[str, float], k: float = 10.0, need: int = 5) -> dict[str, tuple[float, int]]:
     """Each stage's chance of signing: the resolved sightings' rate, shrunk
     toward the configured judgment by ``k`` cases once ``need`` are in."""
@@ -460,14 +484,14 @@ def attach(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
     (:func:`fitted_stage_odds`); the weeks until he does are judgment; what happens after signing is measured
     (:data:`roster.futures.PLAYS_AFTER_SIGNING`, ``DEBUT_WAIT``). Returns a
     line per player marked."""
-    from ..roster.futures import PLAYS_AFTER_SIGNING
+    from ..roster.futures import after_signing
     from ..roster.players import normalize_name
     from ..teams import normalize_team
 
     conf = (cfg.raw.get("roster") or {}).get("free_agent_news") or {}
     for p in snapshot.all_players():
         p.signing_team = p.signing_odds = p.signing_share = None
-        p.signing_wait, p.news = 0, ""
+        p.signing_wait, p.signing_weeks, p.news = 0, 0, ""
     if not conf:
         return []
     now = now or datetime.now(UTC)
@@ -495,6 +519,7 @@ def attach(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
                 signed_on[(normalize_name(q["full_name"]), q.get("position"))] = normalize_team(q["team"])
     headlines = league_items(cfg, allow_network)
     weeks_left = max(LAST_WEEK - int(snapshot.week) + 1, 1)
+    signed_at = signed_dates(path, now)
     notes, sightings = [], []
     for p in watch:
         key = normalize_name(p.name)
@@ -510,10 +535,12 @@ def attach(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
         if sig is None or sig.stage not in odds_by:
             continue
         sightings.append((p.name, p.position, sig.stage, sig.team))
-        odds = float(odds_by[sig.stage]) * PLAYS_AFTER_SIGNING
+        # Signed and still not playing: each week without a game counts against him.
+        since = weeks_since(signed_at.get(key), now) if sig.stage == "signed" else 0
+        odds = float(odds_by[sig.stage]) * after_signing(since)[0]
         lag = int(lag_by.get(sig.stage, 0))
-        p.signing_team, p.signing_odds, p.signing_wait = sig.team, round(odds, 3), lag
-        p.signing_share = round(expected_share(odds, lag, weeks_left), 3)
+        p.signing_team, p.signing_odds, p.signing_wait, p.signing_weeks = sig.team, round(odds, 3), lag, since
+        p.signing_share = round(expected_share(odds, lag, weeks_left, since), 3)
         p.news = (f"news {sig.published:%b %d}: {sig.headline}"
                   + (" -- a legal case is also in the news" if sig.legal else ""))
         notes.append(f"{p.name}: {sig.stage}{' with ' + sig.team if sig.team else ''}, "

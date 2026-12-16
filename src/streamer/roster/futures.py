@@ -143,6 +143,18 @@ def qb_heir_share(heir: PlayerRow, heir_level: float, lead_level: float) -> floa
 #: the news has close to signing (``PlayerRow.signing_odds``).
 PLAYS_AFTER_SIGNING = 13 / 17
 DEBUT_WAIT = (5, 3, 0, 0, 1, 0, 1, 2, 0, 1)
+#: Of the 17, those who did not play that season.
+NEVER_AFTER_SIGNING = 4
+
+
+def after_signing(weeks: int = 0) -> tuple[float, tuple[int, ...]]:
+    """His chance of playing this season and the wait for his first game
+    (weeks, as counts), ``weeks`` after he signed without playing: only the
+    measured signings still waiting by then. A week without a debut moves him
+    toward the four who never played (13/17 at signing, 8/12 a week on)."""
+    tail = tuple(DEBUT_WAIT[max(int(weeks), 0):])
+    n = sum(tail)
+    return (n / (n + NEVER_AFTER_SIGNING) if n else 0.0), (tail if n else (1,))
 
 
 @dataclass
@@ -303,7 +315,7 @@ def _initial_absence(p: PlayerRow, n: int, rng: np.random.Generator, conf: dict,
         # On no roster, with news of a team: he plays only if he signs and
         # makes it onto the field, after the weeks to sign and the measured
         # wait for a first game.
-        pmf = np.asarray(DEBUT_WAIT, dtype=float)
+        pmf = np.asarray(after_signing(int(getattr(p, "signing_weeks", 0) or 0))[1], dtype=float)
         wait = int(getattr(p, "signing_wait", 0) or 0) + rng.choice(np.arange(len(pmf)), size=n, p=pmf / pmf.sum())
         return np.where(rng.random(n) < float(odds), np.maximum(wait, 1), GONE)
     if p.status in LONG_TERM_OUT_STATUSES:

@@ -159,6 +159,9 @@ class PlayerRow:
     signing_odds: float | None = None
     signing_wait: int = 0
     signing_share: float | None = None
+    #: Weeks since he signed without a game: the measured signings that had
+    #: not played by then are the ones that price him (``futures.after_signing``).
+    signing_weeks: int = 0
     news: str = ""
     #: The part of ``ros_value`` inherited from an absent teammate's work.
     #: The season simulation takes it back out when it plays that absence
