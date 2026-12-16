@@ -123,7 +123,10 @@ def annotate(snap, cfg, history, now=None):
 def current_price(p):
     where = f"for {p.signing_team}" if p.signing_team else "on a new team"
     share = p.signing_share or 0.
-    return (f"current: {p.signing_odds:.1%} to play this NFL season, {share:.1%} of fantasy weeks "
+    basis = {"DEV": " (listed on the practice squad now: priced from practice-squad signings)",
+             "ACT": " (listed on the active roster now: priced from active-roster signings)"}.get(
+        getattr(p, "signing_live", None), "")
+    return (f"current{basis}: {p.signing_odds:.1%} to play this NFL season, {share:.1%} of fantasy weeks "
             f"through week {LAST_WEEK}, {p.ros_value:.2f} a game {where} when he plays, "
             f"{p.ros_value*share:.2f} expected per week")
 
@@ -132,7 +135,7 @@ def refresh_prices(snap):
     """Keep card values in sync after any downstream season blends."""
     for p in snap.all_players():
         if p.signing_odds is not None and p.ros_value is not None and p.signals:
-            prefix, marker, _ = p.signals[0].rpartition("current: ")
+            prefix, marker, _ = p.signals[0].rpartition("current")
             if marker:
                 p.signals[0] = prefix + current_price(p)
 
@@ -144,6 +147,7 @@ def record(snap, cfg):
         if not p.signing_seen or p.signing_share is None or p.ros_value is None:
             continue
         row = dict(name=p.name, team=p.signing_team, seen=p.signing_seen, roster=p.signing_landing,
+                   listed_now=getattr(p, "signing_live", None),
                    missed=p.signing_weeks, odds=p.signing_odds, share=p.signing_share,
                    playing=p.ros_value, expected=p.ros_value*p.signing_share)
         rows.append(row)

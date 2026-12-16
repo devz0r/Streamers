@@ -406,3 +406,31 @@ def test_a_resolution_never_reaches_back_across_another_clubs_signing(tmp_path):
     pd.DataFrame(rows).to_parquet(path)
     key = news.signing_key("A Vet", "RB", "signed", "DAL", 2026)
     assert news.signed_dates(path, NOW + timedelta(days=20))[key] == NOW + timedelta(days=20)
+
+
+def test_a_live_practice_squad_listing_prices_him_from_the_landing_curve(tmp_cfg, monkeypatch):
+    import pandas as pd
+
+    from streamer.roster import signing_landing, signing_status
+
+    snap = _league(tmp_cfg)
+    p = snap.teams[1].roster[0]
+    snap.week = 15
+    now = datetime(2026, 12, 16, 15, tzinfo=UTC)
+    at = datetime(2026, 12, 9, 15, tzinfo=UTC)
+    games = [dict(week=w, gameday=d, gametime="16:25", home_score=s, away_score=s)
+             for w, d, s in ((14, "2026-12-13", 20), (15, "2026-12-20", None), (16, "2026-12-27", None),
+                             (17, "2027-01-03", None), (18, "2027-01-10", None))]
+    monkeypatch.setattr(news, "signing_schedule", lambda *a: pd.DataFrame(games))
+    monkeypatch.setattr(signing_landing, "curve", lambda cfg, landing, k, left:
+                        (0.16, [0.4, 0.4, 0.2] + [0.0] * 15) if landing == "DEV" else None)
+    monkeypatch.setattr(signing_status, "live_landing", lambda *a: None)
+    news.price_signing(p, snap, tmp_cfg, "SEA", at, now)
+    legacy_odds, legacy_share = p.signing_odds, p.signing_share
+    assert p.signing_live is None and legacy_odds == pytest.approx(8 / 12, abs=.001)
+    monkeypatch.setattr(signing_status, "live_landing", lambda *a: "DEV")
+    news.price_signing(p, snap, tmp_cfg, "SEA", at, now)
+    assert p.signing_live == "DEV" and p.signing_odds == pytest.approx(0.16)
+    assert p.signing_pmf[:3] == [0.4, 0.4, 0.2] and p.signing_share < legacy_share
+    news.clear_signing(p)
+    assert p.signing_live is None and p.signing_pmf is None

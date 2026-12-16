@@ -157,9 +157,10 @@ def after_signing(weeks: int = 0) -> tuple[float, tuple[int, ...]]:
     return (n / (n + NEVER_AFTER_SIGNING) if n else 0.0), (tail if n else (1,))
 
 
-def signing_delays(since: int, lag: int, current_game: bool):
-    """Team games to sit. The current week is always out, but a bye costs no game."""
-    weights = np.asarray(after_signing(since)[1], dtype=float)
+def signing_delays(since: int, lag: int, current_game: bool, curve=None):
+    """Team games to sit. The current week is always out, but a bye costs no game.
+    ``curve``: the wait from a live listing (``roster.signing_landing``), else the 17 cases'."""
+    weights = np.asarray(curve if curve is not None else after_signing(since)[1], dtype=float)
     delays = np.maximum(lag + np.arange(len(weights)), int(current_game))
     return delays, weights / weights.sum()
 
@@ -328,7 +329,8 @@ def _initial_absence(p: PlayerRow, n: int, rng: np.random.Generator, conf: dict,
         # On no roster, with news of a team: he plays only if he signs and
         # makes it onto the field, after the weeks to sign and the measured
         # wait for a first game.
-        delays, pmf = signing_delays(p.signing_weeks, p.signing_wait, ahead is None or week in ahead)
+        delays, pmf = signing_delays(p.signing_weeks, p.signing_wait, ahead is None or week in ahead,
+                                     getattr(p, "signing_pmf", None))
         wait = rng.choice(delays, size=n, p=pmf)
         return np.where(rng.random(n) < float(odds), wait, GONE)
     if p.status in LONG_TERM_OUT_STATUSES:

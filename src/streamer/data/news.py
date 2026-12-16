@@ -370,13 +370,13 @@ LAST_WEEK = 17
 
 
 def expected_share(odds: float, lag: int, weeks_left: int, since: int = 0, *,
-                   games_left: int | None = None, current_game: bool = True) -> float:
+                   games_left: int | None = None, current_game: bool = True, curve=None) -> float:
     """Expected fantasy weeks played through LAST_WEEK before unrelated injuries."""
     from ..roster.futures import signing_delays
 
     if weeks_left <= 0:
         return 0.0
-    delays, pmf = signing_delays(since, lag, current_game)
+    delays, pmf = signing_delays(since, lag, current_game, curve)
     games = weeks_left if games_left is None else games_left
     return float(odds * sum(p * max(games - d, 0) for d, p in zip(delays, pmf)) / weeks_left)
 
@@ -591,12 +591,24 @@ def price_signing(p, snapshot, cfg, team, at, now, stage_odds=1.0, lag=0):
         games = sorted({int(g.week) for g in schedule.itertuples()
                         if g.week > week or (g.week == week and (kickoff_utc(g.gameday, g.gametime) or now) >= now)})
         p.signing_games = [w for w in games if w <= LAST_WEEK]
+    # Listed on the club's practice squad or active roster right now: the
+    # landing curve fitted on the signing history prices him, not the 17 cases.
+    from ..roster import signing_landing, signing_status
+
+    p.signing_live = p.signing_pmf = None
+    if at is not None:
+        p.signing_live = signing_status.live_landing(cfg, snapshot.season, week, p.name, p.position, team)
+        fitted = signing_landing.curve(cfg, p.signing_live, since, len(games))
+        if fitted is not None:
+            odds, p.signing_pmf = stage_odds * fitted[0], [float(x) for x in fitted[1]]
+        else:
+            p.signing_live = None
     if len(games) <= lag:
         odds = 0.0
     p.signing_team, p.signing_odds, p.signing_wait = team, odds, lag
     p.signing_weeks = since
     p.signing_share = expected_share(odds, lag, left, since, games_left=sum(w <= LAST_WEEK for w in games),
-                                     current_game=week in games)
+                                     current_game=week in games, curve=p.signing_pmf)
     p.signing_seen = at.isoformat() if at else ""
 
 
@@ -620,6 +632,7 @@ def has_debuted(p, snapshot, cfg, appearances, now=None):
 
 def clear_signing(p):
     p.signing_team = p.signing_odds = p.signing_share = p.signing_games = p.signing_landing = None
+    p.signing_live = p.signing_pmf = None
     p.signing_wait, p.signing_weeks, p.news, p.signing_seen = 0, 0, "", ""
 
 

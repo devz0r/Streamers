@@ -751,3 +751,14 @@ def test_dropping_a_starter_who_has_not_played_costs_his_week(cfg):
     bench_back = min((p for p in snap.my_team.roster if p.position == "RB"), key=lambda p: p.ros_value)
     assert engine.value_now(add, my_d) < engine.value_now(add, bench_back)
     assert engine.value_now(add, my_d) < engine.base
+
+
+def test_a_signing_needs_a_point_of_title_odds_to_be_a_claim():
+    """Joe Mixon on Seattle's practice squad was a "claim now" at +0.3."""
+    from streamer.roster.title_moves import MIN_GAIN, SIGNING_MIN_GAIN, claim_bar
+
+    vet = _fa("vet", "RB", 12.0)
+    assert claim_bar(vet, 0.0005) == MIN_GAIN
+    vet.signing_odds = 0.16
+    assert claim_bar(vet, 0.0005) == SIGNING_MIN_GAIN
+    assert claim_bar(vet, 0.02) == 0.04                     # the noise bar still rules when larger

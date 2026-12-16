@@ -47,12 +47,42 @@ def _weekly_rosters(cfg: Config, season: int) -> pd.DataFrame:
     from ..data.cache import cached_frame
 
     def build():
-        import nflreadpy
+        from ..data.nflverse import _nflreadpy
 
-        return nflreadpy.load_rosters_weekly(seasons=[season]).to_pandas()
+        return _nflreadpy().load_rosters_weekly(seasons=[season]).to_pandas()
 
     return cached_frame(cfg.raw_dir / f"rosters_weekly_live_{season}.parquet", build,
                         max_age_hours=ROSTER_MAX_AGE_HOURS)
+
+
+_LIVE: dict = {}
+
+
+def live_landing(cfg: Config, season: int, week: int, name: str, position: str, team: str | None) -> str | None:
+    """ACT or DEV: how nflverse's current weekly roster lists him with the club,
+    when it lists him for this week or last; None otherwise (no listing, a
+    reserve or inactive tag, or a source outage), and the 17-case curve prices him."""
+    from ..teams import normalize_team
+    from .players import normalize_name
+
+    if not team:
+        return None
+    if season not in _LIVE:
+        try:
+            r = _weekly_rosters(cfg, int(season))
+            _LIVE[season] = r.assign(_n=r["full_name"].map(normalize_name), _t=r["team"].map(normalize_team))
+        except Exception as exc:  # noqa: BLE001 - one source down: the legacy curve prices him
+            log.warning("weekly rosters for signing pricing unavailable: %s", type(exc).__name__)
+            _LIVE[season] = pd.DataFrame()
+    r = _LIVE[season]
+    if r.empty:
+        return None
+    hit = r[(r._n == normalize_name(name)) & (r.position == position) & (r._t == normalize_team(team))]
+    if hit.empty:
+        return None
+    last = hit.sort_values("week").iloc[-1]
+    status = str(last.status or "")
+    return status if status in ("ACT", "DEV") and int(last.week) >= int(week) - 1 else None
 
 
 def observe(players, season: int, profile: str, rosters: pd.DataFrame, sleeper_db: dict, now: datetime) -> list[dict]:

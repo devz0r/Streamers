@@ -161,6 +161,10 @@ class PlayerRow:
     signing_share: float | None = None
     signing_seen: str = ""
     signing_landing: str | None = None  # first verified weekly listing, display only
+    #: The current nflverse weekly listing (ACT / DEV) that prices him, and the
+    #: wait for his first game it gives (residual club games); None: the 17-case curve.
+    signing_live: str | None = None
+    signing_pmf: list[float] | None = None
     signing_games: list[int] | None = None  # remaining fantasy game weeks for the signing club
     #: Completed games since signing without a debut: the measured signings that had
     #: not played by then are the ones that price him (``futures.after_signing``).

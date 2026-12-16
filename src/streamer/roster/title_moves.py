@@ -63,6 +63,18 @@ STREAMED = ("K", "DST", "D/ST")
 BREAKOUT_MARGIN = 2.0
 #: Title-odds gains below this (in probability) are not worth a transaction.
 MIN_GAIN = 0.002
+#: A claim on a veteran priced as a signing (``PlayerRow.signing_odds``) needs a
+#: clearer edge: his price rests on a thin history (a few hundred signings) that
+#: the simulation's own noise does not measure. Judgment, not fitted: one point
+#: of title odds. Below it the move is a lean. Joe Mixon (practice squad) was
+#: a "claim now" at +0.3 over the Buccaneers' D/ST.
+SIGNING_MIN_GAIN = 0.01
+
+
+def claim_bar(add, noise: float) -> float:
+    """The edge a move needs to be a claim: past the simulation's noise, and
+    for a signing past :data:`SIGNING_MIN_GAIN` as well."""
+    return max(MIN_GAIN, 2.0 * noise, SIGNING_MIN_GAIN if getattr(add, "signing_odds", None) is not None else 0.0)
 #: The most a rival landing one breakout has been seen to cost (0.1 points
 #: of title odds in the ESPN league at week 4), with room to spare: a move
 #: further short than this on its own merits is not priced for blocking.
@@ -1225,7 +1237,7 @@ class TitleEngine:
         best.noise = float((now - ref).std() / np.sqrt(len(now)))
         # Adding a free agent spends no waiver priority.
         best.priority_cost = 0.0 if x.on_waivers is False else self.priority_cost(x.player_id)
-        if best.net >= max(MIN_GAIN, 2.0 * best.noise):
+        if best.net >= claim_bar(x, best.noise):
             best.verdict = "claim"
         elif best.net > 0:
             best.verdict = "lean"
