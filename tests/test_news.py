@@ -265,3 +265,75 @@ def test_an_out_said_of_the_name_just_before_it_is_that_players():
     assert tag_of("Singletary officially ruled out", "Singletary") == "out"
     assert tag_of("Singletary (ankle) ruled out Sunday", "Singletary") == "out"
     assert tag_of("Singletary is ruled out against 49ers", "Singletary") == "out"
+
+
+def test_legacy_log_migrates_first_sightings_by_franchise_season_and_spell(tmp_path):
+    from datetime import timedelta
+
+    import pandas as pd
+
+    path = tmp_path / "log.parquet"
+    pd.DataFrame([dict(name="A. Vet", position="RB", stage="signed", team=None, signed_team="OAK",
+                       seen=NOW.isoformat(), signed=1., resolved=NOW.isoformat())]).to_parquet(path)
+    sighting = ("A Vet", "RB", "signed", "LV")
+    at = NOW + timedelta(days=1)
+    news.record_signings(path, [sighting, sighting, ("A Vet", "RB", "talks", None)], {}, at)
+    key = news.signing_key(*sighting, 2026)
+    assert news.signed_dates(path, at) == {key: NOW}
+    for offset, team in [(2, "SEA"), (3, "LV"), (4, "LV")]:
+        news.record_signings(path, [(*sighting[:3], team)], {}, NOW + timedelta(days=offset))
+    assert news.signed_dates(path, NOW + timedelta(days=4))[key] == NOW + timedelta(days=3)
+    again = NOW + timedelta(days=6)
+    for day in (6, 7):
+        news.record_signings(path, [sighting], {}, NOW + timedelta(days=day), repeats={key: again})
+    assert news.signed_dates(path, again)[key] == again
+    next_year = NOW.replace(year=2027)
+    news.record_signings(path, [sighting], {}, next_year)
+    assert news.signed_dates(path, next_year) == {news.signing_key(*sighting, 2027): next_year}
+    assert len(pd.read_parquet(path)) == 6
+
+
+def test_signing_clock_requires_completed_regular_games_after_sighting(monkeypatch):
+    import pandas as pd
+
+    from streamer.data import nflverse
+
+    at = datetime(2026, 12, 9, 15, 14, tzinfo=UTC)
+    now = datetime(2026, 12, 16, 7, 46, tzinfo=UTC)
+    base = dict(season=2026, game_type="REG", home_team="SEA", away_team="NYG",
+                gameday="2026-12-13", gametime="16:25", home_score=38, away_score=10, week=14)
+    d = pd.DataFrame([base, dict(base, week=13, gameday="2026-12-09", gametime="10:00"),
+                      dict(base, week=15, gameday="2026-12-20"), dict(base, week=16, status="live"),
+                      dict(base, week=17, home_score=None), dict(base, week=18, game_type="POST")]).fillna(
+                          {"status": ""})
+    monkeypatch.setattr(nflverse, "load_schedules", lambda cfg: d)
+    schedule = news.signing_schedule(None, "SEA", 2026)
+    assert news.weeks_since(at, now, schedule) == 1
+    assert news.weeks_since(at, datetime(2026, 12, 13, 22, tzinfo=UTC), schedule) == 0
+    assert news.weeks_since(at, now, schedule[schedule.week != 14]) == 0
+    assert news.weeks_since(at, now.replace(day=19), schedule) == 1
+
+
+@pytest.mark.parametrize("profile", ["espn", "yahoo"])
+def test_mixon_one_game_before_seven_days_on_both_feeds(tmp_cfg, monkeypatch, profile):
+    import pandas as pd
+
+    cfg = tmp_cfg.for_profile(profile)
+    at = datetime(2026, 12, 9, 15, 14, tzinfo=UTC)
+    now = datetime(2026, 12, 16, 7, 46, tzinfo=UTC)
+    snap = _league(cfg)
+    snap.week = 15
+    p = snap.teams[1].roster[0]
+    p.name, p.position = "Joe Mixon", "RB"
+    if profile == "yahoo":
+        p.team, p.status = "SEA", "NA"
+    news.record_signings(news.signing_log_path(cfg), [(p.name, "RB", "signed", "SEA")], {}, at)
+    monkeypatch.setattr(news, "league_items", lambda *a: [
+        _item("Seahawks signed Joe Mixon", when=at.isoformat())])
+    monkeypatch.setattr(news, "trending_adds", lambda *a: [])
+    monkeypatch.setattr(news, "signing_schedule", lambda *a: pd.DataFrame([
+        dict(week=14, gameday="2026-12-13", gametime="16:25", home_score=38, away_score=10)]))
+    for _ in range(2):
+        news.attach(snap, cfg, {}, allow_network=False, now=now)
+        assert p.signing_seen == at.isoformat() and p.signing_weeks == 1
+        assert p.signing_odds == pytest.approx(8/12, abs=.001)

@@ -159,7 +159,8 @@ class PlayerRow:
     signing_odds: float | None = None
     signing_wait: int = 0
     signing_share: float | None = None
-    #: Weeks since he signed without a game: the measured signings that had
+    signing_seen: str = ""
+    #: Completed games since signing without a debut: the measured signings that had
     #: not played by then are the ones that price him (``futures.after_signing``).
     signing_weeks: int = 0
     news: str = ""

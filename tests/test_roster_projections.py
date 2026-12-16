@@ -827,10 +827,11 @@ def test_a_veteran_signed_after_a_season_away_is_priced_as_a_signing_until_he_pl
     from streamer.roster.futures import after_signing
 
     snap = _stale_snapshot("", None, "LV")
+    monkeypatch.setattr(news, "signing_schedule", lambda *a: None)
     monkeypatch.setattr(pj, "_implied_scale", lambda *a, **k: ({}, "test"))
     monkeypatch.setattr(pj, "match_players",
                         lambda rows, index: type("M", (), {"mapping": {"g1": "nfl-g1"}, "unmatched": []})())
-    monkeypatch.setattr(news, "signed_dates", lambda *a, **k: {"gone guy": datetime.now(UTC) - timedelta(days=8)})
+    monkeypatch.setattr(news, "signed_dates", lambda *a, **k: {("gone guy", "WR", "signed", "LV", 2026): datetime.now(UTC) - timedelta(days=8)})
     pj.project_snapshot(snap, cfg.for_profile("espn"), rankings=None, allow_network=False,
                         history=_stale_history())
     g = snap.free_agents[0]
@@ -849,3 +850,30 @@ def test_a_week_without_a_debut_lowers_the_chance_he_plays():
     assert after_signing(1)[1][0] == 3                      # the ones who debuted a week on lead the wait
     assert after_signing(20)[0] == 0.0
     assert expected_share(0.6, 0, 3, since=1) < expected_share(0.6, 0, 3, since=0)
+
+
+def test_on_team_signing_clock_survives_refresh_until_platform_projects(tmp_cfg, monkeypatch):
+    from datetime import UTC, datetime
+
+    from streamer.data import news
+    from streamer.roster import projections as pj
+
+    cfg = tmp_cfg.for_profile("espn")
+    at = datetime(2026, 12, 9, 15, 14, tzinfo=UTC)
+    now = datetime(2026, 12, 16, 7, 46, tzinfo=UTC)
+    snap = _stale_snapshot("", None, "SEA")
+    snap.week = 15
+    p = snap.free_agents[0]
+    news.record_signings(news.signing_log_path(cfg), [(p.name, p.position, "signed", "SEA")], {}, at)
+    monkeypatch.setattr(news, "signing_schedule", lambda *a: pd.DataFrame([
+        dict(week=14, gameday="2026-12-13", gametime="16:25", home_score=38, away_score=10)]))
+    monkeypatch.setattr(pj, "_implied_scale", lambda *a, **k: ({}, "test"))
+    monkeypatch.setattr(pj, "match_players",
+                        lambda rows, index: type("M", (), {"mapping": {"g1": "nfl-g1"}, "unmatched": []})())
+    for projection in (None, None, 10.):
+        p.platform_projection = projection
+        pj.project_snapshot(snap, cfg, allow_network=False, history=_stale_history(), now=now)
+        if projection:
+            assert p.signing_share is None and p.signing_odds is None
+        else:
+            assert p.signing_weeks == 1 and p.signing_odds == .667

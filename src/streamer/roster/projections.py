@@ -1416,6 +1416,12 @@ def project_snapshot(
         if "team" in latest else {}
     index = build_index(latest[["player_id", "player_display_name", "position", "team"]])
     players = snapshot.all_players()
+    from ..data import news
+
+    for p in players:
+        if p.signing_odds is not None and (not p.unsigned or
+                (not p.on_bye and 0 < (p.platform_projection or 0) <= PLATFORM_MAX.get(p.position, 60))):
+            news.clear_signing(p)
     matched = match_players([p for p in players if p.position in SKILL], index)
     report.unmatched = matched.unmatched
     # The platform knows who plays where before the box scores do.
@@ -1710,25 +1716,13 @@ def project_snapshot(
                 # nothing or to every week, by how the platform listed him.
                 from datetime import UTC, datetime
 
-                from ..data.news import LAST_WEEK, expected_share, signed_dates, signing_log_path
-                from ..data.news import weeks_since as weeks_since_signing
-                from .futures import after_signing
-
-                now = datetime.now(UTC)
+                clock = now or datetime.now(UTC)
                 if signed_at is None:
-                    signed_at = signed_dates(signing_log_path(cfg), now)
-                at = signed_at.get(_norm_name(p.name))
+                    signed_at = news.signed_dates(news.signing_log_path(cfg), clock)
+                at = signed_at.get(news.signing_key(p.name, p.position, "signed", p.team, snapshot.season))
                 if at is not None:
-                    since = weeks_since_signing(at, now)
-                    odds = after_signing(since)[0]
-                    left = max(LAST_WEEK - int(snapshot.week) + 1, 1)
-                    p.signing_team, p.signing_odds, p.signing_wait = p.team, round(odds, 3), 0
-                    p.signing_weeks = since
-                    p.signing_share = round(expected_share(odds, 0, left, since), 3)
-                    p.signals.append(f"signed by {p.team} {at:%b %d} after more than a season without a game, "
-                                     f"no game for them yet: priced like veterans signed in season, {odds:.0%} "
-                                     f"to play this season, about {p.signing_share:.0%} of the rest of it, until "
-                                     "he does")
+                    news.price_signing(p, snapshot, cfg, p.team, at, clock)
+                    p.signals.append(f"signed by {p.team}, first seen {at:%b %d}")
                     signing = True
             # Back from a long absence: out more than ``inactive_weeks`` with no tag left, and the
             # platform projecting him near his old level, is a return from injury -- his history

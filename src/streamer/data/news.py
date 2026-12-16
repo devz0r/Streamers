@@ -286,7 +286,7 @@ def read(items: list[dict], name: str, now: datetime, lookback_days: float = 14.
     legal = False
     for it in items:
         when = _when(it)
-        if when is None or now - when > timedelta(days=lookback_days):
+        if when is None or when > now or now - when > timedelta(days=lookback_days):
             continue
         head = str(it.get("headline") or it.get("title") or "")
         text = f"{head} {it.get('story') or it.get('description') or ''}"
@@ -405,55 +405,158 @@ def _read_log(path):
     return pd.DataFrame(columns=LOG_COLUMNS)
 
 
-def record_signings(path, sightings: list[tuple[str, str, str, str | None]], on_team: dict[tuple[str, str], str],
-                    now: datetime, resolve_days: float = 28.0) -> None:
-    """Add the first sighting of each (player, stage) and resolve open ones:
-    ``on_team`` (normalized name, position) -> team for every player now on
-    an NFL team. Unsigned ``resolve_days`` after the sighting counts as no."""
+def _season(at: datetime) -> int:
+    """Legacy timestamps in January and February belong to the preceding NFL season."""
+    from ..roster.locked import EASTERN
+
+    local = at.astimezone(EASTERN)
+    return local.year - int(local.month <= 2)
+
+
+def signing_key(name, position, stage, team, season):
+    from ..roster.players import normalize_name
+    from ..teams import normalize_team
+
+    return normalize_name(name), position.upper(), stage, normalize_team(team) or "", int(season)
+
+
+def _events(d):
+    """Upgrade old log rows without changing the time or stage outcome."""
     import pandas as pd
 
-    from ..roster.players import normalize_name
+    if d.empty:
+        return
+    stamps = pd.to_datetime(d.seen, format="mixed", utc=True, errors="coerce")
+    for i, stamp in stamps.dropna().sort_values().items():
+        r = d.loc[i]
+        year = _season(stamp) if pd.isna(r.get("season")) else int(r.season)
+        team = r.team
+        if r.stage == "signed" and (pd.isna(team) or not team):
+            team = r.get("signed_team")
+        key = signing_key(r["name"], r.position, r.stage, team, year)
+        d.loc[i, ["season", "team"]] = [year, key[3]]
+        yield key, stamp.to_pydatetime()
 
+
+def record_signings(path, sightings: list[tuple[str, str, str, str | None]], on_team: dict[tuple[str, str], str],
+                    now: datetime, resolve_days: float = 28.0, *, season=None, repeats=None) -> None:
+    """One first sighting across leagues per spell. A different signed club
+    or a new explicit re-signing report starts another spell. A repeated
+    headline, missing team or stale platform listing cannot restart a clock.
+    """
+    import pandas as pd
+
+    year = season or _season(now)
     d = _read_log(path)
-    have = set(zip(d["name"], d["stage"]))
-    new = [{"name": n, "position": pos, "stage": st, "team": tm or "", "seen": now.isoformat(),
-            "signed": float("nan"), "signed_team": "", "resolved": ""}
-           for n, pos, st, tm in sightings if (n, st) not in have]
+    have, latest = {}, {}
+    for key, at in _events(d):
+        have[key] = at
+        if key[2] == "signed" and key[3]:
+            latest[key[:2] + key[4:]] = key[3]
+    new = []
+    for n, pos, stage, tm in sightings:
+        key = signing_key(n, pos, stage, tm, year)
+        player = key[:2] + key[4:]
+        team = key[3]
+        changed = stage == "signed" and team and latest.get(player, team) != team
+        repeat = (repeats or {}).get(key)
+        if key in have and not changed and not (repeat and have[key] < repeat <= now):
+            continue
+        have[key] = now
+        if stage == "signed" and team:
+            latest[player] = team
+        new.append(dict(name=n, position=pos, stage=stage, team=team, season=year, seen=now.isoformat(),
+                        signed=float("nan"), signed_team="", resolved=""))
     if new:
         d = pd.concat([d, pd.DataFrame(new)], ignore_index=True)
     if d.empty:
         return
-    for i, r in d[d["resolved"].fillna("") == ""].iterrows():
-        team = on_team.get((normalize_name(r["name"]), r["position"]))
-        if team:
+    stamps = pd.to_datetime(d.seen, format="mixed", utc=True, errors="coerce")
+    for i, r in d[d.resolved.fillna("") == ""].iterrows():
+        if pd.isna(stamps[i]) or stamps[i] > now:
+            continue
+        key = signing_key(r["name"], r.position, r.stage, r.team, r.season)
+        team = on_team.get(key[:2]) if key[-1] == year else None
+        if team and (r.stage != "signed" or not r.team or team == r.team):
             d.loc[i, ["signed", "signed_team", "resolved"]] = [1.0, team, now.isoformat()]
-        elif now - datetime.fromisoformat(r["seen"]) > timedelta(days=resolve_days):
+        elif now - stamps[i] > timedelta(days=resolve_days):
             d.loc[i, ["signed", "resolved"]] = [0.0, now.isoformat()]
     path.parent.mkdir(parents=True, exist_ok=True)
     d.to_parquet(path, index=False)
 
 
-def signed_dates(path, now: datetime, days: float = 150.0) -> dict[str, datetime]:
-    """Normalized name -> when the log first saw him signed, within ``days``."""
-    import pandas as pd
-
-    from ..roster.players import normalize_name
-
-    d = _read_log(path)
-    if d.empty:
-        return {}
-    d = d[d["stage"] == "signed"]
-    out: dict[str, datetime] = {}
-    for name, seen in zip(d["name"], pd.to_datetime(d["seen"], utc=True, errors="coerce")):
-        if pd.notna(seen) and now - seen.to_pydatetime() <= timedelta(days=days):
-            k = normalize_name(str(name))
-            out[k] = min(out.get(k, seen.to_pydatetime()), seen.to_pydatetime())
+def signed_dates(path, now: datetime, days: float = 150.0) -> dict[tuple, datetime]:
+    """First sighting of each current signing spell, never a future row."""
+    out = {}
+    for key, at in _events(_read_log(path)):
+        if key[2] == "signed" and key[3] and timedelta(0) <= now - at <= timedelta(days=days):
+            # A club left for a later signing is no longer a current spell.
+            for old in list(out):
+                if old[:3] == key[:3] and old[4] == key[4] and old != key:
+                    del out[old]
+            out[key] = at
     return out
 
 
-def weeks_since(at: datetime | None, now: datetime) -> int:
-    """Whole weeks between a signing and now (0 when unknown)."""
-    return max(int((now - at).days // 7), 0) if at is not None else 0
+def signing_schedule(cfg, team, season):
+    from .nflverse import load_schedules
+    from ..teams import normalize_team
+
+    club = normalize_team(team)
+    if not club:
+        return None
+    try:
+        d = load_schedules(cfg)
+        return d[(d.season == season) & (d.game_type == "REG")
+                 & ((d.home_team == club) | (d.away_team == club))]
+    except Exception as exc:  # a schedule outage must not disable news pricing
+        log.warning("signing schedule unavailable: %s", type(exc).__name__)
+        return None
+
+
+def weeks_since(at: datetime | None, now: datetime, schedule=None) -> int:
+    """Completed games after sighting. Only with no team schedule use whole
+    elapsed weeks. NFLverse schedule scores are final, never the live feed.
+    A same-day historical snapshot needs explicit finality or a conservative
+    four-hour window to avoid backdating a final score into a game.
+    """
+    import pandas as pd
+
+    from ..roster.locked import kickoff_utc
+
+    if at is None:
+        return 0
+    if schedule is None or schedule.empty:
+        return max(int((now - at).days // 7), 0)
+    missed = set()
+    for game in schedule.itertuples():
+        kick = kickoff_utc(game.gameday, game.gametime)
+        if not kick or not at < kick <= now:
+            continue
+        final = str(getattr(game, "status", "")).lower() in ("final", "completed")
+        if not final and (getattr(game, "status", "") or now < kick + timedelta(hours=4)):
+            continue
+        if pd.notna(game.home_score) and pd.notna(game.away_score):
+            missed.add(game.week)
+    return len(missed)
+
+
+def price_signing(p, snapshot, cfg, team, at, now, stage_odds=1.0, lag=0):
+    from ..roster.futures import after_signing
+
+    schedule = signing_schedule(cfg, team, snapshot.season)
+    since = weeks_since(at, now, schedule)
+    odds = stage_odds * after_signing(since)[0]
+    left = max(LAST_WEEK - int(snapshot.week) + 1, 0)
+    p.signing_team, p.signing_odds, p.signing_wait = team, round(odds, 3), lag
+    p.signing_weeks = since
+    p.signing_share = round(expected_share(odds, lag, left, since), 3)
+    p.signing_seen = at.isoformat() if at else ""
+
+
+def clear_signing(p):
+    p.signing_team = p.signing_odds = p.signing_share = None
+    p.signing_wait, p.signing_weeks, p.news, p.signing_seen = 0, 0, "", ""
 
 
 def fitted_stage_odds(path, prior: dict[str, float], k: float = 10.0, need: int = 5) -> dict[str, tuple[float, int]]:
@@ -484,14 +587,12 @@ def attach(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
     (:func:`fitted_stage_odds`); the weeks until he does are judgment; what happens after signing is measured
     (:data:`roster.futures.PLAYS_AFTER_SIGNING`, ``DEBUT_WAIT``). Returns a
     line per player marked."""
-    from ..roster.futures import after_signing
     from ..roster.players import normalize_name
     from ..teams import normalize_team
 
     conf = (cfg.raw.get("roster") or {}).get("free_agent_news") or {}
     for p in snapshot.all_players():
-        p.signing_team = p.signing_odds = p.signing_share = None
-        p.signing_wait, p.signing_weeks, p.news = 0, 0, ""
+        clear_signing(p)
     if not conf:
         return []
     now = now or datetime.now(UTC)
@@ -518,7 +619,7 @@ def attach(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
             if isinstance(q, dict) and q.get("team") and q.get("status") == "Active" and q.get("full_name"):
                 signed_on[(normalize_name(q["full_name"]), q.get("position"))] = normalize_team(q["team"])
     headlines = league_items(cfg, allow_network)
-    weeks_left = max(LAST_WEEK - int(snapshot.week) + 1, 1)
+    repeats = {}
     signed_at = signed_dates(path, now)
     notes, sightings = [], []
     for p in watch:
@@ -535,23 +636,27 @@ def attach(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
         if sig is None or sig.stage not in odds_by:
             continue
         sightings.append((p.name, p.position, sig.stage, sig.team))
-        # Signed and still not playing: each week without a game counts against him.
-        since = weeks_since(signed_at.get(key), now) if sig.stage == "signed" else 0
-        odds = float(odds_by[sig.stage]) * after_signing(since)[0]
-        lag = int(lag_by.get(sig.stage, 0))
-        p.signing_team, p.signing_odds, p.signing_wait, p.signing_weeks = sig.team, round(odds, 3), lag, since
-        p.signing_share = round(expected_share(odds, lag, weeks_left, since), 3)
+        event = signing_key(p.name, p.position, sig.stage, sig.team, snapshot.season)
+        at = None
+        if sig.stage == "signed":
+            at = signed_at.get(event, now)
+            if re.search(r"\bre-sign(?:s|ed)\b", sig.headline, re.I) and sig.published > at:
+                repeats[event] = sig.published
+                at = now
+        price_signing(p, snapshot, cfg, sig.team, at, now,
+                      float(odds_by[sig.stage]), int(lag_by.get(sig.stage, 0)))
         p.news = (f"news {sig.published:%b %d}: {sig.headline}"
                   + (" -- a legal case is also in the news" if sig.legal else ""))
         notes.append(f"{p.name}: {sig.stage}{' with ' + sig.team if sig.team else ''}, "
-                     f"{odds:.0%} to play this season, {p.signing_share:.0%} of the rest of it")
+                     f"{p.signing_odds:.0%} to play this season, {p.signing_share:.0%} of the rest of it")
     if allow_network and learn:
         on_team = dict(signed_on)
         for q in snapshot.all_players():
             if q.team and not q.unsigned:
                 on_team.setdefault((normalize_name(q.name), q.position), normalize_team(q.team))
         try:
-            record_signings(path, sightings, on_team, now, float(learn.get("resolve_days", 28)))
+            record_signings(path, sightings, on_team, now, float(learn.get("resolve_days", 28)),
+                            season=snapshot.season, repeats=repeats)
         except Exception as exc:  # noqa: BLE001 - a log; never block the page
             log.warning("signing log not written: %s", exc)
     return notes
