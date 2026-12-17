@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Waiver competition, 17 December 2026
+
+Keep the current interest probabilities and rolling claim order. See “Rival
+acquisition probabilities and waiver order” in DECISIONS.md and the experiment
+on waiver-competition at 235c3933. The full forecast improved average log loss
+in both profiles, but changing the order of 77 plans across 128 drafts yielded
+no title flips. ESPN gained five regular wins and Yahoo lost two.
+Only three own pre-waiver move targets had a paired next-window observation.
+For a prospective check, log the displayed probabilities, rank and decision
+time alongside the recommended pairs before clearance. Separate transaction
+outcomes from later holdings and preserve unknown requests as unknown.
+
 ## One-week waiver review, 17 December 2026
 
 Keep current waiver advice. See “One week to reconsider a waiver claim” in

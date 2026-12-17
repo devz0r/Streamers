@@ -9632,3 +9632,640 @@ done
 .venv/bin/python scripts/check_wire_survival.py
 .venv/bin/python -m pytest -q tests/test_waiver_wait.py
 ```
+
+## Rival acquisition probabilities and waiver order (17 December 2026)
+
+**Decision. Keep the existing model and claim order.** The [tested experiment](https://github.com/devz0r/Streamers/tree/235c39339fe27bba4bd665a24fd75b8640eeffe6) improved average log loss in both leagues. The additional signals beyond player demand were inconsistent. In 128 paired replay drafts, changing 77 of the 102 multi-claim orders produced no title flips. ESPN gained five regular wins and Yahoo lost two. ESPN's pooled ownership-only control also gained five wins. These results fail the title rule.
+
+| League | Next-window player-weeks | Rival holdings | Current → full log loss | Current → full Brier | Plans reordered | Regular wins | Playoff berths | Titles |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ESPN | 984 | 29 | 0.1261 → 0.1053 | 0.0277 → 0.0255 | 38/47 | 434 → 439 | 37 → 37 | 6 → 6 |
+| Yahoo | 435 | 53 | 0.3560 → 0.3347 | 0.1035 → 0.0982 | 39/55 | 467 → 465 | 34 → 33 | 4 → 4 |
+
+The probability columns above use observed league ownership in 2026. The plan and competition results use synthetic managers playing the 2022–25 seasons. They answer separate questions. No 2026 record enters a historical fit or policy choice.
+
+### Design
+
+Test whether better estimates of rival interest improve the order of the same rolling waiver requests. The current engine already uses platform ownership, phase and playoff chances in leagues with a fitted pickup curve. The public replay has no platform ownership history, so it uses the engine's generic interest formula. Hold the selected adds, paired cuts and plan verdict fixed. The change can reorder a multi-player plan. A single claim keeps its original verdict.
+
+**Outcomes.** Score two probabilities for each eligible player. Any measures whether a rival holds him. Ahead measures whether that rival held a higher priority before processing. These are observable proxies for competition. A later owner cannot identify every bid, and a losing request is not observable. Require lower pooled natural log loss on both outcomes versus Current and simpler controls, deterioration in at most one held-out season, and no pooled Brier regression. Clip log probabilities to [0.000001, 0.999999]. The full model is the proposed change. Score the components separately as diagnostics. For ordering, require more titles overall with gains in multiple seasons, at most one worse season and no reduction in total regular-season wins. Judge ESPN and Yahoo separately. Replay cannot establish live accuracy. Weak or conflicting real-league evidence precludes adoption.
+
+**Alternatives.** A single multinomial logistic model puts mass on each rival and on no rival, which has score zero. Sum over the relevant rivals for each outcome. Refit separately by format and outcome window. Use a fixed quadratic penalty of 4 per slope and 0.01 for the shared intercept in the summed negative log likelihood, with the usual factor of one half. No test-period scaling or tuning.
+
+- Current uses the engine's existing claim_odds.
+- Own uses just the intercept and percent rostered divided by 25. In replay ownership is unavailable so this is a pooled rate.
+- Priority, Activity and Need each add one input to Own. Use reverse normalized waiver rank, new players since the previous roster capped at four and divided by two, or the existing would_start indicator. The latter checks an open spot or an upgrade by the engine's margin using weekly or season values.
+- Demand adds season value centered at eight and divided by five, weekly projection divided by five, ownership change in ten-point units clipped to ±2 and log wire rank by season value centered at three. Rank is one plus the number strictly better. Use zero for an absent forecast or ownership percentage and zero change when prior evidence is unavailable. Full uses all inputs.
+
+### Live evidence and timing
+
+Use the Week 8–15 pre-waiver snapshots from the preceding ownership study at 32e74653. For each league take the latest sync also committed between midnight Tuesday and 2 a.m. Wednesday ET. Read the derived weekly forecast, season value, team playoff probability and any recommendation evidence at that same revision. Use team rank before processing. Measure activity by roster additions since the last pre-waiver snapshot. Set activity to zero without a previous observation. Restrict each pool to listed skill players on waivers with an NFL team and no long-term out designation. The current formula uses the saved league pickup fit from 2187b71f and the archived team playoff probabilities to reconstruct the mean phase adjustment. These are estimates of today's rule on the old inputs. The original point-in-time claim probabilities were not logged.
+
+- Next grades holdings at the next pre-waiver snapshot. Wednesday grades the first available Wednesday sync from 4 a.m. to before 5 p.m. ET. A sync can precede processing or include later free-agent adds. Both outcomes are holdings at observation, irrespective of acquisition channel. Each has its own expanding training set. Start with Weeks 8–9, then score Weeks 10–14 for Next and 10–15 for Wednesday. A previous next-window label becomes available as the new pre-waiver roster arrives. Week 15's next window is unresolved.
+- A target still listed on the wire is a negative. Exclude a target acquired by us because this can mask rival interest. Exclude disappearances without an observed owner. Yahoo lists a limited pool, so missing labels may be selective. Retain observations with missing weekly inputs at the declared fallback. No inferred waiver requests.
+- Recommended in the archive means an eligible target in the latest own move log at or after the pre-waiver sync in the same build, available for Weeks 14–15. The next-window comparison contains only one ESPN and two Yahoo such observations. Use these as coverage checks. Earlier weeks have no comparable pre-waiver log. This is a small retrospective check on previously examined windows in one season.
+
+**Reading the tables.** Paired metrics are any rival / higher-priority rival. N counts player observations, including repeated players across decision windows. Top ten uses the highest eligible season values including ties. Each change is the named model minus Current except in the Full versus tables, which subtract the named control from Full. Worse-period counts use unrounded log loss. Reliability cells show count / mean probability / observed frequency. The mean absolute bin gap weights each bin by its count. Sparse high-probability bins are unstable. These descriptive calibration summaries do not determine model selection.
+
+### ESPN archive
+
+**Next**
+
+Week | Pool | Own pickups | Missing | Missing weekly forecast | Paired
+---|---|---|---|---|---
+10 | 198 | 3 | 1 | 0 | 194
+11 | 200 | 3 | 0 | 0 | 197
+12 | 198 | 1 | 0 | 0 | 197
+13 | 198 | 4 | 0 | 0 | 194
+14 | 202 | 0 | 0 | 0 | 202
+All | 996 | 11 | 1 | 0 | 984
+
+Period | N | Events | Model | Mean odds | Log loss | Brier | Log loss change | Worse periods
+---|---|---|---|---|---|---|---|---
+10 | 194 | 6 / 0 | Current | 0.0319 / 0.0039 | 0.1075 / 0.0040 | 0.0255 / 0.0001 | 0.0000 / 0.0000 | —
+10 | 194 | 6 / 0 | Own | 0.0294 / 0.0033 | 0.1122 / 0.0033 | 0.0268 / 0.0000 | 0.0047 / -0.0007 | —
+10 | 194 | 6 / 0 | Priority | 0.0295 / 0.0028 | 0.1122 / 0.0028 | 0.0268 / 0.0000 | 0.0047 / -0.0011 | —
+10 | 194 | 6 / 0 | Activity | 0.0319 / 0.0033 | 0.1122 / 0.0033 | 0.0266 / 0.0000 | 0.0047 / -0.0006 | —
+10 | 194 | 6 / 0 | Need | 0.0288 / 0.0029 | 0.1099 / 0.0029 | 0.0263 / 0.0000 | 0.0024 / -0.0011 | —
+10 | 194 | 6 / 0 | Demand | 0.0275 / 0.0031 | 0.1002 / 0.0031 | 0.0252 / 0.0000 | -0.0073 / -0.0009 | —
+10 | 194 | 6 / 0 | Full | 0.0292 / 0.0023 | 0.0987 / 0.0023 | 0.0248 / 0.0000 | -0.0088 / -0.0016 | —
+11 | 197 | 7 / 4 | Current | 0.0282 / 0.0222 | 0.1536 / 0.1126 | 0.0322 / 0.0226 | 0.0000 / 0.0000 | —
+11 | 197 | 7 / 4 | Own | 0.0275 / 0.0214 | 0.1490 / 0.1058 | 0.0323 / 0.0208 | -0.0046 / -0.0068 | —
+11 | 197 | 7 / 4 | Priority | 0.0269 / 0.0198 | 0.1492 / 0.1057 | 0.0323 / 0.0207 | -0.0044 / -0.0069 | —
+11 | 197 | 7 / 4 | Activity | 0.0282 / 0.0212 | 0.1488 / 0.1057 | 0.0323 / 0.0208 | -0.0048 / -0.0069 | —
+11 | 197 | 7 / 4 | Need | 0.0276 / 0.0216 | 0.1492 / 0.1042 | 0.0328 / 0.0208 | -0.0045 / -0.0084 | —
+11 | 197 | 7 / 4 | Demand | 0.0260 / 0.0202 | 0.1299 / 0.0912 | 0.0305 / 0.0196 | -0.0237 / -0.0214 | —
+11 | 197 | 7 / 4 | Full | 0.0257 / 0.0188 | 0.1305 / 0.0899 | 0.0310 / 0.0195 | -0.0231 / -0.0228 | —
+12 | 197 | 6 / 4 | Current | 0.0275 / 0.0245 | 0.1250 / 0.0893 | 0.0297 / 0.0198 | 0.0000 / 0.0000 | —
+12 | 197 | 6 / 4 | Own | 0.0336 / 0.0299 | 0.1223 / 0.0894 | 0.0287 / 0.0192 | -0.0026 / 0.0002 | —
+12 | 197 | 6 / 4 | Priority | 0.0327 / 0.0281 | 0.1223 / 0.0889 | 0.0286 / 0.0191 | -0.0027 / -0.0004 | —
+12 | 197 | 6 / 4 | Activity | 0.0383 / 0.0341 | 0.1231 / 0.0911 | 0.0289 / 0.0194 | -0.0018 / 0.0019 | —
+12 | 197 | 6 / 4 | Need | 0.0337 / 0.0295 | 0.1211 / 0.0879 | 0.0281 / 0.0188 | -0.0039 / -0.0014 | —
+12 | 197 | 6 / 4 | Demand | 0.0360 / 0.0320 | 0.1061 / 0.0806 | 0.0271 / 0.0188 | -0.0188 / -0.0087 | —
+12 | 197 | 6 / 4 | Full | 0.0381 / 0.0320 | 0.1064 / 0.0796 | 0.0271 / 0.0185 | -0.0186 / -0.0097 | —
+13 | 194 | 5 / 5 | Current | 0.0244 / 0.0218 | 0.1288 / 0.1290 | 0.0270 / 0.0266 | 0.0000 / 0.0000 | —
+13 | 194 | 5 / 5 | Own | 0.0310 / 0.0276 | 0.1228 / 0.1222 | 0.0261 / 0.0258 | -0.0060 / -0.0068 | —
+13 | 194 | 5 / 5 | Priority | 0.0301 / 0.0255 | 0.1226 / 0.1221 | 0.0260 / 0.0257 | -0.0062 / -0.0069 | —
+13 | 194 | 5 / 5 | Activity | 0.0308 / 0.0265 | 0.1227 / 0.1221 | 0.0261 / 0.0258 | -0.0061 / -0.0069 | —
+13 | 194 | 5 / 5 | Need | 0.0324 / 0.0295 | 0.1212 / 0.1206 | 0.0260 / 0.0259 | -0.0076 / -0.0084 | —
+13 | 194 | 5 / 5 | Demand | 0.0268 / 0.0238 | 0.1035 / 0.1035 | 0.0247 / 0.0246 | -0.0252 / -0.0255 | —
+13 | 194 | 5 / 5 | Full | 0.0277 / 0.0241 | 0.1023 / 0.1021 | 0.0245 / 0.0244 | -0.0265 / -0.0269 | —
+14 | 202 | 5 / 5 | Current | 0.0274 / 0.0246 | 0.1158 / 0.1155 | 0.0243 / 0.0240 | 0.0000 / 0.0000 | —
+14 | 202 | 5 / 5 | Own | 0.0324 / 0.0288 | 0.1121 / 0.1113 | 0.0237 / 0.0236 | -0.0037 / -0.0042 | —
+14 | 202 | 5 / 5 | Priority | 0.0318 / 0.0274 | 0.1119 / 0.1111 | 0.0237 / 0.0236 | -0.0038 / -0.0044 | —
+14 | 202 | 5 / 5 | Activity | 0.0330 / 0.0289 | 0.1122 / 0.1113 | 0.0238 / 0.0236 | -0.0035 / -0.0042 | —
+14 | 202 | 5 / 5 | Need | 0.0308 / 0.0278 | 0.1089 / 0.1082 | 0.0233 / 0.0232 | -0.0069 / -0.0073 | —
+14 | 202 | 5 / 5 | Demand | 0.0337 / 0.0300 | 0.0897 / 0.0889 | 0.0204 / 0.0204 | -0.0261 / -0.0266 | —
+14 | 202 | 5 / 5 | Full | 0.0334 / 0.0294 | 0.0887 / 0.0879 | 0.0201 / 0.0200 | -0.0271 / -0.0276 | —
+All | 984 | 29 / 18 | Current | 0.0279 / 0.0195 | 0.1261 / 0.0903 | 0.0277 / 0.0187 | 0.0000 / 0.0000 | —
+All | 984 | 29 / 18 | Own | 0.0308 / 0.0223 | 0.1237 / 0.0867 | 0.0275 / 0.0180 | -0.0025 / -0.0037 | 1 / 1
+All | 984 | 29 / 18 | Priority | 0.0302 / 0.0208 | 0.1236 / 0.0864 | 0.0275 / 0.0179 | -0.0025 / -0.0039 | 1 / 0
+All | 984 | 29 / 18 | Activity | 0.0324 / 0.0229 | 0.1238 / 0.0870 | 0.0275 / 0.0180 | -0.0023 / -0.0033 | 1 / 1
+All | 984 | 29 / 18 | Need | 0.0306 / 0.0223 | 0.1220 / 0.0850 | 0.0273 / 0.0178 | -0.0041 / -0.0053 | 1 / 0
+All | 984 | 29 / 18 | Demand | 0.0300 / 0.0219 | 0.1058 / 0.0737 | 0.0256 / 0.0167 | -0.0203 / -0.0167 | 0 / 0
+All | 984 | 29 / 18 | Full | 0.0309 / 0.0214 | 0.1053 / 0.0726 | 0.0255 / 0.0165 | -0.0209 / -0.0178 | 0 / 0
+Top ten | 47 | 3 / 3 | Current | 0.0810 / 0.0615 | 0.2920 / 0.2771 | 0.0679 / 0.0648 | 0.0000 / 0.0000 | —
+Top ten | 47 | 3 / 3 | Own | 0.0679 / 0.0511 | 0.2592 / 0.2490 | 0.0621 / 0.0607 | -0.0328 / -0.0281 | —
+Top ten | 47 | 3 / 3 | Priority | 0.0667 / 0.0480 | 0.2593 / 0.2495 | 0.0620 / 0.0604 | -0.0327 / -0.0276 | —
+Top ten | 47 | 3 / 3 | Activity | 0.0712 / 0.0524 | 0.2625 / 0.2514 | 0.0629 / 0.0612 | -0.0295 / -0.0257 | —
+Top ten | 47 | 3 / 3 | Need | 0.0619 / 0.0473 | 0.2465 / 0.2369 | 0.0595 / 0.0585 | -0.0455 / -0.0402 | —
+Top ten | 47 | 3 / 3 | Demand | 0.1271 / 0.0955 | 0.2102 / 0.1838 | 0.0552 / 0.0507 | -0.0818 / -0.0933 | —
+Top ten | 47 | 3 / 3 | Full | 0.1317 / 0.0962 | 0.2075 / 0.1770 | 0.0544 / 0.0489 | -0.0845 / -0.1001 | —
+Recommended | 1 | 1 / 1 | Current | 0.0103 / 0.0091 | 4.5790 / 4.6954 | 0.9796 / 0.9818 | 0.0000 / 0.0000 | —
+Recommended | 1 | 1 / 1 | Own | 0.0197 / 0.0175 | 3.9262 / 4.0440 | 0.9610 / 0.9653 | -0.6528 / -0.6514 | —
+Recommended | 1 | 1 / 1 | Priority | 0.0194 / 0.0167 | 3.9441 / 4.0942 | 0.9616 / 0.9669 | -0.6349 / -0.6012 | —
+Recommended | 1 | 1 / 1 | Activity | 0.0201 / 0.0176 | 3.9060 / 4.0379 | 0.9602 / 0.9650 | -0.6730 / -0.6575 | —
+Recommended | 1 | 1 / 1 | Need | 0.0169 / 0.0150 | 4.0817 / 4.1995 | 0.9665 / 0.9702 | -0.4973 / -0.4959 | —
+Recommended | 1 | 1 / 1 | Demand | 0.0167 / 0.0149 | 4.0902 / 4.2080 | 0.9668 / 0.9705 | -0.4888 / -0.4874 | —
+Recommended | 1 | 1 / 1 | Full | 0.0134 / 0.0115 | 4.3102 / 4.4678 | 0.9733 / 0.9772 | -0.2688 / -0.2276 | —
+
+Target | Model | Below 5% | 5 to <20% | 20 to <50% | 50% or higher | Mean absolute bin gap
+---|---|---|---|---|---|---
+any | Current | 882 / 1.4% / 2.5% | 81 / 9.6% / 2.5% | 18 / 32.5% / 16.7% | 3 / 55.1% / 66.7% | 1.91%
+any | Full | 848 / 1.6% / 1.4% | 119 / 9.9% / 9.2% | 16 / 29.4% / 31.2% | 1 / 61.1% / 100.0% | 0.28%
+ahead | Current | 908 / 1.0% / 1.7% | 63 / 9.1% / 1.6% | 12 / 31.7% / 16.7% | 1 / 53.9% / 0.0% | 1.32%
+ahead | Full | 885 / 1.1% / 0.9% | 89 / 9.6% / 7.9% | 9 / 27.8% / 22.2% | 1 / 54.5% / 100.0% | 0.40%
+
+Full versus | Log loss change | Brier change | Worse periods by log loss
+---|---|---|---
+Current | -0.0209 / -0.0178 | -0.0023 / -0.0021 | 0 / 0
+Own | -0.0184 / -0.0141 | -0.0020 / -0.0014 | 0 / 0
+Priority | -0.0184 / -0.0138 | -0.0020 / -0.0014 | 0 / 0
+Activity | -0.0185 / -0.0145 | -0.0020 / -0.0015 | 0 / 0
+Need | -0.0168 / -0.0124 | -0.0018 / -0.0013 | 0 / 0
+Demand | -0.0006 / -0.0011 | -0.0001 / -0.0002 | 2 / 0
+
+**Wednesday**
+
+Week | Pool | Own pickups | Missing | Missing weekly forecast | Paired
+---|---|---|---|---|---
+10 | 198 | 1 | 0 | 0 | 197
+11 | 200 | 2 | 0 | 0 | 198
+12 | 198 | 1 | 0 | 0 | 197
+13 | 198 | 2 | 0 | 0 | 196
+14 | 202 | 0 | 0 | 0 | 202
+15 | 199 | 0 | 0 | 0 | 199
+All | 1195 | 6 | 0 | 0 | 1189
+
+Period | N | Events | Model | Mean odds | Log loss | Brier | Log loss change | Worse periods
+---|---|---|---|---|---|---|---|---
+10 | 197 | 1 / 1 | Current | 0.0330 / 0.0040 | 0.0574 / 0.0361 | 0.0104 / 0.0052 | 0.0000 / 0.0000 | —
+10 | 197 | 1 / 1 | Own | 0.0158 / 0.0018 | 0.0387 / 0.0355 | 0.0055 / 0.0051 | -0.0188 / -0.0005 | —
+10 | 197 | 1 / 1 | Priority | 0.0158 / 0.0018 | 0.0387 / 0.0355 | 0.0055 / 0.0051 | -0.0188 / -0.0005 | —
+10 | 197 | 1 / 1 | Activity | 0.0162 / 0.0018 | 0.0389 / 0.0355 | 0.0055 / 0.0051 | -0.0185 / -0.0006 | —
+10 | 197 | 1 / 1 | Need | 0.0157 / 0.0016 | 0.0383 / 0.0357 | 0.0055 / 0.0051 | -0.0192 / -0.0003 | —
+10 | 197 | 1 / 1 | Demand | 0.0146 / 0.0016 | 0.0356 / 0.0335 | 0.0056 / 0.0051 | -0.0218 / -0.0026 | —
+10 | 197 | 1 / 1 | Full | 0.0148 / 0.0015 | 0.0355 / 0.0337 | 0.0057 / 0.0051 | -0.0219 / -0.0023 | —
+11 | 198 | 1 / 0 | Current | 0.0286 / 0.0225 | 0.0514 / 0.0244 | 0.0091 / 0.0028 | 0.0000 / 0.0000 | —
+11 | 198 | 1 / 0 | Own | 0.0118 / 0.0092 | 0.0349 / 0.0093 | 0.0052 / 0.0002 | -0.0166 / -0.0151 | —
+11 | 198 | 1 / 0 | Priority | 0.0119 / 0.0094 | 0.0349 / 0.0095 | 0.0052 / 0.0002 | -0.0165 / -0.0149 | —
+11 | 198 | 1 / 0 | Activity | 0.0117 / 0.0092 | 0.0348 / 0.0093 | 0.0052 / 0.0002 | -0.0167 / -0.0151 | —
+11 | 198 | 1 / 0 | Need | 0.0118 / 0.0092 | 0.0348 / 0.0093 | 0.0052 / 0.0002 | -0.0166 / -0.0151 | —
+11 | 198 | 1 / 0 | Demand | 0.0110 / 0.0086 | 0.0314 / 0.0087 | 0.0053 / 0.0003 | -0.0201 / -0.0157 | —
+11 | 198 | 1 / 0 | Full | 0.0110 / 0.0088 | 0.0313 / 0.0089 | 0.0053 / 0.0003 | -0.0201 / -0.0155 | —
+12 | 197 | 4 / 4 | Current | 0.0298 / 0.0265 | 0.1017 / 0.1003 | 0.0242 / 0.0234 | 0.0000 / 0.0000 | —
+12 | 197 | 4 / 4 | Own | 0.0119 / 0.0106 | 0.0967 / 0.0978 | 0.0200 / 0.0200 | -0.0050 / -0.0025 | —
+12 | 197 | 4 / 4 | Priority | 0.0119 / 0.0106 | 0.0967 / 0.0978 | 0.0200 / 0.0200 | -0.0050 / -0.0025 | —
+12 | 197 | 4 / 4 | Activity | 0.0120 / 0.0106 | 0.0967 / 0.0977 | 0.0200 / 0.0200 | -0.0050 / -0.0026 | —
+12 | 197 | 4 / 4 | Need | 0.0119 / 0.0105 | 0.0961 / 0.0972 | 0.0199 / 0.0199 | -0.0056 / -0.0031 | —
+12 | 197 | 4 / 4 | Demand | 0.0118 / 0.0105 | 0.0884 / 0.0895 | 0.0197 / 0.0198 | -0.0133 / -0.0107 | —
+12 | 197 | 4 / 4 | Full | 0.0118 / 0.0105 | 0.0878 / 0.0889 | 0.0197 / 0.0197 | -0.0139 / -0.0114 | —
+13 | 196 | 1 / 1 | Current | 0.0243 / 0.0218 | 0.0448 / 0.0426 | 0.0073 / 0.0069 | 0.0000 / 0.0000 | —
+13 | 196 | 1 / 1 | Own | 0.0124 / 0.0111 | 0.0343 / 0.0335 | 0.0052 / 0.0052 | -0.0105 / -0.0091 | —
+13 | 196 | 1 / 1 | Priority | 0.0124 / 0.0110 | 0.0343 / 0.0335 | 0.0052 / 0.0052 | -0.0105 / -0.0091 | —
+13 | 196 | 1 / 1 | Activity | 0.0125 / 0.0113 | 0.0344 / 0.0337 | 0.0052 / 0.0052 | -0.0105 / -0.0089 | —
+13 | 196 | 1 / 1 | Need | 0.0128 / 0.0116 | 0.0353 / 0.0347 | 0.0053 / 0.0052 | -0.0095 / -0.0079 | —
+13 | 196 | 1 / 1 | Demand | 0.0108 / 0.0096 | 0.0383 / 0.0377 | 0.0054 / 0.0053 | -0.0065 / -0.0049 | —
+13 | 196 | 1 / 1 | Full | 0.0114 / 0.0104 | 0.0396 / 0.0392 | 0.0054 / 0.0054 | -0.0052 / -0.0034 | —
+14 | 202 | 2 / 2 | Current | 0.0274 / 0.0246 | 0.0511 / 0.0491 | 0.0098 / 0.0095 | 0.0000 / 0.0000 | —
+14 | 202 | 2 / 2 | Own | 0.0120 / 0.0106 | 0.0459 / 0.0458 | 0.0093 / 0.0093 | -0.0052 / -0.0033 | —
+14 | 202 | 2 / 2 | Priority | 0.0120 / 0.0106 | 0.0459 / 0.0458 | 0.0093 / 0.0093 | -0.0052 / -0.0033 | —
+14 | 202 | 2 / 2 | Activity | 0.0117 / 0.0106 | 0.0459 / 0.0458 | 0.0093 / 0.0093 | -0.0052 / -0.0033 | —
+14 | 202 | 2 / 2 | Need | 0.0116 / 0.0104 | 0.0439 / 0.0436 | 0.0092 / 0.0092 | -0.0072 / -0.0055 | —
+14 | 202 | 2 / 2 | Demand | 0.0127 / 0.0113 | 0.0379 / 0.0378 | 0.0079 / 0.0081 | -0.0132 / -0.0113 | —
+14 | 202 | 2 / 2 | Full | 0.0124 / 0.0113 | 0.0362 / 0.0360 | 0.0077 / 0.0079 | -0.0149 / -0.0132 | —
+15 | 199 | 2 / 2 | Current | 0.0156 / 0.0077 | 0.0590 / 0.0579 | 0.0108 / 0.0102 | 0.0000 / 0.0000 | —
+15 | 199 | 2 / 2 | Own | 0.0112 / 0.0050 | 0.0556 / 0.0575 | 0.0100 / 0.0100 | -0.0033 / -0.0004 | —
+15 | 199 | 2 / 2 | Priority | 0.0112 / 0.0049 | 0.0556 / 0.0576 | 0.0100 / 0.0100 | -0.0033 / -0.0003 | —
+15 | 199 | 2 / 2 | Activity | 0.0112 / 0.0052 | 0.0556 / 0.0573 | 0.0100 / 0.0100 | -0.0033 / -0.0006 | —
+15 | 199 | 2 / 2 | Need | 0.0111 / 0.0052 | 0.0564 / 0.0577 | 0.0101 / 0.0100 | -0.0026 / -0.0002 | —
+15 | 199 | 2 / 2 | Demand | 0.0134 / 0.0060 | 0.0446 / 0.0453 | 0.0095 / 0.0096 | -0.0143 / -0.0126 | —
+15 | 199 | 2 / 2 | Full | 0.0133 / 0.0063 | 0.0451 / 0.0455 | 0.0095 / 0.0095 | -0.0139 / -0.0124 | —
+All | 1189 | 11 / 10 | Current | 0.0264 / 0.0179 | 0.0609 / 0.0517 | 0.0119 / 0.0096 | 0.0000 / 0.0000 | —
+All | 1189 | 11 / 10 | Own | 0.0125 / 0.0080 | 0.0510 / 0.0466 | 0.0092 / 0.0083 | -0.0099 / -0.0051 | 0 / 0
+All | 1189 | 11 / 10 | Priority | 0.0125 / 0.0080 | 0.0510 / 0.0466 | 0.0092 / 0.0083 | -0.0099 / -0.0051 | 0 / 0
+All | 1189 | 11 / 10 | Activity | 0.0125 / 0.0081 | 0.0510 / 0.0465 | 0.0092 / 0.0083 | -0.0098 / -0.0052 | 0 / 0
+All | 1189 | 11 / 10 | Need | 0.0125 / 0.0081 | 0.0508 / 0.0463 | 0.0092 / 0.0083 | -0.0101 / -0.0054 | 0 / 0
+All | 1189 | 11 / 10 | Demand | 0.0124 / 0.0079 | 0.0460 / 0.0421 | 0.0089 / 0.0080 | -0.0149 / -0.0097 | 0 / 0
+All | 1189 | 11 / 10 | Full | 0.0125 / 0.0082 | 0.0459 / 0.0420 | 0.0089 / 0.0080 | -0.0150 / -0.0097 | 0 / 0
+Top ten | 57 | 2 / 2 | Current | 0.0783 / 0.0570 | 0.1625 / 0.1529 | 0.0404 / 0.0367 | 0.0000 / 0.0000 | —
+Top ten | 57 | 2 / 2 | Own | 0.0262 / 0.0173 | 0.1390 / 0.1464 | 0.0330 / 0.0331 | -0.0235 / -0.0065 | —
+Top ten | 57 | 2 / 2 | Priority | 0.0262 / 0.0172 | 0.1391 / 0.1468 | 0.0330 / 0.0331 | -0.0235 / -0.0061 | —
+Top ten | 57 | 2 / 2 | Activity | 0.0262 / 0.0174 | 0.1394 / 0.1460 | 0.0330 / 0.0331 | -0.0231 / -0.0069 | —
+Top ten | 57 | 2 / 2 | Need | 0.0247 / 0.0167 | 0.1367 / 0.1415 | 0.0327 / 0.0328 | -0.0259 / -0.0114 | —
+Top ten | 57 | 2 / 2 | Demand | 0.0636 / 0.0398 | 0.1190 / 0.1112 | 0.0288 / 0.0283 | -0.0436 / -0.0417 | —
+Top ten | 57 | 2 / 2 | Full | 0.0636 / 0.0419 | 0.1173 / 0.1082 | 0.0282 / 0.0276 | -0.0452 / -0.0447 | —
+Recommended | 1 | 0 / 0 | Current | 0.0103 / 0.0091 | 0.0103 / 0.0092 | 0.0001 / 0.0001 | 0.0000 / 0.0000 | —
+Recommended | 1 | 0 / 0 | Own | 0.0078 / 0.0069 | 0.0078 / 0.0070 | 0.0001 / 0.0000 | -0.0025 / -0.0022 | —
+Recommended | 1 | 0 / 0 | Priority | 0.0078 / 0.0069 | 0.0078 / 0.0069 | 0.0001 / 0.0000 | -0.0025 / -0.0023 | —
+Recommended | 1 | 0 / 0 | Activity | 0.0076 / 0.0069 | 0.0076 / 0.0069 | 0.0001 / 0.0000 | -0.0027 / -0.0023 | —
+Recommended | 1 | 0 / 0 | Need | 0.0070 / 0.0062 | 0.0071 / 0.0063 | 0.0000 / 0.0000 | -0.0033 / -0.0029 | —
+Recommended | 1 | 0 / 0 | Demand | 0.0066 / 0.0059 | 0.0067 / 0.0059 | 0.0000 / 0.0000 | -0.0037 / -0.0033 | —
+Recommended | 1 | 0 / 0 | Full | 0.0056 / 0.0051 | 0.0056 / 0.0051 | 0.0000 / 0.0000 | -0.0047 / -0.0041 | —
+
+Target | Model | Below 5% | 5 to <20% | 20 to <50% | 50% or higher | Mean absolute bin gap
+---|---|---|---|---|---|---
+any | Current | 1067 / 1.3% / 0.8% | 98 / 9.4% / 1.0% | 21 / 32.5% / 4.8% | 3 / 55.1% / 0.0% | 1.72%
+any | Full | 1142 / 0.9% / 0.8% | 45 / 8.8% / 2.2% | 2 / 27.8% / 50.0% | — | 0.40%
+ahead | Current | 1107 / 0.9% / 0.7% | 68 / 9.1% / 1.5% | 13 / 32.5% / 7.7% | 1 / 53.9% / 0.0% | 0.94%
+ahead | Full | 1160 / 0.6% / 0.7% | 28 / 7.6% / 3.6% | 1 / 24.7% / 100.0% | — | 0.21%
+
+Full versus | Log loss change | Brier change | Worse periods by log loss
+---|---|---|---
+Current | -0.0150 / -0.0097 | -0.0030 / -0.0017 | 0 / 0
+Own | -0.0051 / -0.0046 | -0.0003 / -0.0003 | 1 / 1
+Priority | -0.0051 / -0.0046 | -0.0003 / -0.0003 | 1 / 1
+Activity | -0.0051 / -0.0046 | -0.0003 / -0.0003 | 1 / 1
+Need | -0.0049 / -0.0044 | -0.0003 / -0.0003 | 1 / 1
+Demand | -0.0001 / -0.0001 | -0.0000 / -0.0000 | 2 / 4
+
+### YAHOO archive
+
+**Next**
+
+Week | Pool | Own pickups | Missing | Missing weekly forecast | Paired
+---|---|---|---|---|---
+10 | 100 | 2 | 21 | 2 | 77
+11 | 100 | 1 | 7 | 5 | 92
+12 | 100 | 1 | 18 | 2 | 81
+13 | 100 | 1 | 10 | 2 | 89
+14 | 100 | 1 | 3 | 1 | 96
+All | 500 | 6 | 59 | 12 | 435
+
+Period | N | Events | Model | Mean odds | Log loss | Brier | Log loss change | Worse periods
+---|---|---|---|---|---|---|---|---
+10 | 77 | 12 / 9 | Current | 0.0993 / 0.0842 | 0.4269 / 0.3624 | 0.1294 / 0.1039 | 0.0000 / 0.0000 | —
+10 | 77 | 12 / 9 | Own | 0.0941 / 0.0797 | 0.4287 / 0.3645 | 0.1296 / 0.1043 | 0.0019 / 0.0021 | —
+10 | 77 | 12 / 9 | Priority | 0.0928 / 0.0764 | 0.4297 / 0.3662 | 0.1298 / 0.1045 | 0.0029 / 0.0038 | —
+10 | 77 | 12 / 9 | Activity | 0.0958 / 0.0804 | 0.4276 / 0.3641 | 0.1293 / 0.1043 | 0.0007 / 0.0017 | —
+10 | 77 | 12 / 9 | Need | 0.0953 / 0.0809 | 0.4274 / 0.3650 | 0.1291 / 0.1044 | 0.0005 / 0.0027 | —
+10 | 77 | 12 / 9 | Demand | 0.0949 / 0.0803 | 0.4263 / 0.3630 | 0.1292 / 0.1036 | -0.0005 / 0.0006 | —
+10 | 77 | 12 / 9 | Full | 0.0969 / 0.0794 | 0.4247 / 0.3647 | 0.1287 / 0.1038 | -0.0022 / 0.0023 | —
+11 | 92 | 9 / 8 | Current | 0.0978 / 0.0842 | 0.2876 / 0.2618 | 0.0805 / 0.0723 | 0.0000 / 0.0000 | —
+11 | 92 | 9 / 8 | Own | 0.1123 / 0.0951 | 0.2770 / 0.2508 | 0.0758 / 0.0681 | -0.0106 / -0.0111 | —
+11 | 92 | 9 / 8 | Priority | 0.1113 / 0.0916 | 0.2768 / 0.2507 | 0.0759 / 0.0684 | -0.0108 / -0.0112 | —
+11 | 92 | 9 / 8 | Activity | 0.1117 / 0.0947 | 0.2768 / 0.2507 | 0.0758 / 0.0681 | -0.0107 / -0.0112 | —
+11 | 92 | 9 / 8 | Need | 0.1188 / 0.1011 | 0.2780 / 0.2531 | 0.0758 / 0.0684 | -0.0095 / -0.0087 | —
+11 | 92 | 9 / 8 | Demand | 0.1100 / 0.0931 | 0.2661 / 0.2388 | 0.0744 / 0.0666 | -0.0214 / -0.0230 | —
+11 | 92 | 9 / 8 | Full | 0.1139 / 0.0948 | 0.2650 / 0.2393 | 0.0739 / 0.0666 | -0.0226 / -0.0226 | —
+12 | 81 | 7 / 2 | Current | 0.0704 / 0.0254 | 0.2917 / 0.1119 | 0.0785 / 0.0239 | 0.0000 / 0.0000 | —
+12 | 81 | 7 / 2 | Own | 0.1071 / 0.0412 | 0.2925 / 0.1136 | 0.0793 / 0.0240 | 0.0008 / 0.0017 | —
+12 | 81 | 7 / 2 | Priority | 0.1074 / 0.0368 | 0.2925 / 0.1119 | 0.0793 / 0.0238 | 0.0008 / 0.0000 | —
+12 | 81 | 7 / 2 | Activity | 0.1066 / 0.0416 | 0.2924 / 0.1138 | 0.0793 / 0.0240 | 0.0007 / 0.0019 | —
+12 | 81 | 7 / 2 | Need | 0.1011 / 0.0387 | 0.2907 / 0.1116 | 0.0784 / 0.0236 | -0.0010 / -0.0003 | —
+12 | 81 | 7 / 2 | Demand | 0.1030 / 0.0396 | 0.3016 / 0.1105 | 0.0823 / 0.0238 | 0.0099 / -0.0013 | —
+12 | 81 | 7 / 2 | Full | 0.0967 / 0.0338 | 0.3004 / 0.1082 | 0.0814 / 0.0235 | 0.0087 / -0.0037 | —
+13 | 89 | 19 / 4 | Current | 0.0778 / 0.0162 | 0.5792 / 0.1947 | 0.1810 / 0.0435 | 0.0000 / 0.0000 | —
+13 | 89 | 19 / 4 | Own | 0.1280 / 0.0295 | 0.5118 / 0.1793 | 0.1675 / 0.0427 | -0.0674 / -0.0154 | —
+13 | 89 | 19 / 4 | Priority | 0.1287 / 0.0253 | 0.5112 / 0.1821 | 0.1673 / 0.0429 | -0.0679 / -0.0126 | —
+13 | 89 | 19 / 4 | Activity | 0.1284 / 0.0302 | 0.5115 / 0.1790 | 0.1674 / 0.0427 | -0.0677 / -0.0157 | —
+13 | 89 | 19 / 4 | Need | 0.1418 / 0.0328 | 0.5019 / 0.1705 | 0.1647 / 0.0423 | -0.0772 / -0.0241 | —
+13 | 89 | 19 / 4 | Demand | 0.1141 / 0.0263 | 0.4922 / 0.1798 | 0.1598 / 0.0428 | -0.0870 / -0.0149 | —
+13 | 89 | 19 / 4 | Full | 0.1291 / 0.0259 | 0.4781 / 0.1728 | 0.1554 / 0.0425 | -0.1011 / -0.0219 | —
+14 | 96 | 6 / 3 | Current | 0.0765 / 0.0476 | 0.2120 / 0.1333 | 0.0540 / 0.0294 | 0.0000 / 0.0000 | —
+14 | 96 | 6 / 3 | Own | 0.1407 / 0.0866 | 0.2332 / 0.1538 | 0.0580 / 0.0332 | 0.0212 / 0.0205 | —
+14 | 96 | 6 / 3 | Priority | 0.1400 / 0.0769 | 0.2327 / 0.1469 | 0.0579 / 0.0318 | 0.0207 / 0.0136 | —
+14 | 96 | 6 / 3 | Activity | 0.1303 / 0.0832 | 0.2259 / 0.1513 | 0.0561 / 0.0328 | 0.0139 / 0.0180 | —
+14 | 96 | 6 / 3 | Need | 0.1335 / 0.0839 | 0.2281 / 0.1474 | 0.0562 / 0.0318 | 0.0161 / 0.0140 | —
+14 | 96 | 6 / 3 | Demand | 0.1386 / 0.0853 | 0.2418 / 0.1564 | 0.0642 / 0.0352 | 0.0298 / 0.0231 | —
+14 | 96 | 6 / 3 | Full | 0.1149 / 0.0682 | 0.2252 / 0.1402 | 0.0582 / 0.0316 | 0.0132 / 0.0069 | —
+All | 435 | 53 / 26 | Current | 0.0842 / 0.0513 | 0.3560 / 0.2096 | 0.1035 / 0.0535 | 0.0000 / 0.0000 | —
+All | 435 | 53 / 26 | Own | 0.1176 / 0.0670 | 0.3451 / 0.2093 | 0.1008 / 0.0534 | -0.0109 / -0.0003 | 3 / 3
+All | 435 | 53 / 26 | Priority | 0.1172 / 0.0619 | 0.3450 / 0.2083 | 0.1008 / 0.0532 | -0.0109 / -0.0013 | 3 / 3
+All | 435 | 53 / 26 | Activity | 0.1154 / 0.0665 | 0.3432 / 0.2087 | 0.1003 / 0.0533 | -0.0128 / -0.0009 | 3 / 3
+All | 435 | 53 / 26 | Need | 0.1193 / 0.0681 | 0.3416 / 0.2063 | 0.0996 / 0.0530 | -0.0144 / -0.0033 | 2 / 2
+All | 435 | 53 / 26 | Demand | 0.1132 / 0.0655 | 0.3420 / 0.2066 | 0.1008 / 0.0534 | -0.0140 / -0.0030 | 2 / 2
+All | 435 | 53 / 26 | Full | 0.1110 / 0.0608 | 0.3347 / 0.2016 | 0.0982 / 0.0525 | -0.0213 / -0.0080 | 2 / 2
+Top ten | 38 | 7 / 5 | Current | 0.1127 / 0.0742 | 0.4531 / 0.3251 | 0.1450 / 0.1034 | 0.0000 / 0.0000 | —
+Top ten | 38 | 7 / 5 | Own | 0.1721 / 0.1049 | 0.4530 / 0.3331 | 0.1459 / 0.1025 | -0.0001 / 0.0080 | —
+Top ten | 38 | 7 / 5 | Priority | 0.1713 / 0.0975 | 0.4534 / 0.3303 | 0.1460 / 0.1020 | 0.0002 / 0.0052 | —
+Top ten | 38 | 7 / 5 | Activity | 0.1692 / 0.1043 | 0.4481 / 0.3322 | 0.1442 / 0.1023 | -0.0050 / 0.0070 | —
+Top ten | 38 | 7 / 5 | Need | 0.1629 / 0.1018 | 0.4423 / 0.3304 | 0.1420 / 0.1019 | -0.0108 / 0.0052 | —
+Top ten | 38 | 7 / 5 | Demand | 0.2537 / 0.1531 | 0.4837 / 0.3389 | 0.1584 / 0.1039 | 0.0306 / 0.0138 | —
+Top ten | 38 | 7 / 5 | Full | 0.2403 / 0.1413 | 0.4574 / 0.3273 | 0.1467 / 0.1004 | 0.0042 / 0.0022 | —
+Recommended | 2 | 0 / 0 | Current | 0.1385 / 0.0874 | 0.1507 / 0.0921 | 0.0217 / 0.0087 | 0.0000 / 0.0000 | —
+Recommended | 2 | 0 / 0 | Own | 0.3596 / 0.2213 | 0.4887 / 0.2608 | 0.1632 / 0.0618 | 0.3380 / 0.1687 | —
+Recommended | 2 | 0 / 0 | Priority | 0.3582 / 0.1967 | 0.4862 / 0.2269 | 0.1620 / 0.0488 | 0.3354 / 0.1348 | —
+Recommended | 2 | 0 / 0 | Activity | 0.3406 / 0.2175 | 0.4546 / 0.2560 | 0.1480 / 0.0604 | 0.3039 / 0.1639 | —
+Recommended | 2 | 0 / 0 | Need | 0.3222 / 0.2121 | 0.4227 / 0.2490 | 0.1338 / 0.0580 | 0.2720 / 0.1569 | —
+Recommended | 2 | 0 / 0 | Demand | 0.5655 / 0.3480 | 0.8489 / 0.4303 | 0.3255 / 0.1233 | 0.6982 / 0.3382 | —
+Recommended | 2 | 0 / 0 | Full | 0.4834 / 0.3006 | 0.6698 / 0.3595 | 0.2386 / 0.0923 | 0.5191 / 0.2674 | —
+
+Target | Model | Below 5% | 5 to <20% | 20 to <50% | 50% or higher | Mean absolute bin gap
+---|---|---|---|---|---|---
+any | Current | — | 428 / 8.2% / 11.2% | 7 / 23.9% / 71.4% | — | 3.77%
+any | Full | 27 / 4.4% / 0.0% | 363 / 9.0% / 9.6% | 41 / 29.9% / 39.0% | 4 / 55.2% / 50.0% | 1.73%
+ahead | Current | 246 / 2.6% / 3.3% | 187 / 8.2% / 9.1% | 2 / 23.5% / 50.0% | — | 0.85%
+ahead | Full | 226 / 2.8% / 3.1% | 193 / 8.2% / 8.3% | 16 / 27.0% / 18.8% | — | 0.51%
+
+Full versus | Log loss change | Brier change | Worse periods by log loss
+---|---|---|---
+Current | -0.0213 / -0.0080 | -0.0053 / -0.0010 | 2 / 2
+Own | -0.0104 / -0.0077 | -0.0026 / -0.0009 | 1 / 1
+Priority | -0.0104 / -0.0067 | -0.0026 / -0.0007 | 1 / 0
+Activity | -0.0085 / -0.0071 | -0.0021 / -0.0008 | 1 / 1
+Need | -0.0069 / -0.0047 | -0.0014 / -0.0005 | 1 / 1
+Demand | -0.0073 / -0.0051 | -0.0026 / -0.0009 | 0 / 2
+
+**Wednesday**
+
+Week | Pool | Own pickups | Missing | Missing weekly forecast | Paired
+---|---|---|---|---|---
+10 | 100 | 0 | 0 | 2 | 100
+11 | 100 | 1 | 1 | 5 | 98
+12 | 100 | 0 | 1 | 2 | 99
+13 | 100 | 1 | 1 | 2 | 98
+14 | 100 | 0 | 0 | 1 | 100
+15 | 100 | 0 | 0 | 1 | 100
+All | 600 | 2 | 3 | 13 | 595
+
+Period | N | Events | Model | Mean odds | Log loss | Brier | Log loss change | Worse periods
+---|---|---|---|---|---|---|---|---
+10 | 100 | 0 / 0 | Current | 0.0988 / 0.0838 | 0.1047 / 0.0880 | 0.0107 / 0.0077 | 0.0000 / 0.0000 | —
+10 | 100 | 0 / 0 | Own | 0.0207 / 0.0175 | 0.0209 / 0.0176 | 0.0004 / 0.0003 | -0.0838 / -0.0703 | —
+10 | 100 | 0 / 0 | Priority | 0.0205 / 0.0170 | 0.0207 / 0.0172 | 0.0004 / 0.0003 | -0.0840 / -0.0708 | —
+10 | 100 | 0 / 0 | Activity | 0.0258 / 0.0199 | 0.0262 / 0.0201 | 0.0007 / 0.0004 | -0.0785 / -0.0678 | —
+10 | 100 | 0 / 0 | Need | 0.0210 / 0.0178 | 0.0213 / 0.0180 | 0.0005 / 0.0003 | -0.0834 / -0.0700 | —
+10 | 100 | 0 / 0 | Demand | 0.0210 / 0.0178 | 0.0213 / 0.0180 | 0.0006 / 0.0004 | -0.0834 / -0.0700 | —
+10 | 100 | 0 / 0 | Full | 0.0264 / 0.0200 | 0.0269 / 0.0203 | 0.0009 / 0.0005 | -0.0778 / -0.0677 | —
+11 | 98 | 5 / 5 | Current | 0.0972 / 0.0837 | 0.2056 / 0.1991 | 0.0483 / 0.0474 | 0.0000 / 0.0000 | —
+11 | 98 | 5 / 5 | Own | 0.0136 / 0.0115 | 0.2249 / 0.2315 | 0.0495 / 0.0497 | 0.0193 / 0.0323 | —
+11 | 98 | 5 / 5 | Priority | 0.0135 / 0.0112 | 0.2252 / 0.2325 | 0.0495 / 0.0498 | 0.0196 / 0.0333 | —
+11 | 98 | 5 / 5 | Activity | 0.0156 / 0.0122 | 0.2197 / 0.2291 | 0.0493 / 0.0497 | 0.0142 / 0.0299 | —
+11 | 98 | 5 / 5 | Need | 0.0143 / 0.0121 | 0.2216 / 0.2293 | 0.0494 / 0.0497 | 0.0160 / 0.0301 | —
+11 | 98 | 5 / 5 | Demand | 0.0135 / 0.0114 | 0.2171 / 0.2237 | 0.0492 / 0.0495 | 0.0115 / 0.0245 | —
+11 | 98 | 5 / 5 | Full | 0.0164 / 0.0127 | 0.2081 / 0.2200 | 0.0488 / 0.0494 | 0.0025 / 0.0209 | —
+12 | 99 | 3 / 0 | Current | 0.0702 / 0.0253 | 0.1509 / 0.0257 | 0.0311 / 0.0007 | 0.0000 / 0.0000 | —
+12 | 99 | 3 / 0 | Own | 0.0227 / 0.0087 | 0.1368 / 0.0088 | 0.0295 / 0.0001 | -0.0141 / -0.0169 | —
+12 | 99 | 3 / 0 | Priority | 0.0227 / 0.0083 | 0.1368 / 0.0083 | 0.0295 / 0.0001 | -0.0141 / -0.0173 | —
+12 | 99 | 3 / 0 | Activity | 0.0232 / 0.0079 | 0.1367 / 0.0079 | 0.0294 / 0.0001 | -0.0143 / -0.0177 | —
+12 | 99 | 3 / 0 | Need | 0.0219 / 0.0084 | 0.1371 / 0.0085 | 0.0295 / 0.0001 | -0.0138 / -0.0172 | —
+12 | 99 | 3 / 0 | Demand | 0.0232 / 0.0089 | 0.1413 / 0.0090 | 0.0298 / 0.0001 | -0.0096 / -0.0167 | —
+12 | 99 | 3 / 0 | Full | 0.0230 / 0.0078 | 0.1410 / 0.0079 | 0.0298 / 0.0001 | -0.0099 / -0.0178 | —
+13 | 98 | 11 / 0 | Current | 0.0772 / 0.0161 | 0.3597 / 0.0163 | 0.1017 / 0.0003 | 0.0000 / 0.0000 | —
+13 | 98 | 11 / 0 | Own | 0.0272 / 0.0063 | 0.4312 / 0.0063 | 0.1071 / 0.0000 | 0.0715 / -0.0100 | —
+13 | 98 | 11 / 0 | Priority | 0.0273 / 0.0056 | 0.4308 / 0.0056 | 0.1070 / 0.0000 | 0.0711 / -0.0106 | —
+13 | 98 | 11 / 0 | Activity | 0.0264 / 0.0044 | 0.4337 / 0.0045 | 0.1072 / 0.0000 | 0.0740 / -0.0118 | —
+13 | 98 | 11 / 0 | Need | 0.0287 / 0.0066 | 0.4281 / 0.0067 | 0.1069 / 0.0001 | 0.0684 / -0.0096 | —
+13 | 98 | 11 / 0 | Demand | 0.0255 / 0.0059 | 0.4051 / 0.0059 | 0.1044 / 0.0000 | 0.0454 / -0.0104 | —
+13 | 98 | 11 / 0 | Full | 0.0260 / 0.0041 | 0.4056 / 0.0041 | 0.1045 / 0.0000 | 0.0459 / -0.0121 | —
+14 | 100 | 3 / 1 | Current | 0.0760 / 0.0473 | 0.1326 / 0.0677 | 0.0269 / 0.0101 | 0.0000 / 0.0000 | —
+14 | 100 | 3 / 1 | Own | 0.0417 / 0.0256 | 0.1146 / 0.0513 | 0.0262 / 0.0093 | -0.0180 / -0.0164 | —
+14 | 100 | 3 / 1 | Priority | 0.0414 / 0.0225 | 0.1145 / 0.0495 | 0.0263 / 0.0093 | -0.0181 / -0.0182 | —
+14 | 100 | 3 / 1 | Activity | 0.0495 / 0.0283 | 0.1174 / 0.0531 | 0.0261 / 0.0094 | -0.0151 / -0.0146 | —
+14 | 100 | 3 / 1 | Need | 0.0401 / 0.0251 | 0.1122 / 0.0487 | 0.0256 / 0.0090 | -0.0204 / -0.0190 | —
+14 | 100 | 3 / 1 | Demand | 0.0453 / 0.0279 | 0.1247 / 0.0511 | 0.0300 / 0.0100 | -0.0079 / -0.0167 | —
+14 | 100 | 3 / 1 | Full | 0.0484 / 0.0262 | 0.1231 / 0.0477 | 0.0291 / 0.0094 | -0.0095 / -0.0201 | —
+15 | 100 | 1 / 1 | Current | 0.0372 / 0.0372 | 0.0727 / 0.0727 | 0.0110 / 0.0110 | 0.0000 / 0.0000 | —
+15 | 100 | 1 / 1 | Own | 0.0402 / 0.0402 | 0.0763 / 0.0763 | 0.0115 / 0.0115 | 0.0036 / 0.0036 | —
+15 | 100 | 1 / 1 | Priority | 0.0392 / 0.0392 | 0.0756 / 0.0756 | 0.0115 / 0.0115 | 0.0029 / 0.0029 | —
+15 | 100 | 1 / 1 | Activity | 0.0376 / 0.0376 | 0.0742 / 0.0742 | 0.0113 / 0.0113 | 0.0015 / 0.0015 | —
+15 | 100 | 1 / 1 | Need | 0.0363 / 0.0363 | 0.0748 / 0.0748 | 0.0113 / 0.0113 | 0.0021 / 0.0021 | —
+15 | 100 | 1 / 1 | Demand | 0.0396 / 0.0396 | 0.0789 / 0.0789 | 0.0124 / 0.0124 | 0.0062 / 0.0062 | —
+15 | 100 | 1 / 1 | Full | 0.0332 / 0.0332 | 0.0759 / 0.0759 | 0.0116 / 0.0116 | 0.0032 / 0.0032 | —
+All | 595 | 23 / 7 | Current | 0.0760 / 0.0489 | 0.1703 / 0.0781 | 0.0381 / 0.0128 | 0.0000 / 0.0000 | —
+All | 595 | 23 / 7 | Own | 0.0277 / 0.0184 | 0.1664 / 0.0650 | 0.0371 / 0.0118 | -0.0039 / -0.0131 | 3 / 2
+All | 595 | 23 / 7 | Priority | 0.0275 / 0.0174 | 0.1662 / 0.0645 | 0.0371 / 0.0118 | -0.0041 / -0.0136 | 3 / 2
+All | 595 | 23 / 7 | Activity | 0.0297 / 0.0185 | 0.1670 / 0.0646 | 0.0371 / 0.0117 | -0.0033 / -0.0136 | 3 / 2
+All | 595 | 23 / 7 | Need | 0.0271 / 0.0178 | 0.1648 / 0.0641 | 0.0369 / 0.0117 | -0.0055 / -0.0141 | 3 / 2
+All | 595 | 23 / 7 | Demand | 0.0281 / 0.0187 | 0.1638 / 0.0642 | 0.0375 / 0.0120 | -0.0065 / -0.0140 | 3 / 2
+All | 595 | 23 / 7 | Full | 0.0290 / 0.0174 | 0.1625 / 0.0624 | 0.0372 / 0.0118 | -0.0078 / -0.0157 | 3 / 2
+Top ten | 59 | 3 / 1 | Current | 0.1001 / 0.0676 | 0.2192 / 0.1095 | 0.0528 / 0.0205 | 0.0000 / 0.0000 | —
+Top ten | 59 | 3 / 1 | Own | 0.0376 / 0.0264 | 0.2242 / 0.1010 | 0.0501 / 0.0179 | 0.0049 / -0.0085 | —
+Top ten | 59 | 3 / 1 | Priority | 0.0372 / 0.0251 | 0.2237 / 0.1001 | 0.0501 / 0.0178 | 0.0045 / -0.0094 | —
+Top ten | 59 | 3 / 1 | Activity | 0.0399 / 0.0263 | 0.2252 / 0.0998 | 0.0503 / 0.0178 | 0.0060 / -0.0097 | —
+Top ten | 59 | 3 / 1 | Need | 0.0335 / 0.0232 | 0.2196 / 0.0976 | 0.0496 / 0.0175 | 0.0004 / -0.0119 | —
+Top ten | 59 | 3 / 1 | Demand | 0.0781 / 0.0520 | 0.2262 / 0.1172 | 0.0558 / 0.0222 | 0.0069 / 0.0077 | —
+Top ten | 59 | 3 / 1 | Full | 0.0755 / 0.0458 | 0.2222 / 0.1091 | 0.0547 / 0.0204 | 0.0029 / -0.0004 | —
+Recommended | 5 | 0 / 0 | Current | 0.0803 / 0.0599 | 0.0858 / 0.0623 | 0.0097 / 0.0046 | 0.0000 / 0.0000 | —
+Recommended | 5 | 0 / 0 | Own | 0.0593 / 0.0471 | 0.0616 / 0.0484 | 0.0043 / 0.0025 | -0.0242 / -0.0140 | —
+Recommended | 5 | 0 / 0 | Priority | 0.0584 / 0.0440 | 0.0606 / 0.0452 | 0.0042 / 0.0022 | -0.0252 / -0.0172 | —
+Recommended | 5 | 0 / 0 | Activity | 0.0630 / 0.0470 | 0.0658 / 0.0483 | 0.0052 / 0.0025 | -0.0200 / -0.0140 | —
+Recommended | 5 | 0 / 0 | Need | 0.0531 / 0.0433 | 0.0548 / 0.0444 | 0.0033 / 0.0020 | -0.0310 / -0.0179 | —
+Recommended | 5 | 0 / 0 | Demand | 0.1560 / 0.1058 | 0.2012 / 0.1202 | 0.0586 / 0.0229 | 0.1154 / 0.0579 | —
+Recommended | 5 | 0 / 0 | Full | 0.1515 / 0.0935 | 0.1940 / 0.1041 | 0.0560 / 0.0176 | 0.1082 / 0.0418 | —
+
+Target | Model | Below 5% | 5 to <20% | 20 to <50% | 50% or higher | Mean absolute bin gap
+---|---|---|---|---|---|---
+any | Current | 87 / 3.2% / 1.1% | 500 / 8.1% / 3.8% | 8 / 23.7% / 37.5% | — | 4.11%
+any | Full | 536 / 2.2% / 3.4% | 56 / 7.9% / 7.1% | 2 / 21.2% / 50.0% | 1 / 50.6% / 0.0% | 1.28%
+ahead | Current | 364 / 2.8% / 0.3% | 229 / 8.1% / 2.2% | 2 / 23.5% / 50.0% | — | 3.89%
+ahead | Full | 570 / 1.4% / 1.1% | 23 / 7.6% / 4.3% | 2 / 24.8% / 0.0% | — | 0.56%
+
+Full versus | Log loss change | Brier change | Worse periods by log loss
+---|---|---|---
+Current | -0.0078 / -0.0157 | -0.0008 / -0.0010 | 3 / 2
+Own | -0.0039 / -0.0026 | 0.0001 / 0.0000 | 3 / 1
+Priority | -0.0037 / -0.0021 | 0.0001 / 0.0000 | 4 / 2
+Activity | -0.0045 / -0.0022 | 0.0001 / 0.0000 | 4 / 2
+Need | -0.0023 / -0.0017 | 0.0003 / 0.0001 | 4 / 2
+Demand | -0.0013 / -0.0018 | -0.0003 / -0.0002 | 2 / 1
+
+### Replay protocol
+
+Use four training drafts per format and year from 2021–24. For each test season 2022–25, train on all earlier seasons only. The training sample includes every eligible waiver player in Weeks 3, 6, 9 and 12 after mandatory lineup coverage. Clear a separate copy with our optional claims withheld to label demand. Continue those training drafts under the standard upgrade rule. Test in 16 distinct drafts per format and year with one intervention per draft. Seed equals year times 1,000 plus i. Training i runs from 301–304 and test i from 201–216. Use manager i modulo league size, with the test window indexed by i modulo four. Recent activity counts additions last week. Missing market ownership and its movement both contribute zero in replay.
+
+Use the same rolling priority and rival process as the conditional queue study. Start in reverse draft order. Fill holes without spending priority. Each rival seeks at most one discretionary upgrade with the most valuable free agent remaining, requiring an improvement of 1.5 season points per game over a legal nonstarting cut. Successful claims move to the back. Newly released players return next week. The earlier public replay's actual scoring and playoff brackets apply, omitting kickers and defenses. Weekly designations and closing totals may contain evidence revealed after the waiver deadline.
+
+The current title engine screens and independently confirms with 1,200 draws per pass, candidate setting 8, two drops and five shortlisted moves. Choose the highest-gain confirmed plan among three, otherwise the strongest legal ordinary claim, otherwise pass. Compare the original request order to the same ordering function with Own, Demand or Full probabilities. Preserve the add/drop pairings and recheck limits and minimums after each partial success. Play through Week 17. First won counts a successful first request. Plans counts lists with at least two requests. Gained and lost count paired title flips versus Current.
+
+For each test opportunity, predict before observing any discretionary claims. As in training, measure rival acquisitions on an independent copy under a pass. Score the union of recommended players and the top ten by season value, reporting each subset separately. All 318 requests were covered. The baseline uses the generic interest rule on these replay profiles. The simulated rivals deliberately favor the top season values. Learning that behavior makes large gains possible in this environment and limits how much the gains say about live managers.
+
+### ESPN replay
+
+**Plan outcomes**
+
+Season | Arm | Drafts | Plans | Changed | Requests | Landed | First won | Wins | Playoffs | Titles | Gained / lost
+---|---|---|---|---|---|---|---|---|---|---|---
+2022 | Current | 16 | 10 | 0 | 34 | 27 | 11 | 105 | 9 | 1 | 0 / 0
+2022 | Own | 16 | 10 | 6 | 34 | 27 | 8 | 108 | 9 | 1 | 0 / 0
+2022 | Demand | 16 | 10 | 7 | 34 | 28 | 8 | 108 | 9 | 1 | 0 / 0
+2022 | Full | 16 | 10 | 7 | 34 | 28 | 8 | 108 | 9 | 1 | 0 / 0
+2023 | Current | 16 | 11 | 0 | 36 | 20 | 6 | 105 | 10 | 3 | 0 / 0
+2023 | Own | 16 | 11 | 5 | 36 | 20 | 5 | 105 | 10 | 3 | 0 / 0
+2023 | Demand | 16 | 11 | 7 | 36 | 20 | 3 | 105 | 10 | 3 | 0 / 0
+2023 | Full | 16 | 11 | 8 | 36 | 20 | 3 | 105 | 10 | 3 | 0 / 0
+2024 | Current | 16 | 14 | 0 | 43 | 28 | 9 | 113 | 9 | 0 | 0 / 0
+2024 | Own | 16 | 14 | 9 | 43 | 28 | 9 | 113 | 9 | 0 | 0 / 0
+2024 | Demand | 16 | 14 | 12 | 43 | 30 | 8 | 114 | 9 | 0 | 0 / 0
+2024 | Full | 16 | 14 | 12 | 43 | 30 | 7 | 114 | 9 | 0 | 0 / 0
+2025 | Current | 16 | 12 | 0 | 36 | 30 | 10 | 111 | 9 | 2 | 0 / 0
+2025 | Own | 16 | 12 | 9 | 36 | 30 | 9 | 113 | 10 | 2 | 0 / 0
+2025 | Demand | 16 | 12 | 11 | 36 | 31 | 8 | 112 | 9 | 2 | 0 / 0
+2025 | Full | 16 | 12 | 11 | 36 | 31 | 8 | 112 | 9 | 2 | 0 / 0
+All | Current | 64 | 47 | 0 | 149 | 105 | 36 | 434 | 37 | 6 | 0 / 0
+All | Own | 64 | 47 | 29 | 149 | 105 | 31 | 439 | 38 | 6 | 0 / 0
+All | Demand | 64 | 47 | 37 | 149 | 109 | 27 | 439 | 37 | 6 | 0 / 0
+All | Full | 64 | 47 | 38 | 149 | 109 | 26 | 439 | 37 | 6 | 0 / 0
+
+**Replay forecasts**
+
+Period | N | Events | Model | Mean odds | Log loss | Brier | Log loss change | Worse periods
+---|---|---|---|---|---|---|---|---
+2022 | 178 | 53 / 28 | Current | 0.4944 / 0.3007 | 0.8485 / 0.5199 | 0.2891 / 0.1731 | 0.0000 / 0.0000 | —
+2022 | 178 | 53 / 28 | Own | 0.0073 / 0.0038 | 1.4718 / 0.8334 | 0.2935 / 0.1556 | 0.6232 / 0.3135 | —
+2022 | 178 | 53 / 28 | Priority | 0.0073 / 0.0041 | 1.4712 / 0.8231 | 0.2935 / 0.1555 | 0.6227 / 0.3031 | —
+2022 | 178 | 53 / 28 | Activity | 0.0072 / 0.0038 | 1.4780 / 0.8352 | 0.2936 / 0.1556 | 0.6294 / 0.3152 | —
+2022 | 178 | 53 / 28 | Need | 0.0072 / 0.0038 | 1.4702 / 0.8324 | 0.2935 / 0.1556 | 0.6216 / 0.3125 | —
+2022 | 178 | 53 / 28 | Demand | 0.1687 / 0.0892 | 0.3597 / 0.2391 | 0.1217 / 0.0801 | -0.4888 / -0.2808 | —
+2022 | 178 | 53 / 28 | Full | 0.1736 / 0.0987 | 0.3540 / 0.2322 | 0.1191 / 0.0762 | -0.4946 / -0.2877 | —
+2023 | 174 | 58 / 34 | Current | 0.5185 / 0.3449 | 0.7647 / 0.4989 | 0.2625 / 0.1698 | 0.0000 / 0.0000 | —
+2023 | 174 | 58 / 34 | Own | 0.0091 / 0.0050 | 1.5716 / 1.0136 | 0.3273 / 0.1931 | 0.8069 / 0.5147 | —
+2023 | 174 | 58 / 34 | Priority | 0.0092 / 0.0054 | 1.5705 / 0.9990 | 0.3273 / 0.1929 | 0.8057 / 0.5001 | —
+2023 | 174 | 58 / 34 | Activity | 0.0092 / 0.0051 | 1.5708 / 1.0110 | 0.3273 / 0.1931 | 0.8061 / 0.5121 | —
+2023 | 174 | 58 / 34 | Need | 0.0092 / 0.0051 | 1.5486 / 0.9898 | 0.3268 / 0.1928 | 0.7838 / 0.4909 | —
+2023 | 174 | 58 / 34 | Demand | 0.2503 / 0.1405 | 0.2878 / 0.2319 | 0.0916 / 0.0743 | -0.4770 / -0.2670 | —
+2023 | 174 | 58 / 34 | Full | 0.2543 / 0.1533 | 0.2789 / 0.2164 | 0.0878 / 0.0677 | -0.4859 / -0.2825 | —
+2024 | 175 | 51 / 30 | Current | 0.4987 / 0.3091 | 1.0356 / 0.6685 | 0.3481 / 0.2176 | 0.0000 / 0.0000 | —
+2024 | 175 | 51 / 30 | Own | 0.0093 / 0.0049 | 1.3693 / 0.9189 | 0.2861 / 0.1694 | 0.3337 / 0.2505 | —
+2024 | 175 | 51 / 30 | Priority | 0.0093 / 0.0052 | 1.3696 / 0.9059 | 0.2861 / 0.1693 | 0.3341 / 0.2374 | —
+2024 | 175 | 51 / 30 | Activity | 0.0093 / 0.0050 | 1.3687 / 0.9168 | 0.2861 / 0.1694 | 0.3332 / 0.2484 | —
+2024 | 175 | 51 / 30 | Need | 0.0096 / 0.0051 | 1.3651 / 0.9124 | 0.2859 / 0.1693 | 0.3295 / 0.2440 | —
+2024 | 175 | 51 / 30 | Demand | 0.2664 / 0.1385 | 0.2487 / 0.2254 | 0.0768 / 0.0729 | -0.7869 / -0.4431 | —
+2024 | 175 | 51 / 30 | Full | 0.2659 / 0.1456 | 0.2473 / 0.2169 | 0.0762 / 0.0691 | -0.7883 / -0.4516 | —
+2025 | 182 | 44 / 29 | Current | 0.5008 / 0.3643 | 0.9448 / 0.6762 | 0.3197 / 0.2356 | 0.0000 / 0.0000 | —
+2025 | 182 | 44 / 29 | Own | 0.0100 / 0.0057 | 1.1208 / 0.8131 | 0.2370 / 0.1573 | 0.1760 / 0.1369 | —
+2025 | 182 | 44 / 29 | Priority | 0.0101 / 0.0063 | 1.1193 / 0.7967 | 0.2370 / 0.1571 | 0.1745 / 0.1205 | —
+2025 | 182 | 44 / 29 | Activity | 0.0100 / 0.0058 | 1.1215 / 0.8115 | 0.2370 / 0.1573 | 0.1767 / 0.1352 | —
+2025 | 182 | 44 / 29 | Need | 0.0101 / 0.0058 | 1.1242 / 0.8098 | 0.2370 / 0.1572 | 0.1794 / 0.1336 | —
+2025 | 182 | 44 / 29 | Demand | 0.2748 / 0.1537 | 0.2501 / 0.2118 | 0.0772 / 0.0654 | -0.6947 / -0.4645 | —
+2025 | 182 | 44 / 29 | Full | 0.2734 / 0.1691 | 0.2471 / 0.2076 | 0.0760 / 0.0624 | -0.6977 / -0.4686 | —
+All | 709 | 206 / 121 | Current | 0.5030 / 0.3300 | 0.8989 / 0.5915 | 0.3050 / 0.1993 | 0.0000 / 0.0000 | —
+All | 709 | 206 / 121 | Own | 0.0089 / 0.0049 | 1.3809 / 0.8935 | 0.2855 / 0.1686 | 0.4820 / 0.3020 | 4 / 4
+All | 709 | 206 / 121 | Priority | 0.0090 / 0.0053 | 1.3802 / 0.8799 | 0.2855 / 0.1685 | 0.4813 / 0.2884 | 4 / 4
+All | 709 | 206 / 121 | Activity | 0.0089 / 0.0049 | 1.3823 / 0.8924 | 0.2855 / 0.1686 | 0.4834 / 0.3008 | 4 / 4
+All | 709 | 206 / 121 | Need | 0.0090 / 0.0049 | 1.3747 / 0.8850 | 0.2853 / 0.1685 | 0.4758 / 0.2934 | 4 / 4
+All | 709 | 206 / 121 | Demand | 0.2401 / 0.1305 | 0.2865 / 0.2269 | 0.0918 / 0.0731 | -0.6123 / -0.3646 | 0 / 0
+All | 709 | 206 / 121 | Full | 0.2418 / 0.1418 | 0.2818 / 0.2182 | 0.0898 / 0.0688 | -0.6171 / -0.3733 | 0 / 0
+Top ten | 640 | 206 / 121 | Current | 0.4690 / 0.3044 | 0.7804 / 0.5357 | 0.2634 / 0.1769 | 0.0000 / 0.0000 | —
+Top ten | 640 | 206 / 121 | Own | 0.0089 / 0.0048 | 1.5288 / 0.9893 | 0.3162 / 0.1868 | 0.7484 / 0.4537 | —
+Top ten | 640 | 206 / 121 | Priority | 0.0089 / 0.0052 | 1.5280 / 0.9742 | 0.3162 / 0.1867 | 0.7476 / 0.4385 | —
+Top ten | 640 | 206 / 121 | Activity | 0.0089 / 0.0049 | 1.5303 / 0.9880 | 0.3163 / 0.1868 | 0.7500 / 0.4524 | —
+Top ten | 640 | 206 / 121 | Need | 0.0089 / 0.0048 | 1.5217 / 0.9797 | 0.3160 / 0.1867 | 0.7414 / 0.4441 | —
+Top ten | 640 | 206 / 121 | Demand | 0.2654 / 0.1443 | 0.3168 / 0.2511 | 0.1017 / 0.0810 | -0.4635 / -0.2845 | —
+Top ten | 640 | 206 / 121 | Full | 0.2672 / 0.1567 | 0.3115 / 0.2414 | 0.0994 / 0.0763 | -0.4689 / -0.2943 | —
+Recommended | 149 | 45 / 33 | Current | 0.8583 / 0.6224 | 1.5460 / 1.0057 | 0.5183 / 0.3590 | 0.0000 / 0.0000 | —
+Recommended | 149 | 45 / 33 | Own | 0.0090 / 0.0051 | 1.4320 / 1.1681 | 0.2967 / 0.2189 | -0.1140 / 0.1624 | —
+Recommended | 149 | 45 / 33 | Priority | 0.0090 / 0.0055 | 1.4308 / 1.1501 | 0.2967 / 0.2188 | -0.1152 / 0.1444 | —
+Recommended | 149 | 45 / 33 | Activity | 0.0090 / 0.0051 | 1.4330 / 1.1661 | 0.2967 / 0.2189 | -0.1130 / 0.1604 | —
+Recommended | 149 | 45 / 33 | Need | 0.0110 / 0.0063 | 1.3645 / 1.1180 | 0.2953 / 0.2183 | -0.1815 / 0.1123 | —
+Recommended | 149 | 45 / 33 | Demand | 0.2369 / 0.1393 | 0.1758 / 0.2021 | 0.0556 / 0.0685 | -1.3702 / -0.8035 | —
+Recommended | 149 | 45 / 33 | Full | 0.2522 / 0.1577 | 0.1550 / 0.1813 | 0.0472 / 0.0597 | -1.3910 / -0.8244 | —
+
+Target | Model | Below 5% | 5 to <20% | 20 to <50% | 50% or higher | Mean absolute bin gap
+---|---|---|---|---|---|---
+any | Current | — | 74 / 18.4% / 23.0% | 353 / 31.2% / 25.5% | 282 / 82.6% / 35.1% | 22.20%
+any | Full | 274 / 2.3% / 0.4% | 201 / 10.6% / 14.9% | 92 / 33.6% / 52.2% | 142 / 79.6% / 89.4% | 6.37%
+ahead | Current | 85 / 1.9% / 3.5% | 247 / 11.8% / 12.1% | 200 / 34.7% / 17.5% | 177 / 75.6% / 29.9% | 16.54%
+ahead | Full | 376 / 1.6% / 0.3% | 178 / 10.4% / 8.4% | 87 / 33.1% / 54.0% | 68 / 69.4% / 85.3% | 5.31%
+
+Full versus | Log loss change | Brier change | Worse periods by log loss
+---|---|---|---
+Current | -0.6171 / -0.3733 | -0.2152 / -0.1304 | 0 / 0
+Own | -1.0991 / -0.6753 | -0.1957 / -0.0998 | 0 / 0
+Priority | -1.0984 / -0.6617 | -0.1957 / -0.0997 | 0 / 0
+Activity | -1.1005 / -0.6741 | -0.1957 / -0.0998 | 0 / 0
+Need | -1.0929 / -0.6667 | -0.1955 / -0.0997 | 0 / 0
+Demand | -0.0047 / -0.0087 | -0.0020 / -0.0043 | 0 / 0
+
+### YAHOO replay
+
+**Plan outcomes**
+
+Season | Arm | Drafts | Plans | Changed | Requests | Landed | First won | Wins | Playoffs | Titles | Gained / lost
+---|---|---|---|---|---|---|---|---|---|---|---
+2022 | Current | 16 | 14 | 0 | 43 | 33 | 11 | 115 | 7 | 2 | 0 / 0
+2022 | Own | 16 | 14 | 10 | 43 | 33 | 12 | 115 | 7 | 2 | 0 / 0
+2022 | Demand | 16 | 14 | 11 | 43 | 33 | 10 | 115 | 7 | 2 | 0 / 0
+2022 | Full | 16 | 14 | 11 | 43 | 33 | 10 | 115 | 7 | 2 | 0 / 0
+2023 | Current | 16 | 13 | 0 | 39 | 27 | 6 | 116 | 8 | 1 | 0 / 0
+2023 | Own | 16 | 13 | 9 | 39 | 28 | 6 | 117 | 8 | 1 | 0 / 0
+2023 | Demand | 16 | 13 | 9 | 39 | 27 | 4 | 113 | 7 | 1 | 0 / 0
+2023 | Full | 16 | 13 | 8 | 39 | 26 | 4 | 112 | 7 | 1 | 0 / 0
+2024 | Current | 16 | 14 | 0 | 43 | 28 | 9 | 130 | 12 | 1 | 0 / 0
+2024 | Own | 16 | 14 | 9 | 43 | 31 | 8 | 131 | 12 | 1 | 0 / 0
+2024 | Demand | 16 | 14 | 8 | 43 | 30 | 5 | 131 | 12 | 1 | 0 / 0
+2024 | Full | 16 | 14 | 8 | 43 | 30 | 5 | 131 | 12 | 1 | 0 / 0
+2025 | Current | 16 | 14 | 0 | 44 | 41 | 14 | 106 | 7 | 0 | 0 / 0
+2025 | Own | 16 | 14 | 10 | 44 | 39 | 13 | 106 | 7 | 0 | 0 / 0
+2025 | Demand | 16 | 14 | 11 | 44 | 40 | 14 | 107 | 7 | 0 | 0 / 0
+2025 | Full | 16 | 14 | 12 | 44 | 39 | 14 | 107 | 7 | 0 | 0 / 0
+All | Current | 64 | 55 | 0 | 169 | 129 | 40 | 467 | 34 | 4 | 0 / 0
+All | Own | 64 | 55 | 38 | 169 | 131 | 39 | 469 | 34 | 4 | 0 / 0
+All | Demand | 64 | 55 | 39 | 169 | 130 | 33 | 466 | 33 | 4 | 0 / 0
+All | Full | 64 | 55 | 39 | 169 | 128 | 33 | 465 | 33 | 4 | 0 / 0
+
+**Replay forecasts**
+
+Period | N | Events | Model | Mean odds | Log loss | Brier | Log loss change | Worse periods
+---|---|---|---|---|---|---|---|---
+2022 | 174 | 73 / 41 | Current | 0.6869 / 0.4948 | 1.3112 / 0.8850 | 0.3780 / 0.2924 | 0.0000 / 0.0000 | —
+2022 | 174 | 73 / 41 | Own | 0.0133 / 0.0074 | 1.8195 / 1.1426 | 0.4085 / 0.2316 | 0.5084 / 0.2576 | —
+2022 | 174 | 73 / 41 | Priority | 0.0133 / 0.0077 | 1.8194 / 1.1334 | 0.4085 / 0.2315 | 0.5082 / 0.2483 | —
+2022 | 174 | 73 / 41 | Activity | 0.0133 / 0.0074 | 1.8226 / 1.1425 | 0.4086 / 0.2316 | 0.5115 / 0.2574 | —
+2022 | 174 | 73 / 41 | Need | 0.0137 / 0.0076 | 1.8085 / 1.1350 | 0.4082 / 0.2315 | 0.4973 / 0.2500 | —
+2022 | 174 | 73 / 41 | Demand | 0.2645 / 0.1489 | 0.6427 / 0.3466 | 0.1805 / 0.1065 | -0.6685 / -0.5384 | —
+2022 | 174 | 73 / 41 | Full | 0.2666 / 0.1560 | 0.6422 / 0.3387 | 0.1806 / 0.1029 | -0.6689 / -0.5464 | —
+2023 | 181 | 61 / 33 | Current | 0.5606 / 0.3465 | 1.1976 / 0.6631 | 0.3452 / 0.2131 | 0.0000 / 0.0000 | —
+2023 | 181 | 61 / 33 | Own | 0.0147 / 0.0074 | 1.4312 / 0.8693 | 0.3273 / 0.1788 | 0.2336 / 0.2062 | —
+2023 | 181 | 61 / 33 | Priority | 0.0147 / 0.0079 | 1.4312 / 0.8571 | 0.3273 / 0.1786 | 0.2336 / 0.1940 | —
+2023 | 181 | 61 / 33 | Activity | 0.0150 / 0.0073 | 1.4261 / 0.8731 | 0.3271 / 0.1788 | 0.2285 / 0.2099 | —
+2023 | 181 | 61 / 33 | Need | 0.0147 / 0.0074 | 1.4474 / 0.8686 | 0.3277 / 0.1788 | 0.2498 / 0.2055 | —
+2023 | 181 | 61 / 33 | Demand | 0.3088 / 0.1537 | 0.2345 / 0.2009 | 0.0670 / 0.0602 | -0.9630 / -0.4622 | —
+2023 | 181 | 61 / 33 | Full | 0.3083 / 0.1582 | 0.2365 / 0.1956 | 0.0678 / 0.0581 | -0.9611 / -0.4675 | —
+2024 | 182 | 75 / 33 | Current | 0.5989 / 0.3719 | 1.2045 / 0.8431 | 0.3644 / 0.2678 | 0.0000 / 0.0000 | —
+2024 | 182 | 75 / 33 | Own | 0.0144 / 0.0075 | 1.7553 / 0.8652 | 0.4004 / 0.1778 | 0.5508 / 0.0221 | —
+2024 | 182 | 75 / 33 | Priority | 0.0144 / 0.0079 | 1.7554 / 0.8553 | 0.4004 / 0.1777 | 0.5509 / 0.0122 | —
+2024 | 182 | 75 / 33 | Activity | 0.0145 / 0.0074 | 1.7535 / 0.8674 | 0.4004 / 0.1779 | 0.5490 / 0.0243 | —
+2024 | 182 | 75 / 33 | Need | 0.0151 / 0.0077 | 1.7480 / 0.8722 | 0.3999 / 0.1780 | 0.5435 / 0.0291 | —
+2024 | 182 | 75 / 33 | Demand | 0.3047 / 0.1557 | 0.4469 / 0.2129 | 0.1391 / 0.0659 | -0.7575 / -0.6302 | —
+2024 | 182 | 75 / 33 | Full | 0.3063 / 0.1572 | 0.4280 / 0.2147 | 0.1360 / 0.0667 | -0.7765 / -0.6284 | —
+2025 | 194 | 66 / 42 | Current | 0.6612 / 0.4861 | 1.1740 / 0.8347 | 0.3611 / 0.2880 | 0.0000 / 0.0000 | —
+2025 | 194 | 66 / 42 | Own | 0.0150 / 0.0090 | 1.4394 / 1.0122 | 0.3302 / 0.2122 | 0.2654 / 0.1775 | —
+2025 | 194 | 66 / 42 | Priority | 0.0150 / 0.0097 | 1.4377 / 0.9965 | 0.3302 / 0.2119 | 0.2637 / 0.1618 | —
+2025 | 194 | 66 / 42 | Activity | 0.0150 / 0.0090 | 1.4374 / 1.0121 | 0.3302 / 0.2122 | 0.2634 / 0.1774 | —
+2025 | 194 | 66 / 42 | Need | 0.0153 / 0.0091 | 1.4369 / 1.0110 | 0.3301 / 0.2121 | 0.2629 / 0.1764 | —
+2025 | 194 | 66 / 42 | Demand | 0.3621 / 0.2182 | 0.2585 / 0.2333 | 0.0793 / 0.0687 | -0.9155 / -0.6014 | —
+2025 | 194 | 66 / 42 | Full | 0.3625 / 0.2292 | 0.2432 / 0.2346 | 0.0732 / 0.0686 | -0.9308 / -0.6001 | —
+All | 731 | 275 / 149 | Current | 0.6269 / 0.4252 | 1.2201 / 0.8063 | 0.3620 / 0.2655 | 0.0000 / 0.0000 | —
+All | 731 | 275 / 149 | Own | 0.0144 / 0.0079 | 1.6065 / 0.9713 | 0.3656 / 0.2000 | 0.3864 / 0.1650 | 4 / 4
+All | 731 | 275 / 149 | Priority | 0.0144 / 0.0083 | 1.6061 / 0.9594 | 0.3656 / 0.1998 | 0.3860 / 0.1531 | 4 / 4
+All | 731 | 275 / 149 | Activity | 0.0144 / 0.0078 | 1.6050 / 0.9727 | 0.3656 / 0.2000 | 0.3849 / 0.1664 | 4 / 4
+All | 731 | 275 / 149 | Need | 0.0147 / 0.0080 | 1.6054 / 0.9707 | 0.3655 / 0.2000 | 0.3853 / 0.1644 | 4 / 4
+All | 731 | 275 / 149 | Demand | 0.3114 / 0.1702 | 0.3909 / 0.2472 | 0.1152 / 0.0749 | -0.8291 / -0.5591 | 0 / 0
+All | 731 | 275 / 149 | Full | 0.3123 / 0.1762 | 0.3825 / 0.2448 | 0.1131 / 0.0737 | -0.8376 / -0.5615 | 0 / 0
+Top ten | 641 | 275 / 149 | Current | 0.5819 / 0.3815 | 0.9259 / 0.6681 | 0.2864 / 0.2185 | 0.0000 / 0.0000 | —
+Top ten | 641 | 275 / 149 | Own | 0.0144 / 0.0079 | 1.8300 / 1.1065 | 0.4169 / 0.2281 | 0.9040 / 0.4384 | —
+Top ten | 641 | 275 / 149 | Priority | 0.0144 / 0.0083 | 1.8295 / 1.0929 | 0.4169 / 0.2278 | 0.9036 / 0.4248 | —
+Top ten | 641 | 275 / 149 | Activity | 0.0144 / 0.0078 | 1.8283 / 1.1081 | 0.4169 / 0.2281 | 0.9024 / 0.4400 | —
+Top ten | 641 | 275 / 149 | Need | 0.0142 / 0.0077 | 1.8282 / 1.1056 | 0.4168 / 0.2280 | 0.9023 / 0.4375 | —
+Top ten | 641 | 275 / 149 | Demand | 0.3533 / 0.1931 | 0.4440 / 0.2809 | 0.1314 / 0.0854 | -0.4819 / -0.3872 | —
+Top ten | 641 | 275 / 149 | Full | 0.3538 / 0.1997 | 0.4339 / 0.2778 | 0.1289 / 0.0840 | -0.4920 / -0.3903 | —
+Recommended | 169 | 34 / 23 | Current | 0.9492 / 0.7388 | 2.7472 / 1.5842 | 0.7287 / 0.5232 | 0.0000 / 0.0000 | —
+Recommended | 169 | 34 / 23 | Own | 0.0144 / 0.0079 | 0.8671 / 0.6501 | 0.1957 / 0.1335 | -1.8801 / -0.9341 | —
+Recommended | 169 | 34 / 23 | Priority | 0.0144 / 0.0084 | 0.8667 / 0.6431 | 0.1956 / 0.1334 | -1.8805 / -0.9411 | —
+Recommended | 169 | 34 / 23 | Activity | 0.0144 / 0.0079 | 0.8661 / 0.6515 | 0.1956 / 0.1335 | -1.8811 / -0.9327 | —
+Recommended | 169 | 34 / 23 | Need | 0.0180 / 0.0099 | 0.8233 / 0.6269 | 0.1942 / 0.1330 | -1.9239 / -0.9573 | —
+Recommended | 169 | 34 / 23 | Demand | 0.1620 / 0.1016 | 0.2229 / 0.1650 | 0.0603 / 0.0463 | -2.5243 / -1.4192 | —
+Recommended | 169 | 34 / 23 | Full | 0.1784 / 0.1135 | 0.2099 / 0.1656 | 0.0568 / 0.0462 | -2.5373 / -1.4186 | —
+
+Target | Model | Below 5% | 5 to <20% | 20 to <50% | 50% or higher | Mean absolute bin gap
+---|---|---|---|---|---|---
+any | Current | — | — | 249 / 31.1% / 28.9% | 482 / 79.0% / 42.1% | 25.07%
+any | Full | 204 / 2.2% / 7.4% | 214 / 10.1% / 14.5% | 121 / 34.2% / 42.1% | 192 / 83.8% / 92.7% | 6.39%
+ahead | Current | 54 / 1.7% / 1.9% | 159 / 13.8% / 11.9% | 255 / 32.9% / 21.6% | 263 / 77.6% / 28.1% | 22.15%
+ahead | Full | 333 / 1.8% / 1.2% | 178 / 10.3% / 3.9% | 137 / 33.3% / 45.3% | 83 / 71.0% / 91.6% | 6.41%
+
+Full versus | Log loss change | Brier change | Worse periods by log loss
+---|---|---|---
+Current | -0.8376 / -0.5615 | -0.2490 / -0.1918 | 0 / 0
+Own | -1.2240 / -0.7265 | -0.2526 / -0.1263 | 0 / 0
+Priority | -1.2235 / -0.7146 | -0.2526 / -0.1261 | 0 / 0
+Activity | -1.2225 / -0.7279 | -0.2525 / -0.1263 | 0 / 0
+Need | -1.2229 / -0.7259 | -0.2524 / -0.1263 | 0 / 0
+Demand | -0.0084 / -0.0024 | -0.0022 / -0.0012 | 1 / 2
+
+### Interpretation
+
+Full improved both next-window scores over Current for each ESPN week. Demand alone accounted for most of this gain. Full lost to Demand in two of five weeks on the any-rival target. On Yahoo, Full lost to Current in two of five weeks on each target. For the 38 observed high-value Yahoo targets, Full slightly worsened both next-window log losses. The snapshot outcomes do not establish who would win a contested request.
+
+In replay, Full improved both log losses over Current in all four seasons in each format. It beat Demand less consistently on Yahoo higher-priority acquisitions, with two worse years. In ESPN it secured four more total requests but won ten fewer first requests. In Yahoo it secured one fewer total and seven fewer first requests. Shares of first requests won depend on which players the policy puts first. No model changed a single champion. The primary order test failed. Keep the league fit, generic fallback and existing priority order unchanged.
+
+A future test should preserve the actual pre-waiver recommendations, both displayed probabilities, waiver rank, whether the player was subject to waivers, and the opportunity set at a single timestamp. Link with confirmed transaction types and post-clearance roster evidence where available. Keep this separate from estimates of whether the player survives a full week. Verify on fresh data. Do not treat synthetic managers' exact season-value ranking as a measured law of demand.
+
+### Reproduction
+
+Use experiment commit 235c3933, full Git history through 32e74653, Python 3.11 and the public nflverse caches for the prior-history projections, rosters, injuries and schedules. The original run used the prior ESPN replacement-weekly and Yahoo wire-yahoo-weekly projection files and generated 2021 separately from 2019–21 history. A missing cache is generated below. Only read trusted local pickle files. The archived predictions reproduced byte for byte. Replaying the first draft of 2022 for each format reproduced the probability rows and all outcome values.
+
+```sh
+set -e
+export STREAMER_CREDIT_FREE=1 OPENBLAS_NUM_THREADS=1
+out=$(mktemp -d)
+.venv/bin/python scripts/competition_archive.py "$out"
+.venv/bin/python scripts/score_competition.py "$out" archive
+for profile in espn yahoo
+do
+    for y in 2021 2022 2023 2024
+    do
+        cache="$out/$profile-weekly.pkl"
+        if [ "$y" = 2021 ]; then cache="$out/$profile-seed.pkl"; fi
+        .venv/bin/python scripts/grade_competition.py "$profile" "$y" "$cache" "$out" --train
+    done
+    for y in 2022 2023 2024 2025
+    do
+        .venv/bin/python scripts/grade_competition.py "$profile" "$y" "$out/$profile-weekly.pkl" "$out"
+    done
+done
+.venv/bin/python scripts/score_competition.py "$out" replay
+.venv/bin/python -m pytest -q tests/test_competition.py
+```
