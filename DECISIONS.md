@@ -9045,3 +9045,251 @@ for p in espn yahoo; do
 done
 .venv/bin/python -m pytest -q -p no:warnings tests/test_decision_time.py tests/test_disagreement.py
 ```
+
+### Asymmetric downside and upside risk
+
+**Protocol fixed before grading.** The simulator already has different residual shapes by position and projection level. Compare that skewed distribution (base), one multiplier on both sides of its mean (shared) and separate multipliers below and above its mean (split). Hold each player's forecast, simulated mean, role, availability and opponents fixed across the comparison. Work separately by scoring profile. Use public weekly skill projections for untagged QBs, RBs, WRs and TEs projected for at least three points in scheduled Weeks 5–17. Count no score on a rostered player's completed team game as zero after checking team box-score coverage. Fit first on 2021, then forecast the entire next season before incorporating its results. Primary evaluation covers 2022–2025. With the final coefficients held fixed, check the 2026 archive used in the disagreement study separately. Those weeks motivated this test and cannot select a new model.
+
+**Fits.** Refit the base residual quantiles on earlier seasons using the existing fit procedure and level cutoffs, including the position fallback below 300 games. Apply the stored pregame standard deviations from the public replay. Use 512 equally weighted midpoint quantiles and the production zero floor. Stretch deviations from the simulated mean, then translate the ordered scores together, clamping at zero until the original mean is restored. By position, choose the lowest training CRPS on a fixed grid of 0.8 through 1.2 by 0.1, once on the diagonal and once on the full grid. Prefer the closest to identity on ties. Shrink each chosen multiplier toward 1 with 300 player-weeks. Use the original distribution when there is no training support.
+
+**Adoption.** Require lower pooled continuous ranked probability score (CRPS), improvement in multiple years and deterioration in at most one year against both base and shared. Also require no worse overall 70% interval score or win Brier score against either reference. Test shared against base by the same rule. Check the 15th and 85th percentile losses separately, plus coverage and Brier scores for at most five and at least twenty points. Use fixed pairs of simulated lineups and the same FLEX choices as the disagreement study, 128 contests each week and 16,384 common draws. Inspect the six archived Sunday batches again at 65,536 draws with a different seed. A historical pass needs corroboration on archived player and win scores. No tuning on test outcomes.
+
+**Decision.** Keep production unchanged for both leagues. The [experiment and offline tests](https://github.com/devz0r/Streamers/tree/16d995ec02176d7705a8a736c663579e69fef588) are on asymmetric-risk. Historical split CRPS beat both references in all four years in both formats. Against base it fell by 0.012843 ESPN and 0.016429 Yahoo. The additional gain over shared was only 0.002462 and 0.002262. Coverage of the nominal 70% interval rose from 65.93% to 69.87% ESPN and 65.99% to 69.63% Yahoo. The interval score, which penalizes width as well as misses, was worse than shared in both. Split helped the lower quantile and hurt the upper quantile relative to base. It improved the probability of five or fewer points and worsened the probability of 20 or more.
+
+**Why this did not carry over.** An exploratory breakdown after grading found 511 ESPN and 549 Yahoo historical quarterback projections with no stat line, about a quarter of the eligible quarterback rows. On those cases alone, split reduced summed CRPS by 159.0 and 201.7 respectively. Among quarterbacks with a stat line it increased summed CRPS by 40.4 and 42.0. On the 2026 archive there were just seven ESPN and one Yahoo quarterback observations with no stat line. The historical replay lacks contemporaneous depth charts, news, platform forecasts and prop coverage that help screen out backups in production. No stat line does not establish why someone had no score. Avoid selecting positions or changing thresholds on this breakdown.
+
+Across 3,808 archived player-weeks, split increased CRPS against base by 0.004211 ESPN and 0.001837 Yahoo. Both lower and upper quantile losses worsened. The historical gain in coverage therefore provides little basis for changing a live player's range. Matchup Brier worsened historically for both shared and split. Relative to the base FLEX choice, split changed 133 of 6,656 ESPN lineups for two fewer wins, and 161 of 6,656 Yahoo lineups for four fewer wins. In the archive, it cost one win per league at 16,384 draws. With more draws it gained two on ESPN and lost one on Yahoo. These are repeated simulated comparisons with overlapping players.
+
+**Reading the tables.** Triples show base / shared / split. The fit table instead gives earlier player-week count followed by shared multiplier / split lower multiplier / split upper multiplier. The 15th and 85th losses are pinball losses. Interval score is width plus the distance outside the range divided by 0.15. Lower is better for all losses and scores. Coverage is the share inside the range, including boundaries. No stat counts observations without a player stat line. Split Δ total sums paired CRPS differences from base. The favorite is the default side with at least 50% base win probability. Default wins use the higher forecast. FLEX wins choose by simulated win probability. Changed and net wins compare split to the base FLEX choices. Ties earn half a win. The historical rule table counts years by CRPS. The 2026 weeks are shown separately.
+
+**Limits.** Public season projections use pre-week player history and weekly rosters with closing lines. They differ from the archived published forecasts. The distribution shapes for 2021–2025 use only prior seasons starting in 2019. Earlier model development used some evaluation seasons, including for the shared player-style and game correlation settings. The new multipliers are season-forward conditional on that common pipeline. The 2026 baseline is the reconstruction in “Forecast disagreement and weekly uncertainty”, including neutral team environment because the exact live inputs were unavailable. Only complete team games enter grading. The public replay uses full-week player pools. The archive matchup test instead uses common Sunday snapshots before 12:45 p.m. ET. Both use skill slots only, with the FLEX alternatives and fixed opponents described in that earlier entry. These controlled FLEX choices omit the production optimizer's minimum edge and confirmation checks.
+
+#### ESPN asymmetric risk
+
+| Period | Player-weeks | No stat | CRPS | Interval score | 70% coverage |
+|---|---:|---:|---:|---:|---:|
+| 2022 | 2805 | 226 | 3.648437 / 3.643340 / 3.641647 | 20.203616 / 20.206911 / 20.212969 | 0.649198 / 0.676292 / 0.683066 |
+| 2023 | 2808 | 229 | 3.597233 / 3.590276 / 3.583984 | 19.643857 / 19.684989 / 19.652441 | 0.670228 / 0.700142 / 0.707265 |
+| 2024 | 2822 | 227 | 3.759528 / 3.746807 / 3.745103 | 20.534986 / 20.540630 / 20.555561 | 0.663359 / 0.682140 / 0.705528 |
+| 2025 | 2886 | 246 | 3.694186 / 3.677626 / 3.677403 | 20.199559 / 20.158956 / 20.171142 | 0.654539 / 0.672211 / 0.698891 |
+| 2022–25 | 11321 | 928 | 3.675091 / 3.664710 / 3.662248 | 20.146343 / 20.148418 / 20.148674 | 0.659306 / 0.682625 / 0.698702 |
+| W6 | 228 | 7 | 3.436074 / 3.448299 / 3.444528 | 18.453070 / 18.650329 / 18.616942 | 0.666667 / 0.675439 / 0.728070 |
+| W7 | 218 | 6 | 3.388968 / 3.401518 / 3.393433 | 18.279466 / 18.440171 / 18.434293 | 0.669725 / 0.683486 / 0.720183 |
+| W8 | 215 | 12 | 3.776710 / 3.770545 / 3.767267 | 21.158026 / 21.117869 / 21.130433 | 0.655814 / 0.660465 / 0.693023 |
+| W9 | 218 | 6 | 3.463225 / 3.465719 / 3.481935 | 19.299526 / 19.420211 / 19.517115 | 0.724771 / 0.724771 / 0.761468 |
+| W10 | 202 | 10 | 3.881453 / 3.880399 / 3.875898 | 20.992343 / 21.039012 / 20.931408 | 0.599010 / 0.613861 / 0.653465 |
+| W11 | 191 | 6 | 3.195199 / 3.209330 / 3.213303 | 17.763113 / 17.981044 / 18.006787 | 0.712042 / 0.712042 / 0.738220 |
+| W12 | 247 | 11 | 3.528429 / 3.535354 / 3.531506 | 20.114252 / 20.175343 / 20.155853 | 0.672065 / 0.676113 / 0.720648 |
+| W13 | 213 | 4 | 3.515700 / 3.519826 / 3.523820 | 19.156653 / 19.227437 / 19.183045 | 0.657277 / 0.690141 / 0.723005 |
+| W14 | 229 | 7 | 3.647710 / 3.640379 / 3.641084 | 20.295742 / 20.156171 / 20.217026 | 0.650655 / 0.659389 / 0.681223 |
+| 2026 | 1961 | 69 | 3.538615 / 3.542765 / 3.542826 | 19.519641 / 19.594573 / 19.593440 | 0.667517 / 0.677206 / 0.713412 |
+
+| Period | 15th loss | 85th loss | ≤5 Brier | ≥20 Brier |
+|---|---:|---:|---:|---:|
+| 2022 | 1.217158 / 1.210946 / 1.211211 | 1.813385 / 1.820090 / 1.820734 | 0.175910 / 0.175365 / 0.175098 | 0.089448 / 0.089838 / 0.089813 |
+| 2023 | 1.203226 / 1.198689 / 1.198205 | 1.743352 / 1.754059 / 1.749661 | 0.173369 / 0.172583 / 0.172114 | 0.092823 / 0.093033 / 0.093025 |
+| 2024 | 1.242288 / 1.237987 / 1.242758 | 1.837960 / 1.843107 / 1.840576 | 0.174245 / 0.172824 / 0.172693 | 0.099313 / 0.099515 / 0.099499 |
+| 2025 | 1.224746 / 1.211330 / 1.213064 | 1.805188 / 1.812513 / 1.812607 | 0.182610 / 0.180898 / 0.180748 | 0.093177 / 0.093285 / 0.093316 |
+| 2022–25 | 1.221901 / 1.214745 / 1.216321 | 1.800051 / 1.807518 / 1.805980 | 0.176573 / 0.175452 / 0.175199 | 0.093695 / 0.093921 / 0.093917 |
+| W6 | 1.110847 / 1.128336 / 1.121988 | 1.657113 / 1.669214 / 1.670553 | 0.163181 / 0.163711 / 0.163793 | 0.090176 / 0.090433 / 0.090514 |
+| W7 | 1.179629 / 1.194154 / 1.191463 | 1.562291 / 1.571872 / 1.573681 | 0.160218 / 0.160964 / 0.159767 | 0.103760 / 0.103734 / 0.103922 |
+| W8 | 1.354128 / 1.346186 / 1.344043 | 1.819576 / 1.821494 / 1.825522 | 0.184659 / 0.183904 / 0.183951 | 0.093929 / 0.094467 / 0.094512 |
+| W9 | 1.122393 / 1.130008 / 1.145448 | 1.772536 / 1.783024 / 1.782119 | 0.162099 / 0.162369 / 0.161614 | 0.076803 / 0.077333 / 0.077287 |
+| W10 | 1.318886 / 1.324528 / 1.313021 | 1.829966 / 1.831324 / 1.826691 | 0.173458 / 0.173626 / 0.174210 | 0.082964 / 0.083392 / 0.082724 |
+| W11 | 1.075662 / 1.096029 / 1.096453 | 1.588805 / 1.601127 / 1.604565 | 0.173961 / 0.174208 / 0.174232 | 0.083904 / 0.083687 / 0.083773 |
+| W12 | 1.240181 / 1.232609 / 1.226650 | 1.776956 / 1.793692 / 1.796728 | 0.168359 / 0.168143 / 0.169430 | 0.076876 / 0.077293 / 0.076986 |
+| W13 | 1.234550 / 1.235636 / 1.229714 | 1.638948 / 1.648480 / 1.647743 | 0.178491 / 0.178719 / 0.178581 | 0.101578 / 0.101099 / 0.100955 |
+| W14 | 1.263310 / 1.264374 / 1.277297 | 1.781052 / 1.759052 / 1.755257 | 0.157924 / 0.158040 / 0.158602 | 0.101074 / 0.100628 / 0.100650 |
+| 2026 | 1.211984 / 1.217461 / 1.216876 | 1.715963 / 1.721725 / 1.722140 | 0.168896 / 0.169040 / 0.169113 | 0.090093 / 0.090209 / 0.090127 |
+
+| Period | Position | N | CRPS | Below floor | Above ceiling |
+|---|---:|---:|---:|---:|---:|
+| 2022–25 | QB | 2095 | 4.234921 / 4.175878 / 4.178324 | 0.190453 / 0.118377 / 0.124105 | 0.113604 / 0.095465 / 0.096897 |
+| 2022–25 | RB | 2776 | 3.658789 / 3.661013 / 3.656760 | 0.174712 / 0.154179 / 0.144092 | 0.166066 / 0.159582 / 0.162824 |
+| 2022–25 | TE | 2022 | 3.162511 / 3.162511 / 3.153362 | 0.189911 / 0.189911 / 0.176063 | 0.199802 / 0.199802 / 0.197824 |
+| 2022–25 | WR | 4428 | 3.654505 / 3.654505 / 3.653898 | 0.178410 / 0.178410 / 0.149955 | 0.157182 / 0.157182 / 0.152665 |
+| 2026 | QB | 265 | 4.324426 / 4.355136 / 4.355136 | 0.147170 / 0.105660 / 0.105660 | 0.132075 / 0.101887 / 0.101887 |
+| 2026 | RB | 498 | 3.596379 / 3.596379 / 3.599774 | 0.154618 / 0.154618 / 0.124498 | 0.142570 / 0.142570 / 0.140562 |
+| 2026 | TE | 382 | 2.912929 / 2.912929 / 2.918186 | 0.219895 / 0.219895 / 0.178010 | 0.143979 / 0.143979 / 0.143979 |
+| 2026 | WR | 816 | 3.541072 / 3.541072 / 3.536686 | 0.200980 / 0.200980 / 0.159314 | 0.155637 / 0.155637 / 0.149510 |
+
+| Period | Position | No stat | N | CRPS | Split Δ total |
+|---|---:|---:|---:|---:|---:|
+| 2022–25 | RB/WR/TE | no | 8809 | 3.599673 / 3.601383 / 3.598226 | -12.749 |
+| 2022–25 | RB/WR/TE | yes | 417 | 2.455684 / 2.434384 / 2.421939 | -14.072 |
+| 2022–25 | QB | no | 1584 | 4.199245 / 4.229959 / 4.224781 | +40.449 |
+| 2022–25 | QB | yes | 511 | 4.345510 / 4.008239 / 4.034313 | -159.022 |
+| 2026 | RB/WR/TE | no | 1634 | 3.442509 / 3.442509 / 3.444346 | +3.001 |
+| 2026 | RB/WR/TE | yes | 62 | 2.712752 / 2.712752 / 2.666267 | -2.882 |
+| 2026 | QB | no | 258 | 4.342473 / 4.383630 / 4.383630 | +10.618 |
+| 2026 | QB | yes | 7 | 3.659260 / 3.304942 / 3.304942 | -2.480 |
+
+| Season | QB | RB | TE | WR |
+|---|---:|---:|---:|---:|
+| 2022 | 523 · 1.127 / 1.127 / 1.127 | 708 · 1.070 / 1.140 / 0.930 | 538 · 1.000 / 1.128 / 0.936 | 1194 · 1.000 / 1.080 / 1.000 |
+| 2023 | 1000 · 1.154 / 1.077 / 1.154 | 1433 · 1.083 / 1.165 / 0.917 | 1038 · 1.000 / 1.155 / 0.922 | 2297 · 1.000 / 1.088 / 1.000 |
+| 2024 | 1527 · 1.167 / 1.084 / 1.167 | 2116 · 1.000 / 1.175 / 0.912 | 1509 · 1.000 / 1.167 / 0.917 | 3424 · 1.000 / 1.092 / 1.000 |
+| 2025 | 2073 · 1.175 / 1.175 / 1.175 | 2786 · 1.000 / 1.181 / 0.910 | 2001 · 1.000 / 1.174 / 0.913 | 4538 · 1.000 / 1.094 / 1.000 |
+| 2026 | 2618 · 1.179 / 1.179 / 1.179 | 3484 · 1.000 / 1.184 / 0.908 | 2560 · 1.000 / 1.179 / 0.910 | 5622 · 1.000 / 1.095 / 1.000 |
+
+| Period | N | Win Brier | Log loss | Default wins | FLEX wins | Changed |
+|---|---:|---:|---:|---:|---:|---:|
+| 2022 | 1664 | 0.240497 / 0.240559 / 0.240551 | 0.673931 / 0.674048 / 0.674028 | 836 | 833 / 831 / 832 | 29 |
+| 2023 | 1664 | 0.242082 / 0.242133 / 0.242150 | 0.677034 / 0.677150 / 0.677181 | 824 | 827 / 825 / 826 | 22 |
+| 2024 | 1664 | 0.242457 / 0.242503 / 0.242546 | 0.678181 / 0.678277 / 0.678367 | 846.5 | 849.5 / 849.5 / 850.5 | 42 |
+| 2025 | 1664 | 0.235439 / 0.235583 / 0.235703 | 0.663448 / 0.663757 / 0.664012 | 830 | 834 / 831 / 833 | 40 |
+| 2022–25 | 6656 | 0.240119 / 0.240195 / 0.240238 | 0.673148 / 0.673308 / 0.673397 | 3336.5 | 3343.5 / 3336.5 / 3341.5 | 133 |
+| W9 | 128 | 0.208097 / 0.208647 / 0.209096 | 0.605976 / 0.607281 / 0.608286 | 65 | 66 / 66 / 66 | 4 |
+| W10 | 128 | 0.235582 / 0.235595 / 0.235727 | 0.663670 / 0.663685 / 0.663958 | 69 | 69 / 70 / 68 | 4 |
+| W11 | 128 | 0.246866 / 0.246718 / 0.246502 | 0.687071 / 0.686738 / 0.686260 | 70 | 70 / 70 / 70 | 5 |
+| W12 | 128 | 0.239875 / 0.239854 / 0.239794 | 0.671306 / 0.671332 / 0.671263 | 74 | 70 / 70 / 70 | 5 |
+| W13 | 128 | 0.233357 / 0.233290 / 0.233365 | 0.659239 / 0.659103 / 0.659209 | 58 | 56 / 55 / 55 | 6 |
+| W14 | 128 | 0.228770 / 0.229031 / 0.229157 | 0.649722 / 0.650275 / 0.650564 | 73 | 71 / 71 / 72 | 1 |
+| 2026 | 768 | 0.232091 / 0.232189 / 0.232274 | 0.656164 / 0.656402 / 0.656590 | 409 | 402 / 402 / 401 | 25 |
+
+**Archived matchup sensitivity, 65,536 draws**
+
+| Period | N | Win Brier | Log loss | Default wins | FLEX wins | Changed |
+|---|---:|---:|---:|---:|---:|---:|
+| W9 | 128 | 0.208220 / 0.208856 / 0.209407 | 0.606257 / 0.607720 / 0.608948 | 65 | 65 / 65 / 66 | 2 |
+| W10 | 128 | 0.235308 / 0.235372 / 0.235506 | 0.663104 / 0.663247 / 0.663541 | 69 | 69 / 69 / 69 | 0 |
+| W11 | 128 | 0.246575 / 0.246442 / 0.246281 | 0.686453 / 0.686149 / 0.685801 | 70 | 70 / 70 / 70 | 0 |
+| W12 | 128 | 0.239834 / 0.239765 / 0.239760 | 0.671278 / 0.671197 / 0.671241 | 74 | 73 / 73 / 73 | 0 |
+| W13 | 128 | 0.233697 / 0.233711 / 0.233755 | 0.659920 / 0.659939 / 0.659998 | 58 | 57 / 58 / 58 | 3 |
+| W14 | 128 | 0.228598 / 0.228840 / 0.228974 | 0.649436 / 0.649959 / 0.650258 | 73 | 73 / 73 / 73 | 1 |
+| 2026 | 768 | 0.232039 / 0.232164 / 0.232280 | 0.656075 / 0.656368 / 0.656631 | 409 | 407 / 408 / 409 | 6 |
+
+| Period | Side | N | FLEX wins | Changed | Net wins |
+|---|---:|---:|---:|---:|---:|
+| 2022–25 | Favorite | 3527 | 2059.5 / 2054.5 / 2057.5 | 72 | -2 |
+| 2022–25 | Underdog | 3129 | 1284 / 1282 / 1284 | 61 | +0 |
+| 2026 | Favorite | 401 | 248 / 248 / 247 | 14 | -1 |
+| 2026 | Underdog | 367 | 154 / 154 / 154 | 11 | +0 |
+
+| 2022–25 | Δ CRPS | Better | Worse | Δ interval | Δ win Brier | Rule |
+|---|---:|---:|---:|---:|---:|---:|
+| shared vs base | -0.010381 | 4 | 0 | +0.002075 | +0.000076 | defer |
+| split vs base | -0.012843 | 4 | 0 | +0.002331 | +0.000119 | defer |
+| split vs shared | -0.002462 | 4 | 0 | +0.000256 | +0.000043 | defer |
+
+
+#### Yahoo asymmetric risk
+
+| Period | Player-weeks | No stat | CRPS | Interval score | 70% coverage |
+|---|---:|---:|---:|---:|---:|
+| 2022 | 2815 | 235 | 3.790175 / 3.783493 / 3.781634 | 20.956526 / 20.983903 / 20.978707 | 0.653996 / 0.677442 / 0.682060 |
+| 2023 | 2818 | 238 | 3.762122 / 3.751468 / 3.745371 | 20.528783 / 20.537334 / 20.515928 | 0.671043 / 0.698013 / 0.702981 |
+| 2024 | 2833 | 236 | 3.938920 / 3.921107 / 3.920142 | 21.504590 / 21.463719 / 21.490588 | 0.660431 / 0.680551 / 0.700318 |
+| 2025 | 2899 | 258 | 3.863025 / 3.841739 / 3.841545 | 21.121370 / 21.066905 / 21.078732 | 0.654364 / 0.671611 / 0.699897 |
+| 2022–25 | 11365 | 967 | 3.838880 / 3.824713 / 3.822451 | 21.029132 / 21.013952 / 21.017072 | 0.659921 / 0.681830 / 0.696348 |
+| W6 | 193 | 5 | 3.414458 / 3.414458 / 3.411135 | 18.433911 / 18.433911 / 18.410937 | 0.683938 / 0.683938 / 0.694301 |
+| W7 | 190 | 7 | 3.369369 / 3.369369 / 3.356979 | 18.084830 / 18.084830 / 18.107935 | 0.668421 / 0.668421 / 0.700000 |
+| W8 | 186 | 9 | 3.539045 / 3.539045 / 3.536371 | 19.736985 / 19.736985 / 19.773772 | 0.655914 / 0.655914 / 0.709677 |
+| W9 | 205 | 10 | 3.620774 / 3.619159 / 3.631750 | 20.082377 / 20.217500 / 20.256364 | 0.702439 / 0.712195 / 0.741463 |
+| W10 | 201 | 9 | 4.078932 / 4.079517 / 4.074946 | 22.148369 / 22.221092 / 22.072361 | 0.592040 / 0.597015 / 0.631841 |
+| W11 | 186 | 5 | 3.354197 / 3.369046 / 3.373572 | 18.775166 / 19.066398 / 19.073728 | 0.698925 / 0.709677 / 0.758065 |
+| W12 | 247 | 11 | 3.609691 / 3.620620 / 3.616163 | 20.488885 / 20.622534 / 20.560097 | 0.668016 / 0.672065 / 0.688259 |
+| W13 | 207 | 4 | 3.691203 / 3.696698 / 3.698985 | 20.184113 / 20.264444 / 20.203698 | 0.661836 / 0.676329 / 0.700483 |
+| W14 | 232 | 7 | 3.793714 / 3.785318 / 3.787782 | 21.294552 / 21.161111 / 21.218491 | 0.629310 / 0.650862 / 0.676724 |
+| 2026 | 1847 | 67 | 3.616270 / 3.618673 / 3.618108 | 19.981069 / 20.043423 / 20.028019 | 0.661613 / 0.669193 / 0.698971 |
+
+| Period | 15th loss | 85th loss | ≤5 Brier | ≥20 Brier |
+|---|---:|---:|---:|---:|
+| 2022 | 1.264895 / 1.259847 / 1.260247 | 1.878584 / 1.887739 / 1.886559 | 0.177270 / 0.176213 / 0.176103 | 0.095735 / 0.096076 / 0.095963 |
+| 2023 | 1.248395 / 1.238151 / 1.239511 | 1.830923 / 1.842449 / 1.837878 | 0.172970 / 0.171470 / 0.171154 | 0.098539 / 0.099010 / 0.098940 |
+| 2024 | 1.297015 / 1.283791 / 1.290428 | 1.928673 / 1.935767 / 1.933160 | 0.174368 / 0.172292 / 0.172307 | 0.104668 / 0.105027 / 0.105005 |
+| 2025 | 1.274639 / 1.253537 / 1.255217 | 1.893566 / 1.906499 / 1.906592 | 0.181137 / 0.179263 / 0.179101 | 0.098736 / 0.098916 / 0.098926 |
+| 2022–25 | 1.271296 / 1.258826 / 1.261346 | 1.883074 / 1.893267 / 1.891215 | 0.176467 / 0.174838 / 0.174694 | 0.099422 / 0.099759 / 0.099711 |
+| W6 | 1.123057 / 1.123057 / 1.117739 | 1.642029 / 1.642029 / 1.643901 | 0.179269 / 0.179269 / 0.179480 | 0.078989 / 0.078989 / 0.079168 |
+| W7 | 1.137104 / 1.137104 / 1.138410 | 1.575621 / 1.575621 / 1.577780 | 0.181655 / 0.181655 / 0.180091 | 0.091245 / 0.091245 / 0.091449 |
+| W8 | 1.213806 / 1.213806 / 1.215729 | 1.746742 / 1.746742 / 1.750337 | 0.185516 / 0.185516 / 0.185964 | 0.077369 / 0.077369 / 0.077331 |
+| W9 | 1.168282 / 1.176672 / 1.182864 | 1.844075 / 1.855953 / 1.855591 | 0.170912 / 0.170708 / 0.169465 | 0.080726 / 0.080957 / 0.080979 |
+| W10 | 1.405421 / 1.414117 / 1.398337 | 1.916834 / 1.919046 / 1.912517 | 0.174091 / 0.174743 / 0.175228 | 0.090723 / 0.090732 / 0.090085 |
+| W11 | 1.118404 / 1.147687 / 1.145962 | 1.697871 / 1.712272 / 1.715097 | 0.177435 / 0.178028 / 0.177775 | 0.086272 / 0.086154 / 0.086249 |
+| W12 | 1.267579 / 1.262036 / 1.250308 | 1.805754 / 1.831344 / 1.833707 | 0.165981 / 0.165950 / 0.167287 | 0.084457 / 0.084187 / 0.083858 |
+| W13 | 1.344456 / 1.349560 / 1.338915 | 1.683161 / 1.690107 / 1.691640 | 0.172443 / 0.172851 / 0.172648 | 0.105008 / 0.104548 / 0.104313 |
+| W14 | 1.294223 / 1.304365 / 1.317589 | 1.899960 / 1.869801 / 1.865185 | 0.151445 / 0.151822 / 0.152456 | 0.104717 / 0.104302 / 0.104450 |
+| 2026 | 1.234560 / 1.240491 / 1.237959 | 1.762600 / 1.766022 / 1.766243 | 0.172431 / 0.172628 / 0.172659 | 0.089169 / 0.089044 / 0.088969 |
+
+| Period | Position | N | CRPS | Below floor | Above ceiling |
+|---|---:|---:|---:|---:|---:|
+| 2022–25 | QB | 2136 | 5.087940 / 5.009754 / 5.013207 | 0.191479 / 0.125468 / 0.139045 | 0.109082 / 0.093633 / 0.095506 |
+| 2022–25 | RB | 2776 | 3.661966 / 3.664127 / 3.659835 | 0.175432 / 0.154899 / 0.144092 | 0.166427 / 0.159942 / 0.163905 |
+| 2022–25 | TE | 2022 | 3.167271 / 3.167271 / 3.158048 | 0.190406 / 0.190406 / 0.176063 | 0.199308 / 0.199308 / 0.196835 |
+| 2022–25 | WR | 4431 | 3.654073 / 3.654073 / 3.653503 | 0.177612 / 0.177612 / 0.149853 | 0.157752 / 0.157752 / 0.152787 |
+| 2026 | QB | 170 | 5.535480 / 5.561583 / 5.561583 | 0.152941 / 0.094118 / 0.094118 | 0.141176 / 0.117647 / 0.117647 |
+| 2026 | RB | 492 | 3.629769 / 3.629769 / 3.630274 | 0.154472 / 0.154472 / 0.130081 | 0.148374 / 0.148374 / 0.146341 |
+| 2026 | TE | 378 | 2.914371 / 2.914371 / 2.921210 | 0.211640 / 0.211640 / 0.169312 | 0.140212 / 0.140212 / 0.140212 |
+| 2026 | WR | 807 | 3.532517 / 3.532517 / 3.527712 | 0.203222 / 0.203222 / 0.175960 | 0.159851 / 0.159851 / 0.154895 |
+
+| Period | Position | No stat | N | CRPS | Split Δ total |
+|---|---:|---:|---:|---:|---:|
+| 2022–25 | RB/WR/TE | no | 8811 | 3.601845 / 3.603534 / 3.600370 | -12.995 |
+| 2022–25 | RB/WR/TE | yes | 418 | 2.452583 / 2.431327 / 2.418869 | -14.092 |
+| 2022–25 | QB | no | 1587 | 5.112435 / 5.149119 / 5.138919 | +42.030 |
+| 2022–25 | QB | yes | 549 | 5.017133 / 4.606892 / 4.649811 | -201.660 |
+| 2026 | RB/WR/TE | no | 1611 | 3.451557 / 3.451557 / 3.452653 | +1.767 |
+| 2026 | RB/WR/TE | yes | 66 | 2.693361 / 2.693361 / 2.650777 | -2.811 |
+| 2026 | QB | no | 169 | 5.532146 / 5.561635 / 5.561635 | +4.984 |
+| 2026 | QB | yes | 1 | 6.099020 / 5.552843 / 5.552843 | -0.546 |
+
+| Season | QB | RB | TE | WR |
+|---|---:|---:|---:|---:|
+| 2022 | 532 · 1.128 / 1.064 / 1.128 | 708 · 1.070 / 1.140 / 0.930 | 538 · 1.000 / 1.128 / 0.936 | 1194 · 1.000 / 1.080 / 1.000 |
+| 2023 | 1018 · 1.154 / 1.077 / 1.154 | 1433 · 1.083 / 1.165 / 0.917 | 1038 · 1.000 / 1.155 / 0.922 | 2298 · 1.000 / 1.088 / 1.000 |
+| 2024 | 1554 · 1.168 / 1.084 / 1.168 | 2116 · 1.000 / 1.175 / 0.912 | 1509 · 1.000 / 1.167 / 0.917 | 3426 · 1.000 / 1.092 / 1.000 |
+| 2025 | 2111 · 1.175 / 1.175 / 1.175 | 2786 · 1.000 / 1.181 / 0.910 | 2001 · 1.000 / 1.174 / 0.913 | 4540 · 1.000 / 1.094 / 1.000 |
+| 2026 | 2668 · 1.180 / 1.180 / 1.180 | 3484 · 1.000 / 1.184 / 0.908 | 2560 · 1.000 / 1.179 / 0.910 | 5625 · 1.000 / 1.095 / 1.000 |
+
+| Period | N | Win Brier | Log loss | Default wins | FLEX wins | Changed |
+|---|---:|---:|---:|---:|---:|---:|
+| 2022 | 1664 | 0.229815 / 0.230128 / 0.230056 | 0.651916 / 0.652602 / 0.652446 | 848.5 | 847.5 / 847.5 / 847.5 | 33 |
+| 2023 | 1664 | 0.242236 / 0.242059 / 0.242131 | 0.677404 / 0.677015 / 0.677167 | 842 | 843 / 845 / 844 | 44 |
+| 2024 | 1664 | 0.238795 / 0.238812 / 0.238828 | 0.670058 / 0.670110 / 0.670152 | 839 | 841 / 838 / 838 | 39 |
+| 2025 | 1664 | 0.228712 / 0.228945 / 0.229077 | 0.649804 / 0.650309 / 0.650597 | 828.5 | 830.5 / 831.5 / 828.5 | 45 |
+| 2022–25 | 6656 | 0.234890 / 0.234986 / 0.235023 | 0.662296 / 0.662509 / 0.662590 | 3358 | 3362 / 3362 / 3358 | 161 |
+| W9 | 128 | 0.219976 / 0.220281 / 0.220400 | 0.634663 / 0.634947 / 0.635049 | 54 | 54 / 54 / 54 | 3 |
+| W10 | 128 | 0.244507 / 0.244080 / 0.244051 | 0.683033 / 0.682005 / 0.681871 | 58 | 58 / 58 / 58 | 4 |
+| W11 | 128 | 0.218659 / 0.218981 / 0.219179 | 0.627569 / 0.628372 / 0.628821 | 67 | 67 / 67 / 67 | 2 |
+| W12 | 128 | 0.242125 / 0.241761 / 0.241490 | 0.678796 / 0.677695 / 0.677054 | 72 | 73 / 71 / 72 | 2 |
+| W13 | 128 | 0.239850 / 0.239606 / 0.239516 | 0.671626 / 0.671055 / 0.670836 | 70 | 70 / 70 / 70 | 4 |
+| W14 | 128 | 0.223999 / 0.224316 / 0.224490 | 0.640269 / 0.640887 / 0.641249 | 57 | 58 / 58 / 58 | 5 |
+| 2026 | 768 | 0.231519 / 0.231504 / 0.231521 | 0.655993 / 0.655827 / 0.655813 | 378 | 380 / 378 / 379 | 20 |
+
+**Archived matchup sensitivity, 65,536 draws**
+
+| Period | N | Win Brier | Log loss | Default wins | FLEX wins | Changed |
+|---|---:|---:|---:|---:|---:|---:|
+| W9 | 128 | 0.221061 / 0.221442 / 0.221526 | 0.637028 / 0.637498 / 0.637580 | 54 | 55 / 54 / 54 | 2 |
+| W10 | 128 | 0.243752 / 0.243419 / 0.243317 | 0.681392 / 0.680552 / 0.680285 | 58 | 58 / 58 / 58 | 1 |
+| W11 | 128 | 0.218078 / 0.218498 / 0.218649 | 0.626400 / 0.627375 / 0.627747 | 67 | 67 / 67 / 67 | 3 |
+| W12 | 128 | 0.242832 / 0.242374 / 0.242169 | 0.680311 / 0.679055 / 0.678518 | 72 | 72 / 72 / 72 | 1 |
+| W13 | 128 | 0.240075 / 0.239814 / 0.239602 | 0.672175 / 0.671572 / 0.671119 | 70 | 70 / 70 / 70 | 4 |
+| W14 | 128 | 0.224521 / 0.224825 / 0.225058 | 0.641267 / 0.641890 / 0.642371 | 57 | 57 / 57 / 57 | 1 |
+| 2026 | 768 | 0.231720 / 0.231729 / 0.231720 | 0.656429 / 0.656324 / 0.656270 | 378 | 379 / 378 / 378 | 12 |
+
+| Period | Side | N | FLEX wins | Changed | Net wins |
+|---|---:|---:|---:|---:|---:|
+| 2022–25 | Favorite | 3552 | 2151 / 2149 / 2150 | 88 | -1 |
+| 2022–25 | Underdog | 3104 | 1211 / 1213 / 1208 | 73 | -3 |
+| 2026 | Favorite | 419 | 253 / 252 / 252 | 7 | -1 |
+| 2026 | Underdog | 349 | 127 / 126 / 127 | 13 | +0 |
+
+| 2022–25 | Δ CRPS | Better | Worse | Δ interval | Δ win Brier | Rule |
+|---|---:|---:|---:|---:|---:|---:|
+| shared vs base | -0.014167 | 4 | 0 | -0.015180 | +0.000096 | defer |
+| split vs base | -0.016429 | 4 | 0 | -0.012060 | +0.000133 | defer |
+| split vs shared | -0.002262 | 4 | 0 | +0.003120 | +0.000037 | defer |
+
+#### Reproducing the asymmetric risk replay
+
+Use Python 3.11 and full history on the experiment commit. Supply the public inputs from the prior disagreement replay, 2019–2020 player stats and opportunity files, plus weekly NFL rosters, injury reports and snap counts for 2021–2025 and the schedules covering those years. Use trusted local caches. The commands build the weekly caches when absent. The original 2022–25 caches were /workspace/replacement-weekly.pkl for ESPN and /workspace/wire-yahoo-weekly.pkl for Yahoo. The 2021 seed uses 2019–21 history and the same public replay procedure. Each run also computes the archived sensitivity results.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+for p in espn yahoo; do
+    .venv/bin/python scripts/grade_tails.py "$p" "/workspace/tails-$p" "/workspace/tails-weekly-$p.pkl" "/workspace/seed-$p.pkl"
+    .venv/bin/python scripts/score_tails.py "/workspace/tails-$p"
+done
+.venv/bin/python -m pytest -q -p no:warnings tests/test_tails.py tests/test_decision_time.py tests/test_disagreement.py
+```

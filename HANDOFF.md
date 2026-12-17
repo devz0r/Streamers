@@ -1,5 +1,14 @@
 # HANDOFF: streamer
 
+## Asymmetric risk, 17 December 2026
+
+Keep production ranges unchanged. See “Asymmetric downside and upside risk” in DECISIONS.md
+and the asymmetric-risk experiment at 16d995ec. Fitting separate scales improved distribution
+scores in 2022–25, but matchup Brier worsened and the 2026 archive did not confirm the gains.
+Quarterbacks without a stat line were far more common in the public replay than in the archive.
+Check the projected quarterback pool and starting evidence before interpreting future replay
+results. The 2026 weeks were already examined in the disagreement study.
+
 ## Forecast disagreement, 17 December 2026
 
 Keep the current player ranges. See “Forecast disagreement and weekly uncertainty” in
