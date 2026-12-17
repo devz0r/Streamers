@@ -101,10 +101,43 @@ def report(frame, profile):
               f"{(years > 0).sum()} / {(years < 0).sum()}", f"{(proposal.wins - other.wins).sum():+g}", sep=" | ")
 
 
+def sensitivity(frame, root, profile):
+    print(f"\n**{profile.upper()}**\n")
+    print("Season | Deferrals | Changed request outcomes | Successful deferred claims | Regular wins | Titles")
+    print("---|" * 5 + "---")
+    pieces = []
+    for year in YEARS:
+        g = pd.read_csv(root / f"priority-{profile}-{year}.csv")
+        expected = frame.loc[frame.season.eq(year) & frame.defer.eq(True), "seed"]
+        if list(g.seed) != list(expected):
+            raise ValueError("Missing deferrals in priority check")
+        if not g.empty:
+            pieces.append(g)
+    if not pieces:
+        print("All | 0 | 0 | — | — | —")
+        return
+    changed = pd.concat(pieces, ignore_index=True)
+    for key in [*YEARS, "All"]:
+        cases = frame if key == "All" else frame.loc[frame.season.eq(key)]
+        d = changed.loc[changed.seed.isin(cases.seed)]
+        counts = [d.original_status.eq("won").sum(), d.wait_status.eq("won").sum()]
+        lines = []
+        for metric in ("wins", "titles"):
+            fixed = cases.loc[~cases.defer.eq(True), "now_" + metric].sum()
+            lines.append(f"{fixed + d['original_' + metric].sum():g} / {fixed + d['wait_' + metric].sum():g}")
+        print(key, len(d), d.wait_status.ne(d.original_status).sum(),
+              f"{counts[0]} / {counts[1]}", *lines, sep=" | ")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--leagues", type=int, default=24)
+    parser.add_argument("--sensitivity", action="store_true")
     args = parser.parse_args()
     for profile in ("espn", "yahoo"):
-        report(read(args.directory, profile, args.leagues), profile)
+        frame = read(args.directory, profile, args.leagues)
+        if args.sensitivity:
+            sensitivity(frame, args.directory, profile)
+        else:
+            report(frame, profile)

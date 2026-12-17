@@ -40,9 +40,9 @@ def choose(snap, cfg, seed, sims):
     return None, {}
 
 
-def fill(roster, free, slots):
+def fill(roster, free, slots, reserved=None):
     for slot in lr._holes(roster, slots):
-        pool = [p for p in free if lr._plays(p) and p.position in lr.ELIGIBLE[slot]]
+        pool = [p for p in free if p is not reserved and lr._plays(p) and p.position in lr.ELIGIBLE[slot]]
         for add in sorted(pool, key=lambda p: -p.week_value):
             drop = lr._droppable(roster, add, protect=lr.best_lineup(roster, slots))
             if drop:
@@ -94,7 +94,22 @@ def clear(snap, order, manager, claim):
     return held, unused + spent, manager in spent
 
 
-def run(weekly, points, byes, cfg, fmt, season, i, sims):
+def cover(snap, order, team, review_pair=None):
+    """Sensitivity: a valid review at our turn precedes lower-ranked hole fills.
+
+    Leave the target in the pool for higher priority optional claims in clear().
+    The default fills all holes before any discretionary request.
+    """
+    reserved = None
+    for j in order:
+        fill(snap.teams[j].roster, snap.free_agents, snap.starting_slots, reserved)
+        if j == team and review_pair:
+            claim, _reason = request(snap, review_pair, True)
+            if claim:
+                reserved = claim[0]
+
+
+def run(weekly, points, byes, cfg, fmt, season, i, sims, priority_review=False):
     seed = 1000 * season + i
     team = i % fmt.n_teams
     week = WEEKS[i % len(WEEKS)]
@@ -105,8 +120,8 @@ def run(weekly, points, byes, cfg, fmt, season, i, sims):
         nonlocal pair, state
         snap = snapshot(team)
         order = sorted(range(fmt.n_teams), key=lambda j: snap.teams[j].waiver_rank)
-        for j in order:
-            fill(snap.teams[j].roster, snap.free_agents, fmt.slot_counts)
+        protect = priority_review and arm == "wait" and snap.week == week + 1
+        cover(snap, order, team, pair if protect else None)
         if snap.week == week:
             check = (tuple(order), tuple(tuple(p.player_id for p in t.roster) for t in snap.teams))
             if state is None:
@@ -148,6 +163,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--leagues", type=int, default=24)
     parser.add_argument("--sims", type=int, default=1200)
+    parser.add_argument("--sensitivity", type=Path, help="Completed primary CSV for this season")
     args = parser.parse_args()
     cfg = get_config(args.profile)
     lineup.use_profile(cfg)
@@ -158,8 +174,28 @@ def main():
     points = lr.points_by_week(load_history(cfg), year)
     byes = ros_backtest.byes(pd.read_parquet(cfg.raw_dir / "schedules.parquet"), year, weeks)
     results = []
-    for i in range(101, 101 + args.leagues):
-        results.append(run(rows, points, byes, cfg, lr.FORMATS[args.profile], year, i, args.sims))
+    indices = range(101, 101 + args.leagues)
+    if args.sensitivity:
+        if args.sensitivity.resolve() == args.output.resolve():
+            parser.error("Use a separate sensitivity output")
+        earlier = pd.read_csv(args.sensitivity).set_index("seed")
+        if list(earlier.index) != [1000 * year + i for i in indices]:
+            parser.error("Incomplete primary batch")
+        indices = [seed - 1000 * year for seed in earlier.index[earlier.defer.eq(True)]]
+        if not indices:
+            pd.DataFrame(columns=["season", "seed"]).to_csv(args.output, index=False)
+    for i in indices:
+        row = run(rows, points, byes, cfg, lr.FORMATS[args.profile], year, i, args.sims,
+                  priority_review=bool(args.sensitivity))
+        if args.sensitivity:
+            primary = earlier.loc[row["seed"]]
+            assert row["defer"] and abs(row["edge"] - primary.edge) < 1e-10
+            for key in ("now_wins", "now_titles", "now_status", "hold_wins", "hold_titles", "taken"):
+                assert row[key] == primary[key]
+            row["original_status"] = primary.wait_status
+            row["original_titles"] = primary.wait_titles
+            row["original_wins"] = primary.wait_wins
+        results.append(row)
         pd.DataFrame(results).to_csv(args.output, index=False)
         print(year, args.profile, i, flush=True)
 

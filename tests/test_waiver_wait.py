@@ -115,3 +115,17 @@ def test_incomplete_batch_rejected_and_no_claim_included(tmp_path):
         score_wait.read(tmp_path, "espn", 24)
     scores = {key: frame.titles.sum() for key, frame, _ in score_wait.policies(g)}
     assert scores == {"Now": 2, "Proposal": 1, "Review": 1, "Hold": 1, "Assured": 2, "Skip": 1}
+
+
+@pytest.mark.parametrize("turns,protect,available", [
+    ([0, 1, 2, 3], False, False), ([0, 1, 2, 3], True, True), ([1, 0, 2, 3], True, False)
+])
+def test_review_can_precede_only_lower_priority_coverage(turns, protect, available):
+    snap, add, drop = league()
+    for player in snap.teams[1].roster:
+        if player.position == "WR":
+            player.on_bye = True
+    pair = (add.player_id, drop.player_id)
+    grade_wait.cover(snap, turns, 0, pair if protect else None)
+    assert (add in snap.free_agents) == available
+    assert (add in snap.teams[1].roster) != available
