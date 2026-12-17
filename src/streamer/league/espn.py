@@ -395,25 +395,65 @@ def fetch_snapshot(
     except Exception as exc:  # noqa: BLE001 - the simulation plays the week out without it, as before
         log.warning("ESPN scoreboard for the week before unavailable: %s", exc)
     try:
-        waived = waiver_ids(league, week)
+        waived, complete = waiver_ids(league, week)
         for p in snap.free_agents:
-            p.on_waivers = p.player_id in waived
-        log.info("ESPN: %d of %d unowned players on waivers", len(waived), len(snap.free_agents))
+            p.on_waivers = True if p.player_id in waived else False if complete else None
+        log.info("ESPN waiver list: %d entries, complete=%s", len(waived), complete)
     except Exception as exc:  # noqa: BLE001 - unknown is the old behaviour (every add a claim)
-        log.warning("ESPN waiver status unavailable: %s", exc)
+        log.warning("ESPN waiver status unavailable (%s)", type(exc).__name__)
+    try:
+        # Transient until store.sync reduces team IDs to anonymous slots.
+        snap._executed_adds = executed_adds(league, week)
+    except Exception as exc:  # optional feed, never log the response
+        log.warning("ESPN executed additions unavailable (%s)", type(exc).__name__)
     return snap
 
 
-def waiver_ids(league: Any, week: int, size: int = 300) -> set[str]:
+def waiver_ids(league: Any, week: int, size: int = 300) -> tuple[set[str], bool]:
     """Ids of the unowned players on waivers (a claim, not an instant add):
     ``espn-api``'s free-agent call asks for both kinds and keeps no status,
-    so the waivers are asked for on their own."""
+    so the waivers are asked for on their own. A full or repeating page
+    cannot establish that an unlisted player is available instantly."""
     import json
 
     # The filter as espn-api builds it for free agents (a bare one is refused, HTTP 400).
     filters = {"players": {"filterStatus": {"value": ["WAIVERS"]}, "filterSlotIds": {"value": []},
                            "limit": size, "sortPercOwned": {"sortPriority": 1, "sortAsc": False},
                            "sortDraftRanks": {"sortPriority": 100, "sortAsc": True, "value": "STANDARD"}}}
-    data = league.espn_request.league_get(params={"view": "kona_player_info", "scoringPeriodId": week},
-                                          headers={"x-fantasy-filter": json.dumps(filters)})
-    return {str(e.get("id")) for e in data.get("players", []) if e.get("status") == "WAIVERS"}
+    ids = set()
+    for page in range(6):
+        filters["players"]["offset"] = page * size
+        try:
+            data = league.espn_request.league_get(params={"view": "kona_player_info", "scoringPeriodId": week},
+                                                  headers={"x-fantasy-filter": json.dumps(filters)})
+            rows = data["players"]
+        except Exception:
+            if ids:
+                return ids, False
+            raise
+        found = {str(e["id"]) for e in rows if e.get("status") == "WAIVERS"}
+        if len(found) != len(rows) or ids.intersection(found):
+            return ids | found, False
+        ids.update(found)
+        if len(rows) < size:
+            return ids, True
+    return ids, False
+
+
+def executed_adds(league: Any, week: int) -> list[tuple[str, str, int, str]]:
+    """Executed pickups only. Proposed time is never evidence of processing."""
+    import json
+
+    filters = {"transactions": {"filterType": {"value": ["FREEAGENT", "WAIVER"]}}}
+    data = league.espn_request.league_get(params={"view": "mTransactions2", "scoringPeriodId": week},
+                                         headers={"x-fantasy-filter": json.dumps(filters)})
+    out = []
+    for tx in data["transactions"]:
+        kind, ms = tx.get("type"), tx.get("processDate")
+        if (kind not in ("FREEAGENT", "WAIVER") or tx.get("status") != "EXECUTED"
+                or not isinstance(ms, int) or ms <= 0 or tx.get("teamId") is None):
+            continue
+        for item in tx.get("items") or []:
+            if item.get("type") == "ADD" and item.get("playerId") is not None:
+                out.append((str(item["playerId"]), str(tx["teamId"]), ms, kind))
+    return out

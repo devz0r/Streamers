@@ -1162,7 +1162,7 @@ def waiver_status(owner: str) -> bool | None:
     return None
 
 
-def parse_free_agents(html: str, week: int) -> list:
+def parse_free_agents(html: str, week: int, *, strict: bool = False) -> list:
     """One page of the player list.
 
     The Fan Pts column holds whatever stat type the page was asked for. It is
@@ -1210,6 +1210,8 @@ def parse_free_agents(html: str, week: int) -> list:
         # waivers hold six players the morning they clear). Not a fault.
         log.info("Yahoo player list page is empty: the end of the list")
         return out
+    if strict and (not out or len(out) != len(rows)):
+        raise ValueError("unreadable waiver page")
     if not out:
         # Say what the page looked like -- structure only -- so a layout
         # change explains itself in the log instead of just emptying the wire.
@@ -1225,6 +1227,41 @@ def parse_free_agents(html: str, week: int) -> list:
 # ---------------------------------------------------------------------------
 # Snapshot
 # ---------------------------------------------------------------------------
+def mark_waivers(get, league, week, players):
+    """Check each position group, including kickers and defenses.
+
+    A repeating page or the request cap leaves unmatched statuses unknown.
+    Keep positives from earlier pages even if a later page is unreadable.
+    """
+    for pos, positions in (("O", {"QB", "RB", "WR", "TE"}), ("K", {"K"}), ("DEF", {"DST"})):
+        group = [p for p in players if p.position in positions]
+        if not group:
+            continue
+        seen = set()
+        try:
+            for offset in range(0, 250, 25):
+                html = get(free_agent_path(league, pos, week, offset, "PTS", status="W"))
+                rows = parse_free_agents(html, week, strict=True)
+                ids = {p.player_id for p in rows}
+                for p in group:
+                    if p.player_id in ids:
+                        p.on_waivers = True
+                if len(ids) != len(rows) or seen.intersection(ids):
+                    break
+                seen.update(ids)
+                if len(rows) < 25:
+                    for p in group:
+                        if p.on_waivers is None:
+                            p.on_waivers = False
+                    break
+                if all(p.on_waivers is True for p in group):
+                    break
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            log.warning("Yahoo %s waiver list incomplete (%s)", pos, type(exc).__name__)
+
+
 def fetch_snapshot(season: int, week: int, profile: str, pause: float = 0.6,
                    known: list | None = None):
     """Read the league from Yahoo's website with the browser session.
@@ -1331,22 +1368,7 @@ def fetch_snapshot(season: int, week: int, profile: str, pause: float = 0.6,
     missing = [pos for pos, n in counts.items() if n == 0]
     if missing:
         log.warning("Yahoo free agents: none read at %s -- a player-list page failed", ", ".join(missing))
-    # The player list has no owner column: the waivers are their own list
-    # (status=W); anyone on it is a claim, everyone else a free agent.
-    try:
-        waived: set[str] = set()
-        for offset in (0, 25, 50, 75):
-            rows = parse_free_agents(get(free_agent_path(league, "O", week, offset, "PTS", status="W")), week)
-            new = {p.player_id for p in rows} - waived
-            if not new:
-                break
-            waived |= new
-        for p in free_agents:
-            p.on_waivers = p.player_id in waived
-    except RuntimeError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - unknown is the old behaviour (every add a claim)
-        log.warning("Yahoo waiver list unavailable: %s", exc)
+    mark_waivers(get, league, week, free_agents)
     log.info("Yahoo unowned players: %d on waivers, %d free agents, %d unknown",
              sum(p.on_waivers is True for p in free_agents), sum(p.on_waivers is False for p in free_agents),
              sum(p.on_waivers is None for p in free_agents))

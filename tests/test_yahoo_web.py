@@ -204,10 +204,10 @@ def test_snapshot_assembles_from_the_website(monkeypatch):
     # Offense (a second page, which here repeats the first, so the list ends
     # there), K and DEF lists were each requested, and one page by overall
     # rank for the injured (IR stashes) the projection buries.
-    # Then the waivers on their own (status=W, a second page repeating the
-    # first ends it): the fixture's two players are on it, so both are claims.
-    assert sum("players?" in u for u in fake.asked) == 7
-    assert sum("status=W" in u for u in fake.asked) == 2
+    # A short first waiver page contains both players. There are no kickers
+    # or defenses in this fixture, so no additional lookups are needed.
+    assert sum("players?" in u for u in fake.asked) == 6
+    assert sum("status=W" in u for u in fake.asked) == 1
     assert all(p.on_waivers is True for p in snap.free_agents)
     assert sum("sort=OR" in u for u in fake.asked) == 1
     assert all("stat1=S_PW_3" in u for u in fake.asked if "players?" in u)

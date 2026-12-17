@@ -1170,7 +1170,7 @@ def team_panels_for(
             # (Not ``shared``: that is the sportsbook props pulled for every league.)
             view_shared = {"cache": read_me_cache(bound) if game_day else {}}
             panels[name] = _team_panel(snap, bound, rankings, projected, status, primary=True,
-                                       shared=view_shared, game_day=game_day)
+                                       shared=view_shared, game_day=game_day, log_waivers=allow_network)
             view_shared["odds"] = getattr(snap, "_season_odds", None)
             panels[name]["_gamelog"] = getattr(snap, "_game_log", None)
             # This week's simulated points for each player, on the top of his game log.
@@ -1250,7 +1250,7 @@ def _light_cfg(bound: Config) -> Config:
 
 def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool = True,
                 light: bool = False, seen=None, shared: dict | None = None,
-                game_day: bool = False) -> dict[str, str]:
+                game_day: bool = False, log_waivers: bool = False) -> dict[str, str]:
     """One team's tabs (tab key -> HTML). ``primary`` is your own team: it
     alone writes the logs (odds, scorecard) and carries the sections only you
     use (every team's lineup, the trade evaluator, waiver plans). ``light``
@@ -1480,6 +1480,14 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
         rec_log.record(bound, snap, report, getattr(engine, "model", None), light=light, mine=primary)
     except Exception as exc:  # noqa: BLE001 - a log must never block the page
         log.warning("recommendation log for %s skipped: %s", name, exc)
+    if log_waivers and primary and not game_day and engine is not None:
+        try:
+            from .roster import waiver_log
+
+            count = waiver_log.forecast(bound, snap, report, engine)
+            log.info("%s waiver forecasts: %d new players", name, count)
+        except Exception as exc:
+            log.warning("%s waiver forecasts unavailable (%s)", name, type(exc).__name__)
     report.notes.extend(n for n in projected.notes if "not playing" in n)
     report.notes.extend(projected.lock_notes)
     moves = recommend(snap, min_gain=float(bound.raw["roster"]["waiver_min_gain"]))

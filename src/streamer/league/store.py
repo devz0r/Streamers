@@ -156,5 +156,12 @@ def sync(cfg: Config | None = None, week: int | None = None, season: int | None 
         team.owner = ""
     path = snapshot_path(cfg, week)
     snap.save(path)
+    try:
+        from ..roster import waiver_log
+
+        players, adds = waiver_log.observe(cfg, snap)
+        log.info("%s waiver observations: %d players, %d new executed additions", platform, players, adds)
+    except Exception as exc:
+        log.warning("%s waiver observations unavailable (%s)", platform, type(exc).__name__)
     log.info("synced %s league %s -> %s", platform, snap.league_id, path)
     return path
