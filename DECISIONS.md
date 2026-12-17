@@ -8437,3 +8437,163 @@ for profile in espn yahoo; do
     .venv/bin/python scripts/score_claims.py /workspace/claims-"$profile"-202[2-5].csv
 done
 ```
+
+### Situational usage and weekly projections
+
+**Protocol fixed before grading.** Replay ESPN and Yahoo separately. Use the current public weekly skill projections with historical implied totals. Hold out each season from 2022 through 2025, fit on the other three and never use 2026. Consider scheduled RB, WR and TE player-weeks in Weeks 5–17 with no injury designation and an incumbent projection of at least three. Grade player performance on the league scoring sheet, using stat lines and also unambiguous positive offensive snap counts with no stat line as zeroes. Keep missing outcomes out of fitting and projection scores. Keep predictions for those players in lineup decisions. Apply all comparisons to the same rows.
+
+The current model already adjusts for the next man up, returning teammates, receiver volume, snap trends and the spread. Test three additions separately and together.
+
+* Vacancy. Allocate the last four team games' carries and targets of explicitly ruled-out teammates separately, in proportion to the remaining player's share of the remaining position group's work in each channel. Use one pseudo-opportunity per remaining contributor. Check injury report modification times against kickoff where available. Use the weekly Out designation as a pregame proxy where the archive lacks timestamps.
+* Depth. Compare the last two team games with the previous two. Measure the change in the player's lead or deficit against the busiest other player at the position in carries and in targets. This is an observed usage hierarchy. No current depth charts are applied to the past.
+* Script. Over the last eight team games compare player carries and targets per team opportunity when leading by at least seven in the second half with the corresponding trailing rate. Shrink each rate toward his overall rate with 50 team opportunities. Multiply the difference by the pregame spread in touchdowns, capped at two either way. Use pre-snap scores only from prior games.
+
+Fit corrections to the incumbent residual by position, separately for each family and jointly. Scale by training root mean square without centering, ridge penalty one quarter of training count. Bound each correction to two points. Zero input gives no adjustment. As a control also fit an intercept and projection slope to residuals and test the identical procedure on errors remaining after this recalibration. The control itself is diagnostic. Require lower pooled RMSE, improvement in at least three seasons and no increase in pooled MAE against both corresponding baselines. Require the joint proposal to beat passing simpler effects too. Check lineup consequences separately on eight seeded drafts per season per format, comparing each team's best projected lineup against its fixed opponent in Weeks 5–14. Keep the incumbent draft, transactions, standings and opponents fixed. Treat ties as half wins. Do not use these diagnostic games to tune the fit.
+
+**Decision.** Keep the current projections for both leagues. [Experiment and tests](https://github.com/devz0r/Streamers/tree/2fddc1eea6842bbe2a3e84d867390358d54c8269) are on the situational-usage branch. The vacancy adjustment was the only one to reduce pooled RMSE, doing so in three seasons, but it increased MAE in both formats, including after recalibration. Among the 1,274 affected observations in each format, the squared-error improvement came from WR and TE. RB error increased. These position findings are exploratory. Do not select a new position subset on this evidence.
+
+Removing the undated 2025 archive from both training and testing left 924 exposed cases. The resulting RMSE reductions were just 0.00069 ESPN and 0.00062 Yahoo. MAE still increased. The depth adjustment increased RMSE every year. Script helped MAE slightly but raised RMSE. Combining the three increased both errors and lost six net lineup wins on ESPN and one on Yahoo. Vacancy alone was flat on ESPN wins and added two on Yahoo. Those small differences are insufficient to change the rule.
+
+**Inputs and limits.** The existing public projection replay uses nflverse weekly rosters, injury reports, snap counts, prior games, opportunity data and closing lines. The skill baseline has no archived platform projection or live consensus blend. Its existing settings reflect earlier studies of these seasons. Only the new fits and their preprocessing are held out. The same NFL games underlie both scoring sheets. Weekly status feeds can be revised, so use the results as a pregame proxy. They cannot establish what was known at a waiver deadline.
+
+Use the most recent four scheduled games this season for the same franchise, with no signal before four games. Gaps in play data disable the affected window. Count recorded ball carriers and intended receivers on rushes and passes, excluding deleted plays, kneels and two-point attempts. Use the current replay roster at each position to define teammates. The opportunity channels use separate shares among players with work in that channel. Only the reported Out status supplies vacant work. For script, both leading and trailing opportunities must exist. A missing spread disables script. Shrink to the player's channel rate among all team carries and targets. No player with unknown future participation is dropped from the lineup replay based on a missing outcome. As in the existing replay, no points in the box score yields zero lineup points. Projection grading excluded 136 ESPN and 137 Yahoo unverified outcomes. It included 281 snap-only zeroes in each format.
+
+**Reading the tables.** The first table gives graded counts by position and exposure to any nonzero feature in each model. The next two give RMSE / MAE, first against incumbent projections and then against the training-fold control. Deltas are candidate minus reference. Years better counts decreases in RMSE. The next two tables give exposed-case RMSE, exposed position deltas and counts, and a 95% interval for the *overall* RMSE change. This descriptive interval resamples whole NFL weeks within each year 5,000 times, holding forecasts fixed. It omits refitting uncertainty. The dated-only sensitivity refits vacancy without 2025. The lineup table gives baseline wins and points, then changed lineups / net wins / net points against the same opponents. Each side is evaluated separately, so the incumbent wins exactly half the team-weeks. Repeated players and overlapping drafts are dependent. This tests weekly skill lineup choices only. It does not estimate championship odds.
+
+#### ESPN situational usage
+
+| Season | Eligible | Graded | Snap zeros | RB | WR | TE | vacancy | depth | script | joint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2022 | 2328 | 2283 | 81 | 697 | 1097 | 489 | 369 | 2198 | 2040 | 2250 |
+| 2023 | 2281 | 2250 | 73 | 669 | 1113 | 468 | 283 | 2162 | 2016 | 2235 |
+| 2024 | 2276 | 2246 | 55 | 656 | 1103 | 487 | 272 | 2175 | 2037 | 2232 |
+| 2025 | 2341 | 2311 | 72 | 687 | 1067 | 557 | 350 | 2228 | 2088 | 2289 |
+| All | 9226 | 9090 | 281 | 2709 | 4380 | 2001 | 1274 | 8763 | 8181 | 9006 |
+
+| Season | base | vacancy | depth | script | joint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2022 | 6.74743 / 5.10068 | 6.75832 / 5.12041 | 6.75362 / 5.10233 | 6.74836 / 5.09881 | 6.76764 / 5.12208 |
+| 2023 | 6.54899 / 4.95353 | 6.54061 / 4.95360 | 6.55675 / 4.95759 | 6.55363 / 4.95407 | 6.55488 / 4.95818 |
+| 2024 | 6.79505 / 5.18337 | 6.78353 / 5.17883 | 6.79946 / 5.18831 | 6.79700 / 5.18044 | 6.78835 / 5.17813 |
+| 2025 | 6.65442 / 5.04854 | 6.64089 / 5.05070 | 6.66336 / 5.05505 | 6.65314 / 5.04958 | 6.64865 / 5.05712 |
+| All | 6.68709 / 5.07144 | 6.68151 / 5.07583 | 6.69391 / 5.07573 | 6.68862 / 5.07064 | 6.69051 / 5.07884 |
+
+| Season | control | vacancy | depth | script | joint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2022 | 6.74090 / 5.15859 | 6.75437 / 5.17977 | 6.74822 / 5.16177 | 6.74176 / 5.15737 | 6.76433 / 5.18314 |
+| 2023 | 6.54131 / 4.99904 | 6.53607 / 4.99981 | 6.55014 / 5.00256 | 6.54602 / 4.99964 | 6.55112 / 5.00459 |
+| 2024 | 6.78245 / 5.21084 | 6.77459 / 5.20984 | 6.78549 / 5.21377 | 6.78430 / 5.20849 | 6.77781 / 5.20755 |
+| 2025 | 6.65934 / 5.11867 | 6.65078 / 5.12298 | 6.66791 / 5.12423 | 6.65702 / 5.11955 | 6.65728 / 5.12811 |
+| All | 6.68166 / 5.12186 | 6.67967 / 5.12822 | 6.68859 / 5.12567 | 6.68289 / 5.12134 | 6.68829 / 5.13098 |
+
+| Model | Δ RMSE | Δ MAE | Years better | Gate | Control Δ RMSE | Control Δ MAE | Years better | Gate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| vacancy | -0.00558 | +0.00440 | 3 | defer | -0.00199 | +0.00636 | 3 | defer |
+| depth | +0.00682 | +0.00429 | 0 | defer | +0.00693 | +0.00381 | 0 | defer |
+| script | +0.00153 | -0.00080 | 1 | defer | +0.00123 | -0.00052 | 1 | defer |
+| joint | +0.00342 | +0.00741 | 2 | defer | +0.00664 | +0.00913 | 2 | defer |
+
+| Input | Exposed | Base RMSE | New RMSE | RB Δ | WR Δ | TE Δ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| vacancy | 1274 | 7.00660 | 6.96852 | +0.03163 | -0.05374 | -0.05506 |
+| depth | 8763 | 6.71129 | 6.71834 | +0.00717 | +0.00930 | +0.00102 |
+| script | 8181 | 6.70093 | 6.70262 | +0.00102 | +0.00050 | +0.00593 |
+| joint | 9006 | 6.69347 | 6.69692 | +0.01075 | -0.00103 | +0.00341 |
+
+| Input | RB | WR | TE | Δ RMSE 2.5% | 97.5% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| vacancy | 218 | 883 | 173 | -0.01109 | -0.00012 |
+| depth | 2672 | 4200 | 1891 | +0.00360 | +0.01031 |
+| script | 2429 | 3951 | 1801 | -0.00165 | +0.00445 |
+| joint | 2686 | 4338 | 1982 | -0.00356 | +0.01051 |
+
+| Dated only | Graded | Exposed | Base | Vacancy |
+| --- | ---: | ---: | ---: | ---: |
+| 2022 | 2283 | 369 | 6.74743 / 5.10068 | 6.75764 / 5.12050 |
+| 2023 | 2250 | 283 | 6.54899 / 4.95353 | 6.54783 / 4.95147 |
+| 2024 | 2246 | 272 | 6.79505 / 5.18337 | 6.78379 / 5.17561 |
+| All | 6779 | 924 | 6.69819 / 5.07924 | 6.69750 / 5.08266 |
+
+| Season | Team-weeks | Wins | Points | vacancy | depth | script | joint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2022 | 800 | 400 | 78570.68 | 37 / -1 / -59.00 | 34 / -4 / -18.00 | 24 / -2 / -15.24 | 69 / -4 / -60.76 |
+| 2023 | 800 | 400 | 80211.40 | 18 / -1 / -55.90 | 35 / -3 / -51.70 | 32 / +0 / +78.54 | 60 / -4 / -71.26 |
+| 2024 | 800 | 400 | 80176.22 | 25 / +2 / +51.42 | 24 / +1 / -53.50 | 20 / +0 / -31.50 | 51 / +5 / -9.58 |
+| 2025 | 800 | 400 | 78352.74 | 22 / +0 / +12.30 | 26 / -3 / -17.10 | 18 / +0 / +14.80 | 50 / -3 / -11.90 |
+| All | 3200 | 1600 | 317311.04 | 102 / +0 / -51.18 | 119 / -9 / -140.30 | 94 / -2 / +46.60 | 230 / -6 / -153.50 |
+
+
+#### Yahoo situational usage
+
+| Season | Eligible | Graded | Snap zeros | RB | WR | TE | vacancy | depth | script | joint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2022 | 2329 | 2284 | 81 | 697 | 1098 | 489 | 369 | 2199 | 2041 | 2251 |
+| 2023 | 2282 | 2251 | 73 | 669 | 1114 | 468 | 283 | 2163 | 2017 | 2236 |
+| 2024 | 2276 | 2246 | 55 | 656 | 1103 | 487 | 272 | 2175 | 2037 | 2232 |
+| 2025 | 2342 | 2311 | 72 | 687 | 1067 | 557 | 350 | 2228 | 2088 | 2289 |
+| All | 9229 | 9092 | 281 | 2709 | 4382 | 2001 | 1274 | 8765 | 8183 | 9008 |
+
+| Season | base | vacancy | depth | script | joint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2022 | 6.75478 / 5.10312 | 6.76573 / 5.12288 | 6.76106 / 5.10477 | 6.75548 / 5.10116 | 6.77489 / 5.12436 |
+| 2023 | 6.55189 / 4.95639 | 6.54354 / 4.95648 | 6.55968 / 4.96032 | 6.55651 / 4.95681 | 6.55772 / 4.96089 |
+| 2024 | 6.79857 / 5.18551 | 6.78711 / 5.18102 | 6.80309 / 5.19041 | 6.80054 / 5.18250 | 6.79204 / 5.18019 |
+| 2025 | 6.65883 / 5.05307 | 6.64532 / 5.05522 | 6.66785 / 5.05946 | 6.65683 / 5.05333 | 6.65243 / 5.06069 |
+| All | 6.69165 / 5.07442 | 6.68611 / 5.07885 | 6.69854 / 5.07865 | 6.69293 / 5.07336 | 6.69491 / 5.08150 |
+
+| Season | control | vacancy | depth | script | joint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2022 | 6.74832 / 5.16135 | 6.76183 / 5.18256 | 6.75574 / 5.16469 | 6.74889 / 5.16031 | 6.77159 / 5.18612 |
+| 2023 | 6.54415 / 5.00156 | 6.53895 / 5.00235 | 6.55307 / 5.00494 | 6.54884 / 5.00222 | 6.55393 / 5.00719 |
+| 2024 | 6.78600 / 5.21314 | 6.77818 / 5.21219 | 6.78913 / 5.21604 | 6.78786 / 5.21067 | 6.78150 / 5.20971 |
+| 2025 | 6.66362 / 5.12317 | 6.65509 / 5.12748 | 6.67228 / 5.12857 | 6.66054 / 5.12328 | 6.66088 / 5.13165 |
+| All | 6.68619 / 5.12488 | 6.68424 / 5.13126 | 6.69321 / 5.12864 | 6.68716 / 5.12420 | 6.69264 / 5.13380 |
+
+| Model | Δ RMSE | Δ MAE | Years better | Gate | Control Δ RMSE | Control Δ MAE | Years better | Gate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| vacancy | -0.00553 | +0.00442 | 3 | defer | -0.00195 | +0.00638 | 3 | defer |
+| depth | +0.00690 | +0.00422 | 0 | defer | +0.00702 | +0.00377 | 0 | defer |
+| script | +0.00129 | -0.00107 | 1 | defer | +0.00097 | -0.00068 | 1 | defer |
+| joint | +0.00326 | +0.00707 | 2 | defer | +0.00646 | +0.00893 | 2 | defer |
+
+| Input | Exposed | Base RMSE | New RMSE | RB Δ | WR Δ | TE Δ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| vacancy | 1274 | 7.00960 | 6.97183 | +0.03173 | -0.05349 | -0.05398 |
+| depth | 8765 | 6.71596 | 6.72309 | +0.00720 | +0.00936 | +0.00124 |
+| script | 8183 | 6.70543 | 6.70686 | +0.00099 | +0.00046 | +0.00470 |
+| joint | 9008 | 6.69803 | 6.70133 | +0.01075 | -0.00095 | +0.00239 |
+
+| Input | RB | WR | TE | Δ RMSE 2.5% | 97.5% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| vacancy | 218 | 883 | 173 | -0.01103 | -0.00008 |
+| depth | 2672 | 4202 | 1891 | +0.00363 | +0.01040 |
+| script | 2429 | 3953 | 1801 | -0.00196 | +0.00427 |
+| joint | 2686 | 4340 | 1982 | -0.00376 | +0.01034 |
+
+| Dated only | Graded | Exposed | Base | Vacancy |
+| --- | ---: | ---: | ---: | ---: |
+| 2022 | 2284 | 369 | 6.75478 / 5.10312 | 6.76506 / 5.12298 |
+| 2023 | 2251 | 283 | 6.55189 / 4.95639 | 6.55080 / 4.95433 |
+| 2024 | 2246 | 272 | 6.79857 / 5.18551 | 6.78736 / 5.17778 |
+| All | 6781 | 924 | 6.70279 / 5.08170 | 6.70217 / 5.08515 |
+
+| Season | Team-weeks | Wins | Points | vacancy | depth | script | joint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2022 | 1120 | 560 | 111233.90 | 20 / +2 / +16.04 | 33 / -2 / -28.16 | 21 / +1 / +21.20 | 42 / +0 / -15.90 |
+| 2023 | 1120 | 560 | 116079.50 | 18 / +0 / -3.10 | 31 / -1 / -23.00 | 20 / -2 / -8.10 | 45 / -1 / -23.70 |
+| 2024 | 1120 | 560 | 118019.74 | 7 / -1 / +6.80 | 30 / -2 / +34.62 | 24 / +0 / +6.20 | 36 / -1 / +91.70 |
+| 2025 | 1120 | 560 | 114025.72 | 20 / +1 / +17.34 | 23 / +0 / -47.30 | 7 / +0 / +22.00 | 34 / +1 / +10.24 |
+| All | 4480 | 2240 | 459358.86 | 65 / +2 / +37.08 | 117 / -5 / -63.84 | 72 / -1 / +41.30 | 157 / -1 / +62.34 |
+
+#### Reproducing the situational usage test
+
+Use Python 3.11 on the linked experiment commit. Supply the public historical inputs used by the league replay plus 2022–2025 nflverse play-by-play, player stats, snap counts and injury reports in the configured raw cache, and schedules. The weekly file is a trusted local pickle made by grade_league_odds.weekly_projections. The commands create it if absent. The original runs reused /workspace/replacement-weekly.pkl for ESPN and /workspace/wire-yahoo-weekly.pkl for Yahoo.
+
+```bash
+export STREAMER_CREDIT_FREE=1 OPENBLAS_NUM_THREADS=1
+for profile in espn yahoo; do
+    .venv/bin/python scripts/grade_usage.py "$profile" "/workspace/usage-$profile.pkl" "/workspace/usage-$profile"
+    .venv/bin/python scripts/score_usage.py "/workspace/usage-$profile"
+done
+.venv/bin/python -m pytest -q -p no:warnings tests/test_situational_usage.py
+```

@@ -1,5 +1,14 @@
 # HANDOFF: streamer
 
+## Situational usage, 16 December 2026
+
+See “Situational usage and weekly projections” in DECISIONS.md. Code and tests are on
+situational-usage at 2fddc1ee. No live change. Neither format passed the projection criteria.
+Redistributing explicitly vacated carries and targets separately helped squared error but
+hurt absolute error. With only timestamped injury seasons the RMSE benefit nearly disappeared.
+Depth and game script added no consistent improvement. The receiver and tight-end splits
+are exploratory. Reserve a fresh sample with timestamped absences for any follow-up.
+
 ## Waiver replay, 16 December 2026
 
 See “Conditional waiver queues under rolling priority” in DECISIONS.md for the 128 paired drafts,
