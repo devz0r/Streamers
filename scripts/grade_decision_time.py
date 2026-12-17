@@ -22,7 +22,7 @@ ET = "America/New_York"
 TIMES = ("waiver", "midweek", "kickoff")
 SOURCES = ("platform_projection", "vegas_points", "sleeper_projection", "model_projection")
 FIELDS = ("season", "week", "nfl_id", "team", "position", "status", "logged_at",
-          "blended_projection", "pre_platform_projection", "vegas_version", *SOURCES)
+          "blended_projection", "projection", "pre_platform_projection", "vegas_version", *SOURCES)
 KEY = ["week", "nfl_id"]
 GRID = np.array([g for g in product(range(6), repeat=len(SOURCES)) if sum(g) <= 5]) / 10
 ROOT = Path(__file__).resolve().parents[1]
