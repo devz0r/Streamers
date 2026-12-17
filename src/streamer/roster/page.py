@@ -19,7 +19,7 @@ from ..league.model import LeagueSnapshot, short_status
 from .matchup import MatchupReport
 from .title_moves import move_text
 from .trades import deadline_text
-from .waiver_plans import drops_text
+from .waiver_plans import paired_drop
 from .waivers import Move, drop_watch, stashes
 
 
@@ -786,11 +786,12 @@ def _tonight(report: MatchupReport) -> str:
         best = max(plans, key=lambda p: p.gain)
         items = "".join(
             f"<li><b>{'Add' if a.on_waivers is False else 'Claim'} {_e(a.name)}</b> ({_e(a.position)} {_e(a.team or '')})"
+            + f" &middot; Drop <b>{_e(paired_drop(best, d))}</b>"
             + (f" &middot; {best.claim_odds[a.player_id][0]:.0%} chance another manager claims him"
                if a.on_waivers is not False and a.player_id in best.claim_odds else "") + "</li>"
-            for a, _d in best.moves)
+            for a, d in best.moves)
         return (head + f'<p class="sub"><b>Make the plan</b> ({best.gain * 100:+.1f} points of title odds), in this order:</p>'
-                f'<ol class="steps">{items}</ol><p class="sub"><b>Drop:</b> {_e(drops_text(best))}.</p>'
+                f'<ol class="steps">{items}</ol>' + _plan_note(best)
                 + _claims_note())
     if not moves:
         return (head + '<p class="sub"><b>Nothing to claim tonight:</b> no pickup raises your title odds enough to be '
@@ -827,6 +828,14 @@ def _passed(report: MatchupReport) -> str:
             f"seasons, with what each adds to your title odds: {_e('; '.join(bits))}.</p>")
 
 
+def _plan_note(plan) -> str:
+    note = "Pair each drop with its pickup. If a claim fails, keep that player."
+    if getattr(plan, "drop_options", None):
+        note += (" Choose one drop per step. Each percentage gives title odds if all moves succeed "
+                 "and you use the first drop listed for every other step.")
+    return f'<p class="sub">{note}</p>'
+
+
 def _plans(report: MatchupReport) -> str:
     """Two or three waiver moves made together, priced as one."""
     plans = report.plans
@@ -846,16 +855,12 @@ def _plans(report: MatchupReport) -> str:
                  else '<span class="opp">close call</span>' if plan.verdict == "lean"
                  else '<span class="opp">no clear edge on a second run</span>')
         claims = "".join(
-            f"<li><b>{_e(a.name)}</b> ({_e(a.position)} {_e(a.team or '')})"
-            + (" &middot; free agent: add now, no claim" if a.on_waivers is False
-               else f" &middot; {plan.claim_odds[a.player_id][0]:.0%} chance another manager claims him"
-               if a.player_id in plan.claim_odds else "") + "</li>"
-            for a, _d in plan.moves)
-        toss = " <i>(the one-of drop is a toss-up: your call)</i>" if plan.drop_options else ""
-        verb = "Add" if all(a.on_waivers is False for a, _d in plan.moves) else "Claim"
-        steps = (f"<b>{verb}, in this order:</b><ol class=\"steps\">{claims}</ol>"
-                 f"<p><b>Drop:</b> {_e(drops_text(plan))}{toss}. The percentages are your title odds for the "
-                 "whole plan with that drop; a single move's card prices that one move alone.</p>")
+            f"<li><b>{'Add' if a.on_waivers is False else 'Claim'} {_e(a.name)}</b> "
+            f"({_e(a.position)} {_e(a.team or '')}) &middot; Drop <b>{_e(paired_drop(plan, d))}</b>"
+            + (f" &middot; {plan.claim_odds[a.player_id][0]:.0%} chance another manager claims him"
+               if a.on_waivers is not False and a.player_id in plan.claim_odds else "") + "</li>"
+            for a, d in plan.moves)
+        steps = f'<ol class="steps">{claims}</ol>' + _plan_note(plan)
         cards.append(
             '<div class="card"><div class="row"><div class="rank">&#9776;</div>'
             f'<div><span class="name">{len(plan.moves)} moves</span> '

@@ -23,7 +23,7 @@ not on waivers (free agents) are added at once and cost nothing.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from itertools import combinations
+from itertools import combinations, permutations, product
 
 import numpy as np
 
@@ -90,10 +90,15 @@ def claims_text(plan: Plan) -> str:
     return ", ".join(a.name for a, _d in plan.moves)
 
 
+def paired_drop(plan: Plan, drop: PlayerRow) -> str:
+    """The choices for this particular request, keeping the priced drop visible."""
+    options = (getattr(plan, "drop_options", None) or {}).get(drop.player_id, [])
+    options = sorted(options, key=lambda pair: pair[0].player_id != drop.player_id)
+    return drop_choice(drop, options, shown=len(options))
+
+
 def drops_text(plan: Plan) -> str:
-    """The drops as a set: the clear ones by name, a toss-up as "one of A
-    (4.8%) or B (4.7%)". Which add is paired with which drop does not
-    matter -- the roster that results is the same."""
+    """An unordered summary. Use paired_drop for submission instructions."""
     options = getattr(plan, "drop_options", None) or {}
     drops = [d for _a, d in plan.moves]
     fixed = [d.name for d in drops if d.player_id not in options]
@@ -190,8 +195,7 @@ class PlanFinder:
         return sorted(by_adds.values(), key=lambda p: -p.proxy)
 
     def _pair(self, adds: list[PlayerRow], drops: list[PlayerRow]) -> list[tuple[PlayerRow, PlayerRow]]:
-        """Match each add to a drop for display: the best add replaces the
-        weakest drop, and so on down (the roster that results is the same)."""
+        """Initial pairing. Check partial successes after pricing and ordering."""
         adds = sorted(adds, key=lambda p: -_ros(p))
         drops = sorted(drops, key=self._cheap)
         return list(zip(adds, drops))
@@ -261,11 +265,7 @@ class PlanFinder:
             # them (re-ranking or dropping here would pick its noise in turn).
             kept = out[:n]
             _adds, pool, _best = self.pools()
-            for plan in kept:
-                self._drop_options(plan, pool)
-                self._claim_order(plan)
-                plan.reasons = self._reasons(plan)
-            return kept
+            return [plan for plan in kept if self._finish(plan, pool)]
         out.sort(key=lambda p: (p.verdict != "plan", -p.p_plan))
         # Distinct plans: one sharing all but one pickup with a better plan is
         # listed on it as an alternative, not as a plan of its own.
@@ -289,11 +289,63 @@ class PlanFinder:
             return check.find(n, only=[Plan(moves=list(p.moves), proxy=p.proxy) for p in kept],
                               original_drops={pid: y for pid, (_, y) in best_alone.items()})
         _adds, pool, _best = self.pools()
-        for plan in kept:
-            self._drop_options(plan, pool)
-            self._claim_order(plan)
-            plan.reasons = self._reasons(plan)
-        return kept
+        return [plan for plan in kept if self._finish(plan, pool)]
+
+    def _finish(self, plan: Plan, pool: list[PlayerRow]) -> bool:
+        self._drop_options(plan, pool)
+        self._claim_order(plan)
+        if not self._pair_requests(plan):
+            return False
+        plan.reasons = self._reasons(plan)
+        return True
+
+    def _pair_requests(self, plan: Plan) -> bool:
+        """Keep the order and full roster fixed. Any subset of requests may land.
+
+        Try the original cuts first, then the other assignments (six at most).
+        A listed alternative must also work in combination with every other
+        offered choice. No additional simulations or repricing.
+        """
+        adds = plan.adds
+        drops = plan.drops
+        if (len({p.player_id for p in adds}) != len(adds)
+                or len({p.player_id for p in drops}) != len(drops)):
+            return False
+
+        def valid(cuts):
+            from .sanity import move_problems
+
+            roster = self.me.roster
+            states = [roster]
+            for add, cut in zip(adds, cuts):
+                if move_problems(self.snapshot, add, cut):
+                    return False
+                wins = []
+                for before in states:
+                    after = [p for p in before if p.player_id != cut.player_id] + [add]
+                    if len(after) != len(before) or not self._legal(after, before):
+                        return False
+                    wins.append(after)
+                states.extend(wins)
+            return True
+
+        selected = next((cuts for cuts in permutations(drops) if valid(cuts)), None)
+        if selected is None:
+            return False
+        plan.moves = list(zip(adds, selected))
+        choices = [[d] for d in selected]
+        for i, d in enumerate(selected):
+            options = plan.drop_options.pop(d.player_id, [])
+            for alt, _ in options:
+                if alt is d:
+                    continue
+                trial = choices.copy()
+                trial[i] = [alt]
+                if all(valid(cuts) for cuts in product(*trial)):
+                    choices[i].append(alt)
+            if len(choices[i]) > 1:
+                plan.drop_options[d.player_id] = [(q, v) for q, v in options if q in choices[i]]
+        return True
 
     def _claim_order(self, plan: Plan) -> None:
         """On a rolling list your first successful claim spends your

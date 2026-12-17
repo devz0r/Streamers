@@ -136,11 +136,14 @@ def actions(report, cfg=None) -> list[HubAction]:
         out.append(HubAction(kind, f"Add {m.add.name}", detail, gain,
                              note, "waivers", playoffs=(m.po_now - m.po_base) if getattr(m, "po_base", 0) else None))
     for plan in getattr(report, "plans", None) or []:
-        from .waiver_plans import claims_text, drops_text
+        from .waiver_plans import paired_drop
 
-        steps = f"claim {claims_text(plan)}, in that order; drop {drops_text(plan)}"
+        if plan.verdict == "none":
+            continue
+        steps = " → ".join(f"{'Add' if a.on_waivers is False else 'Claim'} {a.name}, "
+                           f"drop {paired_drop(plan, d)}" for a, d in plan.moves)
         if getattr(plan, "drop_options", None):
-            steps += " (the one-of drop is a toss-up: your call; odds are for the whole plan)"
+            steps += " (choose one drop per step, odds assume the whole plan)"
         out.append(HubAction("Plan", f"{len(plan.moves)} moves together", steps, plan.gain,
                              "make the plan" if plan.verdict == "plan" else "close call vs the best single move",
                              "waivers"))

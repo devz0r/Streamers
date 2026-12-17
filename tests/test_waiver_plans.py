@@ -130,3 +130,40 @@ def test_confirmation_keeps_a_legal_single_when_the_cut_pool_changes(engine, mon
     assert plans
     expected = check._won([p.player_id for p in check.me.roster if p is not cut] + ["rb-star"])
     assert plans[0].single_gains["rb-star"] == pytest.approx(expected.mean() - check.base)
+
+
+def test_partial_wins_keep_the_only_tight_end_and_order(engine):
+    from types import SimpleNamespace
+
+    from streamer.roster.page import _plans
+    from streamer.roster.waiver_plans import Plan
+
+    finder = PlanFinder(engine)
+    wr, te = engine.me.roster[-2:]
+    wr.name = "<WR>"
+    new_te, new_wr = _fa("target1", "TE", 15), _fa("target2", "WR", 18)
+    plan = Plan([(new_te, wr), (new_wr, te)], 1, p_plan=.45, verdict="plan")
+    assert finder._pair_requests(plan)
+    assert plan.moves == [(new_te, te), (new_wr, wr)]
+    assert plan.p_plan == .45 and plan.verdict == "plan"
+    steps = _plans(SimpleNamespace(plans=[plan])).split("</li>")
+    assert new_te.name in steps[0] and te.name in steps[0]
+    assert new_wr.name in steps[1] and "&lt;WR&gt;" in steps[1]
+
+
+def test_alternative_drops_cannot_jointly_exceed_limit(engine):
+    from streamer.roster.waiver_plans import Plan
+
+    finder = PlanFinder(engine)
+    finder.limits = {"RB": 4}
+    r1, r2 = engine.me.roster[1:3]
+    w1, w2 = engine.me.roster[4:6]
+    a, b = _fa("A", "RB", 20), _fa("B", "RB", 20)
+    plan = Plan([(a, r1), (b, r2)], 1, drop_options={
+        r1.player_id: [(w1, .45), (r1, .44)], r2.player_id: [(w2, .45), (r2, .44)]})
+    assert finder._pair_requests(plan)
+    assert list(plan.drop_options) == [r1.player_id]
+    # At a three-back limit each request for a back
+    # would need the same drop.
+    finder.limits = {"RB": 3}
+    assert not finder._pair_requests(Plan([(a, w1), (b, w2), (_fa("C", "WR", 19), r1)], 1))
