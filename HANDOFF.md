@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Forecast disagreement, 17 December 2026
+
+Keep the current player ranges. See “Forecast disagreement and weekly uncertainty” in
+DECISIONS.md and experiment branch disagreement-spread at a87bde18. The 70% ranges
+covered about 60% of outcomes where sources disagreed most. Most gains came from
+recalibration alone. Disagreement did not reliably improve the distribution or matchup
+scores beyond that control. The FLEX advantage disappeared with more simulation draws.
+The public history lacks the exact standard deviations used at forecast time. For a future
+test record pregame spreads and lower and upper quantiles, then check low scores separately
+from large positive surprises on fresh weeks.
+
 ## Decision-time projections, 16 December 2026
 
 Keep the existing source weights. See “Projection weights by decision time” in DECISIONS.md

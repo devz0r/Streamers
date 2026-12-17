@@ -8845,3 +8845,203 @@ f2497dd2ae929e793e04ba2ce82a0d1b0b3fe3a0828445c8d001506cbac85e5c  data/raw/playe
 69ae8ca65b2ad643ad27a24cf0af23282f131c9245dace4bf4c153e5ee97ccf0  data/raw/rosters_weekly_2026.parquet
 f559e10c90f6b133d3119f1627dddf6d88cb70b7ccc401bf514001908d7a78d9  data/raw/snap_counts_2026.parquet
 ```
+
+### Forecast disagreement and weekly uncertainty
+
+**Protocol fixed before scoring.** Keep the archived blended forecast fixed. Use the Session 6 public forecast reconstruction and inclusion rules, including the early Yahoo QB exclusion, against completed team games on each league's scoring sheet. One last pregame forecast per player-week for player grading, Weeks 3–5 for warm-up and Weeks 6–14 held out forward one week at a time. No outcomes from the current week enter any fit. Work separately by league. Primary metric is continuous ranked probability score (CRPS), lower is better. Check the 15th–85th percentile interval score, coverage and width, plus Brier score for at least 20 points. Require lower overall CRPS, gains in multiple weeks and at most one worse week versus both the reconstructed incumbent and control. Require no overall degradation in interval score or matchup Brier. Test the control separately against the incumbent. No deployment on sparse or inconsistent evidence.
+
+**Forecasts.** Reconstruct the incumbent spread from the production position and pre-market projection buckets on 2021–2025, the recent player style features through the prior week and the production quantile shape. The exact historic standard deviations and live team totals are absent from the log. Use a neutral environment for both leagues and all arms. Use 512 equally weighted midpoint quantiles with the simulator's zero floor. Adjust width around the incumbent distribution's mean, floor again and rescale to preserve that mean. This preserves even the effect of the incumbent floor on the simulated mean.
+
+The control estimates residual scale using position, point projection, baseline spread and four source availability indicators. The candidate adds one feature, the population standard deviation of available platform, market, Sleeper and internal projections divided by baseline spread. Use the same source validity rules as the decision-time replay. Both use the incumbent with fewer than two sources. Ridge regression predicts the fractional excess of absolute error over the incumbent's expected absolute error, with the ratio capped at four. Center and scale features on training rows only, cap standardized inputs at three in magnitude, use 300 units of ridge penalty including the intercept, and bound multipliers to 0.75–1.25. Report high and low disagreement groups by training quartiles as a diagnostic.
+
+**Matchups.** Use a separate synchronized forecast before Sunday 12:45 p.m. ET for games still to come, Weeks 9–14 in both leagues for comparable quarterback data. Create 128 seeded synthetic skill-only matchups per week with the league's starting slots. Draw distinct starters from the top one QB, two RB, two WR and one TE per league team at each position, then fill FLEX from the best remaining eligible pool. Give the first side a same-position alternative within two projected points of its last FLEX and use the higher forecast as its default. Grade calibrated win chances for the fixed lineups with Brier and log loss. Use 16,384 common correlated draws, preserving teammate and opponent correlations. Check which FLEX choice maximizes simulated win probability for favorites and underdogs, breaking ties toward the higher mean. Keep roster generation and all choices blind to realized points. Treat these repeated matchups as diagnostics.
+
+**Decision.** Keep the current ranges and win probabilities for both leagues. [Experiment and tests](https://github.com/devz0r/Streamers/tree/a87bde18d56521458a93f4d86dea3c67a5bc5528) are on disagreement-spread. The experiment scored 1,961 ESPN and 1,847 Yahoo player-weeks. There were at least two valid forecasts in 1,953 and 1,845 respectively. In both leagues, the extra coefficient was positive in all nine forward folds. Its effect after accounting for projection, position, existing spread and source availability was small.
+
+* ESPN's combined correction improved CRPS in seven weeks and worsened it in two. Compared with the control, disagreement alone raised overall CRPS by 0.000035 and lost in three weeks. Matchup Brier improved by just 0.000020 against the control.
+* Yahoo's combined correction improved CRPS in eight weeks. Compared with the control, disagreement lowered CRPS by 0.000029 but lost in four weeks. Both corrections increased matchup Brier relative to the incumbent. The standalone control also misses the rule in both formats.
+* In the high-disagreement group, the nominal 70% interval covered 60.1% of ESPN and 59.4% of Yahoo outcomes. Scores fell below the 15th percentile 23.1% and 21.8% of the time. The candidate reduced those lower misses to 18.2% and 19.0% but still undercovered. Low-disagreement groups had 15.2% and 15.8% lower misses before adjustment. This breakdown is descriptive. The groups differ in forecast level, position mix and source coverage. Do not refit to the subgroup tables.
+
+**Reading the tables.** Triples always give incumbent / control / candidate. CRPS equals mean absolute error of a draw minus half the expected distance between two draws. The central interval score charges the interval width plus the distance outside it divided by 0.15. Lower scores are better. Bias and residual SD describe actual minus projected points divided by the incumbent spread. Slope is the fitted fractional spread change per training standard deviation of disagreement. Low and high use the prior training sample's 25th and 75th percentiles, so the observed group sizes need not be equal. Better and worse count test weeks by CRPS. Deltas subtract the named reference.
+
+**Matchup limits.** There are 768 hypothetical matchups per format, with repeated players and NFL games. Neither league's own managers or transactions were reconstructed. The Sunday forecasts are restricted to the same synchronized pregame batch, including Sunday afternoon, Sunday night and Monday games still available. Depth roles use projected point order among eligible players. The correlation matrix, outcome shapes and win probability calibration are the production functions. Default wins use the higher projected FLEX. FLEX wins use the higher simulated win probability for each arm. Favorite means the default lineup has incumbent win probability of at least 50%. Changed counts decisions differing from the incumbent FLEX policy. These small changes are sensitive to simulation noise.
+
+**Sensitivity.** With 16,384 draws the combined correction added two net FLEX wins relative to the incumbent FLEX policy in each league. With 65,536 draws and a new draw seed it added zero in both. The larger run kept the same contests and marginal distributions. Matchup Brier still improved on ESPN and worsened on Yahoo. Neither result establishes an improvement in live lineup decisions. The sensitivity run was added after scoring and did not select any parameters.
+
+#### ESPN player uncertainty
+
+| Week | N | 2+ sources | Slope | CRPS | Interval score | 20+ Brier |
+|---|---:|---:|---:|---:|---:|---:|
+| 6 | 228 | 227 | +0.0014 | 3.436074 / 3.428324 / 3.428318 | 18.453070 / 18.278406 / 18.278533 | 0.090176 / 0.090184 / 0.090199 |
+| 7 | 218 | 218 | +0.0107 | 3.388968 / 3.377271 / 3.376473 | 18.279466 / 18.157429 / 18.141996 | 0.103760 / 0.104224 / 0.104275 |
+| 8 | 215 | 214 | +0.0153 | 3.776710 / 3.779681 / 3.779634 | 21.158026 / 21.143593 / 21.141271 | 0.093929 / 0.093527 / 0.093488 |
+| 9 | 218 | 218 | +0.0160 | 3.463225 / 3.468168 / 3.468560 | 19.299526 / 19.334236 / 19.334115 | 0.076803 / 0.076525 / 0.076564 |
+| 10 | 202 | 199 | +0.0216 | 3.881453 / 3.880100 / 3.879342 | 20.992343 / 21.086439 / 21.073023 | 0.082964 / 0.082669 / 0.082555 |
+| 11 | 191 | 190 | +0.0246 | 3.195199 / 3.179454 / 3.181000 | 17.763113 / 17.556838 / 17.551800 | 0.083904 / 0.083706 / 0.083475 |
+| 12 | 247 | 247 | +0.0231 | 3.528429 / 3.515343 / 3.518326 | 20.114252 / 19.978419 / 20.016117 | 0.076876 / 0.076376 / 0.076514 |
+| 13 | 213 | 212 | +0.0130 | 3.515700 / 3.506763 / 3.505728 | 19.156653 / 19.086928 / 19.079728 | 0.101578 / 0.101731 / 0.101717 |
+| 14 | 229 | 228 | +0.0115 | 3.647710 / 3.640482 / 3.638342 | 20.295742 / 20.172463 / 20.153920 | 0.101074 / 0.101237 / 0.101285 |
+| All | 1961 | 1953 | — | 3.538615 / 3.532153 / 3.532188 | 19.519641 / 19.438566 / 19.436525 | 0.090093 / 0.089993 / 0.089988 |
+
+| Arm | Coverage | Below floor | Above ceiling | Width |
+|---|---:|---:|---:|---:|
+| base | 66.75% | 18.56% | 14.69% | 12.7826 |
+| control | 68.13% | 16.93% | 14.94% | 12.6492 |
+| candidate | 68.18% | 16.88% | 14.94% | 12.6538 |
+
+| Gap | N | Mean gap | Bias | Residual SD | CRPS | Coverage |
+|---|---:|---:|---:|---:|---:|---:|
+| high | 581 | 0.286 | -0.0601 | 1.0332 | 3.146558 / 3.128446 / 3.128471 | 0.600688 / 0.638554 / 0.650602 |
+| low | 230 | 0.053 | +0.0367 | 0.9225 | 3.710116 / 3.705258 / 3.704311 | 0.686957 / 0.695652 / 0.678261 |
+| middle | 1142 | 0.124 | -0.0274 | 1.0523 | 3.704306 / 3.703403 / 3.703641 | 0.697023 / 0.699650 / 0.697898 |
+| missing | 8 | — | -0.9152 | 0.1875 | 3.428665 / 3.428665 / 3.428665 | 0.750000 / 0.750000 / 0.750000 |
+
+| Gap | Below floor | Above ceiling |
+|---|---:|---:|
+| high | 23.06% / 19.28% / 18.24% | 16.87% / 16.87% / 16.70% |
+| low | 15.22% / 13.91% / 15.65% | 16.09% / 16.52% / 16.52% |
+| middle | 16.90% / 16.29% / 16.37% | 13.40% / 13.75% / 13.84% |
+| missing | 25.00% / 25.00% / 25.00% | 0.00% / 0.00% / 0.00% |
+
+| Week | N | Win Brier | Log loss | Default wins | FLEX wins |
+|---|---:|---:|---:|---:|---:|
+| 9 | 128 | 0.208097 / 0.206177 / 0.206117 | 0.605976 / 0.601497 / 0.601352 | 65 | 66 / 66 / 66 |
+| 10 | 128 | 0.235582 / 0.235089 / 0.235131 | 0.663670 / 0.662593 / 0.662679 | 69 | 69 / 70 / 70 |
+| 11 | 128 | 0.246866 / 0.247232 / 0.247145 | 0.687071 / 0.687898 / 0.687719 | 70 | 70 / 70 / 70 |
+| 12 | 128 | 0.239875 / 0.240253 / 0.240258 | 0.671306 / 0.671990 / 0.671995 | 74 | 70 / 71 / 70 |
+| 13 | 128 | 0.233357 / 0.233036 / 0.233021 | 0.659239 / 0.658586 / 0.658541 | 58 | 56 / 55 / 55 |
+| 14 | 128 | 0.228770 / 0.228230 / 0.228225 | 0.649722 / 0.648555 / 0.648544 | 73 | 71 / 73 / 73 |
+| All | 768 | 0.232091 / 0.231670 / 0.231650 | 0.656164 / 0.655186 / 0.655138 | 409 | 402 / 405 / 404 |
+
+| Side | N | Default wins | FLEX wins | Changed | Net wins vs base |
+|---|---:|---:|---:|---:|---:|
+| Favorite | 401 | 252 | 248 / 250 / 249 | 9 | +1 |
+| Underdog | 367 | 157 | 154 / 155 / 155 | 10 | +1 |
+| All | 768 | 409 | 402 / 405 / 404 | 19 | +2 |
+
+| Comparison | Δ CRPS | Better | Worse | Δ interval | Δ win Brier | Rule |
+|---|---:|---:|---:|---:|---:|---:|
+| control vs base | -0.006462 | 7 | 2 | -0.081075 | -0.000422 | defer |
+| candidate vs base | -0.006427 | 7 | 2 | -0.083116 | -0.000442 | defer |
+| candidate vs control | +0.000035 | 6 | 3 | -0.002041 | -0.000020 | defer |
+
+**Sensitivity with 65,536 draws**
+
+| Week | N | Win Brier | Log loss | Default wins | FLEX wins |
+|---|---:|---:|---:|---:|---:|
+| 9 | 128 | 0.208220 / 0.206217 / 0.206204 | 0.606257 / 0.601578 / 0.601542 | 65 | 65 / 65 / 65 |
+| 10 | 128 | 0.235308 / 0.234928 / 0.234955 | 0.663104 / 0.662266 / 0.662323 | 69 | 69 / 69 / 69 |
+| 11 | 128 | 0.246575 / 0.246793 / 0.246776 | 0.686453 / 0.686962 / 0.686926 | 70 | 70 / 70 / 70 |
+| 12 | 128 | 0.239834 / 0.240219 / 0.240202 | 0.671278 / 0.671969 / 0.671929 | 74 | 73 / 73 / 71 |
+| 13 | 128 | 0.233697 / 0.233362 / 0.233355 | 0.659920 / 0.659235 / 0.659201 | 58 | 57 / 58 / 58 |
+| 14 | 128 | 0.228598 / 0.228007 / 0.228017 | 0.649436 / 0.648186 / 0.648207 | 73 | 73 / 74 / 74 |
+| All | 768 | 0.232039 / 0.231588 / 0.231585 | 0.656075 / 0.655033 / 0.655021 | 409 | 407 / 409 / 407 |
+
+| Side | N | Default wins | FLEX wins | Changed | Net wins vs base |
+|---|---:|---:|---:|---:|---:|
+| Favorite | 399 | 251 | 249 / 250 / 249 | 7 | +0 |
+| Underdog | 369 | 158 | 158 / 159 / 158 | 6 | +0 |
+| All | 768 | 409 | 407 / 409 / 407 | 13 | +0 |
+
+| Comparison | Δ CRPS | Better | Worse | Δ interval | Δ win Brier | Rule |
+|---|---:|---:|---:|---:|---:|---:|
+| control vs base | -0.006462 | 7 | 2 | -0.081075 | -0.000451 | defer |
+| candidate vs base | -0.006427 | 7 | 2 | -0.083116 | -0.000454 | defer |
+| candidate vs control | +0.000035 | 6 | 3 | -0.002041 | -0.000003 | defer |
+
+
+#### Yahoo player uncertainty
+
+| Week | N | 2+ sources | Slope | CRPS | Interval score | 20+ Brier |
+|---|---:|---:|---:|---:|---:|---:|
+| 6 | 193 | 193 | +0.0106 | 3.414458 / 3.410714 / 3.411429 | 18.433911 / 18.359247 / 18.351602 | 0.078989 / 0.079239 / 0.079205 |
+| 7 | 190 | 190 | +0.0030 | 3.369369 / 3.360970 / 3.360584 | 18.084830 / 17.970440 / 17.961247 | 0.091245 / 0.091354 / 0.091359 |
+| 8 | 186 | 186 | +0.0129 | 3.539045 / 3.532960 / 3.533114 | 19.736985 / 19.647933 / 19.647333 | 0.077369 / 0.077255 / 0.077226 |
+| 9 | 205 | 204 | +0.0154 | 3.620774 / 3.618281 / 3.617734 | 20.082377 / 19.980411 / 19.977169 | 0.080726 / 0.080612 / 0.080593 |
+| 10 | 201 | 201 | +0.0264 | 4.078932 / 4.082600 / 4.080888 | 22.148369 / 22.220993 / 22.179762 | 0.090723 / 0.090645 / 0.090406 |
+| 11 | 186 | 186 | +0.0365 | 3.354197 / 3.347681 / 3.350933 | 18.775166 / 18.695267 / 18.669526 | 0.086272 / 0.086128 / 0.085843 |
+| 12 | 247 | 247 | +0.0309 | 3.609691 / 3.592550 / 3.596047 | 20.488885 / 20.335258 / 20.373630 | 0.084457 / 0.084488 / 0.084416 |
+| 13 | 207 | 207 | +0.0224 | 3.691203 / 3.679237 / 3.676491 | 20.184113 / 20.004255 / 19.992511 | 0.105008 / 0.104935 / 0.104892 |
+| 14 | 232 | 231 | +0.0248 | 3.793714 / 3.774671 / 3.772125 | 21.294552 / 20.984287 / 20.967099 | 0.104717 / 0.104797 / 0.104910 |
+| All | 1847 | 1845 | — | 3.616270 / 3.607844 / 3.607815 | 19.981069 / 19.861398 / 19.853810 | 0.089169 / 0.089165 / 0.089102 |
+
+| Arm | Coverage | Below floor | Above ceiling | Width |
+|---|---:|---:|---:|---:|
+| base | 66.16% | 18.73% | 15.11% | 12.8700 |
+| control | 67.68% | 17.27% | 15.05% | 12.9139 |
+| candidate | 68.00% | 16.89% | 15.11% | 12.9213 |
+
+| Gap | N | Mean gap | Bias | Residual SD | CRPS | Coverage |
+|---|---:|---:|---:|---:|---:|---:|
+| high | 537 | 0.280 | +0.0154 | 1.1062 | 3.337900 / 3.319245 / 3.318667 | 0.594041 / 0.610801 / 0.625698 |
+| low | 285 | 0.045 | -0.0049 | 0.9449 | 3.621668 / 3.613478 / 3.611849 | 0.712281 / 0.729825 / 0.719298 |
+| middle | 1023 | 0.114 | -0.0486 | 1.0397 | 3.760694 / 3.757554 / 3.758259 | 0.683284 / 0.696970 / 0.697947 |
+| missing | 2 | — | -0.4635 | 0.9952 | 3.716714 / 3.716714 / 3.716714 | 0.500000 / 0.500000 / 0.500000 |
+
+| Gap | Below floor | Above ceiling |
+|---|---:|---:|
+| high | 21.79% / 20.48% / 18.99% | 18.81% / 18.44% / 18.44% |
+| low | 15.79% / 14.04% / 14.74% | 12.98% / 12.98% / 13.33% |
+| middle | 17.89% / 16.42% / 16.32% | 13.78% / 13.88% / 13.88% |
+| missing | 50.00% / 50.00% / 50.00% | 0.00% / 0.00% / 0.00% |
+
+| Week | N | Win Brier | Log loss | Default wins | FLEX wins |
+|---|---:|---:|---:|---:|---:|
+| 9 | 128 | 0.219976 / 0.219529 / 0.219520 | 0.634663 / 0.634234 / 0.634182 | 54 | 54 / 55 / 55 |
+| 10 | 128 | 0.244507 / 0.244950 / 0.244960 | 0.683033 / 0.684102 / 0.684127 | 58 | 58 / 58 / 58 |
+| 11 | 128 | 0.218659 / 0.218499 / 0.218522 | 0.627569 / 0.627224 / 0.627269 | 67 | 67 / 67 / 67 |
+| 12 | 128 | 0.242125 / 0.242350 / 0.242513 | 0.678796 / 0.679401 / 0.679813 | 72 | 73 / 72 / 74 |
+| 13 | 128 | 0.239850 / 0.240246 / 0.240240 | 0.671626 / 0.672525 / 0.672493 | 70 | 70 / 70 / 70 |
+| 14 | 128 | 0.223999 / 0.223810 / 0.223755 | 0.640269 / 0.639892 / 0.639787 | 57 | 58 / 58 / 58 |
+| All | 768 | 0.231519 / 0.231564 / 0.231585 | 0.655993 / 0.656230 / 0.656279 | 378 | 380 / 380 / 382 |
+
+| Side | N | Default wins | FLEX wins | Changed | Net wins vs base |
+|---|---:|---:|---:|---:|---:|
+| Favorite | 419 | 252 | 253 / 254 / 255 | 7 | +2 |
+| Underdog | 349 | 126 | 127 / 126 / 127 | 6 | +0 |
+| All | 768 | 378 | 380 / 380 / 382 | 13 | +2 |
+
+| Comparison | Δ CRPS | Better | Worse | Δ interval | Δ win Brier | Rule |
+|---|---:|---:|---:|---:|---:|---:|
+| control vs base | -0.008427 | 8 | 1 | -0.119671 | +0.000045 | defer |
+| candidate vs base | -0.008456 | 8 | 1 | -0.127259 | +0.000066 | defer |
+| candidate vs control | -0.000029 | 5 | 4 | -0.007588 | +0.000021 | defer |
+
+**Sensitivity with 65,536 draws**
+
+| Week | N | Win Brier | Log loss | Default wins | FLEX wins |
+|---|---:|---:|---:|---:|---:|
+| 9 | 128 | 0.221061 / 0.220769 / 0.220756 | 0.637028 / 0.636969 / 0.636918 | 54 | 55 / 55 / 55 |
+| 10 | 128 | 0.243752 / 0.244196 / 0.244238 | 0.681392 / 0.682457 / 0.682541 | 58 | 58 / 58 / 58 |
+| 11 | 128 | 0.218078 / 0.217995 / 0.218023 | 0.626400 / 0.626199 / 0.626249 | 67 | 67 / 67 / 67 |
+| 12 | 128 | 0.242832 / 0.243089 / 0.243203 | 0.680311 / 0.681004 / 0.681305 | 72 | 72 / 72 / 72 |
+| 13 | 128 | 0.240075 / 0.240383 / 0.240343 | 0.672175 / 0.672840 / 0.672759 | 70 | 70 / 70 / 70 |
+| 14 | 128 | 0.224521 / 0.224315 / 0.224287 | 0.641267 / 0.640860 / 0.640788 | 57 | 57 / 57 / 57 |
+| All | 768 | 0.231720 / 0.231791 / 0.231808 | 0.656429 / 0.656721 / 0.656760 | 378 | 379 / 379 / 379 |
+
+| Side | N | Default wins | FLEX wins | Changed | Net wins vs base |
+|---|---:|---:|---:|---:|---:|
+| Favorite | 416 | 253 | 254 / 254 / 254 | 3 | +0 |
+| Underdog | 352 | 125 | 125 / 125 / 125 | 6 | +0 |
+| All | 768 | 378 | 379 / 379 / 379 | 9 | +0 |
+
+| Comparison | Δ CRPS | Better | Worse | Δ interval | Δ win Brier | Rule |
+|---|---:|---:|---:|---:|---:|---:|
+| control vs base | -0.008427 | 8 | 1 | -0.119671 | +0.000071 | defer |
+| candidate vs base | -0.008456 | 8 | 1 | -0.127259 | +0.000089 | defer |
+| candidate vs control | -0.000029 | 5 | 4 | -0.007588 | +0.000017 | defer |
+
+#### Reproducing the disagreement experiment
+
+Use Python 3.11 with the experiment commit, full Git history through 3ba0fb85 and the public cache from “Projection weights by decision time”. Also supply nflverse player_stats and ff_opportunity parquet files for 2021–2026 in data/raw. The scripts are offline and read selected columns of the public projection log. They use no raw consensus files. Use untagged players projected for at least three points with weekly team coverage, and Yahoo QBs starting in Week 9. Weekly rosters without a stat row score zero on completed games with team snap and stat feeds. Retroactive stat corrections can affect the results. The pooled season shapes predate the test, and style inputs use only earlier games. Nine overlapping forward fits within one season and six matchup weeks leave limited evidence for a new spread effect.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+for p in espn yahoo; do
+    .venv/bin/python scripts/grade_disagreement.py "$p" "/workspace/spread-$p"
+    .venv/bin/python scripts/score_disagreement.py "/workspace/spread-$p"
+    .venv/bin/python scripts/grade_disagreement.py "$p" "/workspace/spread-large-$p" --draws 65536 --seed 9000
+    .venv/bin/python scripts/score_disagreement.py "/workspace/spread-large-$p"
+done
+.venv/bin/python -m pytest -q -p no:warnings tests/test_decision_time.py tests/test_disagreement.py
+```
