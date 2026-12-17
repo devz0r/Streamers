@@ -1,5 +1,18 @@
 # HANDOFF: streamer
 
+## One-week waiver review, 17 December 2026
+
+Keep current waiver advice. See “One week to reconsider a waiver claim” in
+DECISIONS.md. Experiment branch waiver-wait at 372bc372 includes the paired
+replay, coverage priority check, archived ownership audit and tests.
+Of 128 confirmed single claims, the proposal deferred 26, gained no titles and
+lost two on Yahoo. Both targets survived the first round and were gone before
+review. Giving the manager precedence over lower-priority coverage pickups
+changed no request outcomes. The simulated and observed target pools differ.
+For a future test, pair pre-waiver recommendations and forecast claim odds
+with actual post-waiver and next-window ownership. Preserve missing listings
+as unknown and keep failed claims separate from unobserved requests.
+
 ## Quarterback discount evidence, 17 December 2026
 
 The skill log now records synchronized inputs and the actual discount for both

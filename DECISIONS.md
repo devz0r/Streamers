@@ -9378,3 +9378,257 @@ decision. Compare the final number with qb_pre_discount on identical cases and
 report the applied subset separately. Use the role study's outcome checks and
 report sparse groups before considering a change. This collection step provides
 no new estimate of accuracy or effect on wins.
+
+## One week to reconsider a waiver claim (17 December 2026)
+
+**Decision. Keep the existing recommendations.** Of 192 replay drafts, 128 produced a confirmed single. The proposed rule delayed eight of 49 ESPN claims and 18 of 79 Yahoo claims. It gained no titles in any season. ESPN stayed at 14 titles and gained one regular-season win. Yahoo dropped from seven titles to five and lost seven regular-season wins. In both leagues the total number of wins in the intervention week stayed unchanged. Among the 26 deferrals only seven resulted in a successful optional pickup one week later. Simply declining those same moves produced one more ESPN title and one more Yahoo regular-season win than revisiting. Only four deferred cuts had status tags, so the injury-specific evidence is sparse. Keep the [experiment and tests](https://github.com/devz0r/Streamers/tree/372bc372d02a466e07176631b250bc2b43c52254) separate from production.
+
+### Question and selection rule
+
+The current engine already compares a move with passing and claiming after a breakout. It values priority, rival claims on breakouts and dropped players, and the postseason. A different option is to keep the potential drop through this week's uncertainty and review that specific swap at the next waiver window. This can help even without a breakout. For example, the original player may regain his role or his backup may become the better start.
+
+Test one ordinary confirmed claim at a time. The proposed policy must win more titles overall than making the claim now, gain titles in at least two seasons, lose ground in at most one, and avoid losing total regular-season wins. Require evidence beyond simply declining the same claims and beyond ignoring competition to credit the review and rival components. Apply separately to ESPN and Yahoo. Report title flips both ways. Small numbers of flips, selections with little exposure and gains concentrated in one year warrant deferral. The calibration and decision tests share player outcomes and the earlier experiments used these years. No coefficients fit in this comparison.
+
+### Design
+
+- Each format gets 24 new seeded drafts in each season 2022–25. Seed is 1,000 times season plus i, for i from 101 through 124. Use manager i modulo league size and week 4, 8, 12 or 14 indexed by i modulo four. Draft and replay through that waiver window before choosing. Use the same weekly caches as the rolling queue study. No manager sees historical future scores or later forecasts when making the initial decision.
+- Use the existing title engine, including independent confirmation, with 1,200 simulations per pass, candidate setting 8, two drops and five shortlisted moves. Choose the legal ordinary confirmed claim with largest gain over passing. Keep drafts without one in coverage and incumbent totals. All policies agree in those drafts. This is the single-pair decision, excluding bundles, trades and IR plans.
+- On confirmation simulations, compare winning the claim now with waiting one round. Use only next week's simulated visible projections to decide whether to exercise. Fill QB, RB, WR and TE slots and then FLEX. Only swap for a strictly higher projected starting total. Reprice the title or, for teams out of contention, remaining wins. Count the original roster this week when waiting. Charge the incumbent priority cost once on a successful claim, using today's cost as a proxy next week. Model the cut's possible rival arrival one week after either release.
+- A better-priority claim today defeats both policies. A lower-priority rival can take the target today only if we pass. On survival, use the same demand probabilities for a second independent round, holding rank fixed for pricing. A rival ahead still beats our request and a rival behind can win if we decline. Use the engine's current interest estimates, with a seeded uniform recipient within each priority group. Integrate the branch probabilities on common simulated futures. Keep the immediate claim if its advantage meets the usual bar of at least 0.002 and two paired simulation standard errors. Otherwise wait.
+- In realized replay, use the updated public forecast only when the second window arrives. Recheck ownership, legality and lineup gain. All policies face the same competing managers. Start with rolling reverse draft priority, cover lineup holes first without spending priority, then process one optional request per team. Rivals try the highest season value available, protecting starters and requiring a 1.5 point upgrade. Successful claims go to the back. Drops return the next week. Allow the selected manager only the tested decision across the two windows, with mandatory coverage still active. Resume normal upgrades thereafter. Play through Week 17 with the actual player results, regular season, six-team playoff field, byes and each format's bracket rules.
+- **Now** submits immediately. **Hold** makes neither optional claim. **Review** always defers to the second window. **Assured** uses the same review threshold assuming no competition for the target when pricing, then faces real replay competition. **Skip** passes both rounds on the proposed policy's deferrals, isolating the value of a second look. **Proposal** uses the two-round pricing rule. Regular wins cover the full regular season. Points cover the intervention through Week 14. The weekly win column counts the intervention game only. Ties count half.
+
+**Reading the replay tables.** Each forecast cell gives mean probability over confirmed claims, in order of immediate acquisition, rival acquisition in the first round if passed, and successful discretionary review next week. Reached review means a legal pair survived until review. Tagged cuts have a nonempty status. The weekly outcomes, regular wins, playoff berths and titles count all 24 drafts per year. Changed counts the initial decisions that differ from Now. The claims-only groups overlap. Taken on pass is measured in the first round and can also be counted under rival by review. The other status columns partition the review outcomes. A coverage add fills our own starter hole before the optional decision. The last table in each format gives paired title flips and win differences from the proposal's perspective. Different requests includes losing submissions.
+
+### ESPN
+
+Year | Drafts | Claims | Tagged cuts | Immediate won | Taken if passed | Reached review | Later won | Forecast immediate / taken / later
+---|---|---|---|---|---|---|---|---
+2022 | 24 | 12 | 0 | 9 | 6 | 3 | 2 | 50.0% / 85.6% / 6.1%
+2023 | 24 | 15 | 3 | 11 | 8 | 4 | 2 | 35.8% / 85.7% / 2.6%
+2024 | 24 | 12 | 1 | 9 | 5 | 5 | 4 | 28.7% / 89.2% / 2.8%
+2025 | 24 | 10 | 0 | 9 | 3 | 6 | 5 | 37.5% / 84.4% / 5.5%
+All | 96 | 49 | 4 | 38 | 22 | 18 | 13 | 37.9% / 86.3% / 4.1%
+
+Year | Policy | Changed | Weekly wins | Regular wins | Points | Playoffs | Titles | Titles gained / lost
+---|---|---|---|---|---|---|---|---
+2022 | Now | 0 | 12 | 162 | 12527.46 | 12 | 4 | 0 / 0
+2022 | Hold | 12 | 10 | 159 | 12330.52 | 11 | 3 | 0 / 1
+2022 | Review | 12 | 10 | 158 | 12371.76 | 11 | 3 | 0 / 1
+2022 | Assured | 8 | 11 | 158 | 12382.06 | 11 | 3 | 0 / 1
+2022 | Skip | 4 | 12 | 162 | 12441.62 | 11 | 4 | 0 / 0
+2022 | Proposal | 4 | 12 | 161 | 12482.86 | 11 | 4 | 0 / 0
+2023 | Now | 0 | 10 | 149 | 13514.90 | 12 | 3 | 0 / 0
+2023 | Hold | 15 | 9 | 148 | 13417.78 | 11 | 2 | 0 / 1
+2023 | Review | 15 | 9 | 149 | 13492.40 | 11 | 2 | 0 / 1
+2023 | Assured | 9 | 10 | 149 | 13439.28 | 11 | 2 | 0 / 1
+2023 | Skip | 0 | 10 | 149 | 13514.90 | 12 | 3 | 0 / 0
+2023 | Proposal | 0 | 10 | 149 | 13514.90 | 12 | 3 | 0 / 0
+2024 | Now | 0 | 12 | 159 | 13606.46 | 12 | 3 | 0 / 0
+2024 | Hold | 12 | 12 | 160 | 13569.44 | 12 | 3 | 0 / 0
+2024 | Review | 12 | 12 | 162 | 13739.12 | 13 | 3 | 0 / 0
+2024 | Assured | 6 | 12 | 160 | 13714.94 | 12 | 3 | 0 / 0
+2024 | Skip | 3 | 12 | 160 | 13587.54 | 12 | 3 | 0 / 0
+2024 | Proposal | 3 | 12 | 161 | 13648.94 | 13 | 3 | 0 / 0
+2025 | Now | 0 | 12 | 165 | 12421.84 | 15 | 4 | 0 / 0
+2025 | Hold | 10 | 12 | 165 | 12449.70 | 14 | 4 | 1 / 1
+2025 | Review | 10 | 12 | 164 | 12453.72 | 14 | 3 | 0 / 1
+2025 | Assured | 6 | 12 | 165 | 12432.44 | 15 | 4 | 0 / 0
+2025 | Skip | 1 | 12 | 165 | 12421.84 | 15 | 5 | 1 / 0
+2025 | Proposal | 1 | 12 | 165 | 12421.84 | 15 | 4 | 0 / 0
+All | Now | 0 | 46 | 635 | 52070.66 | 51 | 14 | 0 / 0
+All | Hold | 49 | 43 | 632 | 51767.44 | 48 | 12 | 1 / 3
+All | Review | 49 | 43 | 633 | 52057.00 | 49 | 11 | 0 / 3
+All | Assured | 29 | 45 | 632 | 51968.72 | 49 | 12 | 0 / 2
+All | Skip | 8 | 46 | 636 | 51965.90 | 50 | 15 | 1 / 0
+All | Proposal | 8 | 46 | 636 | 52068.54 | 51 | 14 | 0 / 0
+
+Scope | Cases | Taken on pass | Won later | Declined | Rival by review | Lost request | Coverage add | Missing | Illegal
+---|---|---|---|---|---|---|---|---|---
+All claims | 49 | 22 | 13 | 4 | 26 | 1 | 1 | 1 | 3
+Proposed deferrals | 8 | 3 | 3 | 1 | 4 | 0 | 0 | 0 | 0
+Different from assured | 25 | 13 | 6 | 1 | 15 | 1 | 1 | 0 | 1
+
+Group | Confirmed | Deferred | Now / proposal titles | Now / proposal regular wins
+---|---|---|---|---
+Objective title | 39 | 8 | 9 / 9 | 284 / 285
+Objective wins | 10 | 0 | 0 / 0 | 31 / 31
+Tagged cut False | 45 | 7 | 7 / 7 | 280 / 281
+Tagged cut True | 4 | 1 | 2 / 2 | 35 / 35
+Week 4 | 6 | 3 | 1 / 1 | 40 / 39
+Week 8 | 10 | 2 | 2 / 2 | 70 / 72
+Week 12 | 13 | 2 | 3 / 3 | 72 / 72
+Week 14 | 20 | 1 | 3 / 3 | 133 / 133
+
+Comparison with proposal | Different requests | More / fewer titles | Seasons better / worse | Win difference
+---|---|---|---|---
+Now | 8 | 0 / 0 | 0 / 0 | +1
+Hold | 44 | 3 / 1 | 2 / 0 | +4
+Review | 41 | 3 / 0 | 3 / 0 | +3
+Assured | 25 | 2 / 0 | 2 / 0 | +4
+Skip | 3 | 0 / 1 | 0 / 1 | +0
+
+### YAHOO
+
+Year | Drafts | Claims | Tagged cuts | Immediate won | Taken if passed | Reached review | Later won | Forecast immediate / taken / later
+---|---|---|---|---|---|---|---|---
+2022 | 24 | 21 | 5 | 15 | 8 | 8 | 6 | 31.8% / 94.0% / 2.2%
+2023 | 24 | 21 | 4 | 12 | 15 | 3 | 2 | 27.8% / 95.3% / 1.1%
+2024 | 24 | 20 | 2 | 11 | 12 | 5 | 5 | 28.2% / 94.7% / 1.8%
+2025 | 24 | 17 | 4 | 14 | 4 | 9 | 7 | 26.7% / 93.3% / 1.9%
+All | 96 | 79 | 15 | 52 | 39 | 25 | 20 | 28.7% / 94.4% / 1.7%
+
+Year | Policy | Changed | Weekly wins | Regular wins | Points | Playoffs | Titles | Titles gained / lost
+---|---|---|---|---|---|---|---|---
+2022 | Now | 0 | 13 | 157 | 12689.12 | 10 | 3 | 0 / 0
+2022 | Hold | 21 | 13 | 154 | 12162.08 | 9 | 2 | 0 / 1
+2022 | Review | 21 | 13 | 155 | 12365.50 | 9 | 2 | 0 / 1
+2022 | Assured | 12 | 13 | 156 | 12429.40 | 9 | 2 | 0 / 1
+2022 | Skip | 4 | 13 | 155 | 12457.30 | 9 | 2 | 0 / 1
+2022 | Proposal | 4 | 13 | 155 | 12476.16 | 9 | 2 | 0 / 1
+2023 | Now | 0 | 10 | 185 | 13970.74 | 14 | 3 | 0 / 0
+2023 | Hold | 21 | 10 | 185 | 13475.32 | 14 | 3 | 0 / 0
+2023 | Review | 21 | 10 | 184 | 13501.72 | 14 | 3 | 0 / 0
+2023 | Assured | 13 | 10 | 185 | 13657.86 | 14 | 3 | 0 / 0
+2023 | Skip | 5 | 10 | 184 | 13755.52 | 14 | 3 | 0 / 0
+2023 | Proposal | 5 | 10 | 183 | 13781.92 | 14 | 3 | 0 / 0
+2024 | Now | 0 | 13 | 164 | 13834.64 | 10 | 0 | 0 / 0
+2024 | Hold | 20 | 11 | 159 | 13584.04 | 9 | 0 | 0 / 0
+2024 | Review | 20 | 11 | 159 | 13565.00 | 9 | 0 | 0 / 0
+2024 | Assured | 10 | 12 | 161 | 13722.16 | 10 | 0 | 0 / 0
+2024 | Skip | 4 | 13 | 163 | 13795.24 | 10 | 0 | 0 / 0
+2024 | Proposal | 4 | 13 | 163 | 13806.34 | 10 | 0 | 0 / 0
+2025 | Now | 0 | 11 | 151 | 12999.66 | 9 | 1 | 0 / 0
+2025 | Hold | 17 | 11 | 147 | 12731.36 | 10 | 0 | 0 / 1
+2025 | Review | 17 | 11 | 147 | 12743.88 | 9 | 0 | 0 / 1
+2025 | Assured | 10 | 11 | 147 | 12808.38 | 9 | 0 | 0 / 1
+2025 | Skip | 5 | 11 | 149 | 12881.28 | 9 | 0 | 0 / 1
+2025 | Proposal | 5 | 11 | 149 | 12887.08 | 9 | 0 | 0 / 1
+All | Now | 0 | 47 | 657 | 53494.16 | 43 | 7 | 0 / 0
+All | Hold | 79 | 45 | 645 | 51952.80 | 42 | 5 | 0 / 2
+All | Review | 79 | 45 | 645 | 52176.10 | 41 | 5 | 0 / 2
+All | Assured | 45 | 46 | 649 | 52617.80 | 42 | 5 | 0 / 2
+All | Skip | 18 | 47 | 651 | 52889.34 | 42 | 5 | 0 / 2
+All | Proposal | 18 | 47 | 650 | 52951.50 | 42 | 5 | 0 / 2
+
+Scope | Cases | Taken on pass | Won later | Declined | Rival by review | Lost request | Coverage add | Missing | Illegal
+---|---|---|---|---|---|---|---|---|---
+All claims | 79 | 39 | 20 | 4 | 49 | 1 | 1 | 0 | 4
+Proposed deferrals | 18 | 6 | 4 | 1 | 11 | 1 | 1 | 0 | 0
+Different from assured | 35 | 17 | 12 | 0 | 22 | 0 | 0 | 0 | 1
+
+Group | Confirmed | Deferred | Now / proposal titles | Now / proposal regular wins
+---|---|---|---|---
+Objective title | 66 | 18 | 6 / 4 | 514 / 507
+Objective wins | 13 | 0 | 0 / 0 | 60 / 60
+Tagged cut False | 64 | 15 | 5 / 3 | 486 / 480
+Tagged cut True | 15 | 3 | 1 / 1 | 88 / 87
+Week 4 | 18 | 8 | 2 / 0 | 120 / 116
+Week 8 | 18 | 6 | 2 / 2 | 135 / 132
+Week 12 | 19 | 4 | 1 / 1 | 147 / 147
+Week 14 | 24 | 0 | 1 / 1 | 172 / 172
+
+Comparison with proposal | Different requests | More / fewer titles | Seasons better / worse | Win difference
+---|---|---|---|---
+Now | 18 | 0 / 2 | 0 / 2 | -7
+Hold | 66 | 0 / 0 | 0 / 0 | +5
+Review | 61 | 0 / 0 | 0 / 0 | +5
+Assured | 35 | 0 / 0 | 0 / 0 | +1
+Skip | 5 | 0 / 0 | 0 / 0 | -1
+
+### How much does the order of waiver processing matter?
+
+Both lost Yahoo titles came from passing in Week 4, one RB in 2022 and one WR in 2025. In each case the immediate claim succeeded in the paired replay. In the delayed replay the target survived the first batch but was rostered by a rival during next week's mandatory coverage. All six instances across the two formats where an immediate win became a rival holding by review among proposed deferrals followed this path. This is a consequence of the replay rules. Those rules may give coverage pickups too much precedence.
+
+In an exploratory check after seeing the losses, rerun all 26 deferrals. At our turn in the second window, preserve a valid intended request against lower-priority coverage fills. Leave higher-priority claims and the original selection rule unchanged. Figures show original / modified replay. No receipt changed, so this sensitivity check gives no evidence of the effect when priority does change possession.
+
+**ESPN**
+
+Season | Deferrals | Changed request outcomes | Successful deferred claims | Regular wins | Titles
+---|---|---|---|---|---
+2022 | 4 | 0 | 1 / 1 | 161 / 161 | 4 / 4
+2023 | 0 | 0 | 0 / 0 | 149 / 149 | 3 / 3
+2024 | 3 | 0 | 1 / 1 | 161 / 161 | 3 / 3
+2025 | 1 | 0 | 1 / 1 | 165 / 165 | 4 / 4
+All | 8 | 0 | 3 / 3 | 636 / 636 | 14 / 14
+
+**YAHOO**
+
+Season | Deferrals | Changed request outcomes | Successful deferred claims | Regular wins | Titles
+---|---|---|---|---|---
+2022 | 4 | 0 | 1 / 1 | 155 / 155 | 2 / 2
+2023 | 5 | 0 | 1 / 1 | 183 / 183 | 3 / 3
+2024 | 4 | 0 | 1 / 1 | 163 / 163 | 0 / 0
+2025 | 5 | 0 | 1 / 1 | 149 / 149 | 0 / 0
+All | 18 | 0 | 4 / 4 | 650 / 650 | 5 / 5
+
+### Observed availability around the 2026 waiver window
+
+After seeing demand differ in the simulation, check actual snapshots independently. Use the repository history through 32e74653 for Weeks 8–14 with waiver flags and a subsequent window. Restrict to skill players listed on waivers with an NFL team and no long-term out tag. Use the last snapshot synced and committed from midnight Tuesday through just before 2 a.m. Wednesday ET, the first sync from 4 a.m. to before 5 p.m. Wednesday, and the following week's pre-waiver snapshot. A 5 a.m. start for the Wednesday check would miss Yahoo Week 8, whose available morning snapshot was at 4:28 a.m. ET. Apply the same 4 a.m. start across both profiles. Exact processing times are unknown. A snapshot can precede clearance or include later pickups.
+
+Report counts in the order **rival roster / own roster / listed free / absent from both lists**. The last category is unresolved. Valued counts targets with a derived season value in the same pre-waiver commit. Rank by this value for the top five per week. These are descriptive examples of high-value wire players. Their selection differs from the single confirmed claim in replay. Expected rival holdings sums the existing league-specific ownership logistic probabilities over the pool as a reference for the next window, before activity and playoff adjustments. Its training history can overlap these data. A successful pickup by us can conceal rival interest. Empty roster evidence and missing free agents cannot reveal losing requests, claims followed by drops or the counterfactual outcome of passing.
+
+**ESPN**
+
+Week | Before ET | Wednesday ET | Valued / N | Wednesday check | Next window | Expected rival holdings
+---|---|---|---|---|---|---
+8 | Tue 21:40 | 04:27 | 206 / 206 | 2 / 0 / 204 / 0 | 5 / 3 / 198 / 0 | 7.3
+9 | Tue 22:56 | 04:49 | 207 / 207 | 5 / 0 / 202 / 0 | 8 / 1 / 198 / 0 | 8.4
+10 | Tue 21:14 | 04:49 | 198 / 198 | 1 / 1 / 196 / 0 | 6 / 3 / 188 / 1 | 7.2
+11 | Tue 22:51 | 07:47 | 200 / 200 | 1 / 2 / 197 / 0 | 7 / 3 / 190 / 0 | 5.7
+12 | Tue 17:44 | 04:06 | 198 / 198 | 4 / 1 / 193 / 0 | 6 / 1 / 191 / 0 | 7.5
+13 | Wed 00:56 | 05:53 | 198 / 198 | 1 / 2 / 195 / 0 | 5 / 4 / 189 / 0 | 6.6
+14 | Tue 18:46 | 06:14 | 202 / 202 | 2 / 0 / 200 / 0 | 5 / 0 / 197 / 0 | 7.1
+All | — | — | 1409 / 1409 | 16 / 6 / 1387 / 0 | 42 / 15 / 1351 / 1 | 49.8
+Top five | — | — | 35 / 35 | 2 / 2 / 31 / 0 | 4 / 3 / 28 / 0 | 5.0
+
+**YAHOO**
+
+Week | Before ET | Wednesday ET | Valued / N | Wednesday check | Next window | Expected rival holdings
+---|---|---|---|---|---|---
+8 | Tue 21:41 | 04:28 | 100 / 100 | 0 / 0 / 100 / 0 | 6 / 2 / 78 / 14 | 9.6
+9 | Tue 22:57 | 04:50 | 100 / 100 | 4 / 2 / 94 / 0 | 9 / 3 / 70 / 18 | 10.3
+10 | Tue 21:15 | 04:50 | 100 / 100 | 0 / 0 / 100 / 0 | 12 / 2 / 65 / 21 | 9.9
+11 | Tue 22:52 | 07:48 | 100 / 100 | 5 / 1 / 93 / 1 | 9 / 1 / 83 / 7 | 9.8
+12 | Tue 05:25 | 04:28 | 100 / 100 | 3 / 0 / 96 / 1 | 7 / 1 / 74 / 18 | 9.8
+13 | Wed 00:57 | 14:15 | 100 / 100 | 11 / 1 / 87 / 1 | 19 / 1 / 70 / 10 | 10.8
+14 | Tue 18:47 | 06:14 | 100 / 100 | 3 / 0 / 97 / 0 | 6 / 1 / 90 / 3 | 10.6
+All | — | — | 700 / 700 | 26 / 4 / 667 / 3 | 68 / 11 / 530 / 91 | 70.7
+Top five | — | — | 35 / 35 | 2 / 2 / 31 / 0 | 5 / 2 / 22 / 6 | 5.5
+
+### Limits and next measurement
+
+The replay's fallback interest formula expected 86.3% and 94.4% of selected targets to go to a rival in the first batch if we passed. The simulated managers took 22/49 (44.9%) and 39/79 (49.4%). Neither number measures live league demand. Replay lacks ownership percentages and uses the generic interest formula. Actual league snapshots start with a much broader pool and the live engine has league-specific fits. Among the 35 highest-value observations per league, four ESPN and five Yahoo targets were on rivals' rosters at the next window. Six Yahoo targets in that group had unknown availability. Across the whole Yahoo pool, 91/700 disappeared without an observed owner. Keep those separate from pickups. A useful next measurement would pair the actual recommended player, rank, waiver status and demand forecast at the deadline with immediate and next-window roster observations. Do not infer failed requests or priority from disappearance.
+
+The title model uses existing fitted components from overlapping years. The replay uses walk-forward weekly projections, weekly injury designations and closing implied totals, which can contain information revealed after waivers. Visible simulated levels include availability that may still be uncertain on Tuesday. Future waiver priority and interest in pricing are approximations. Omitted factors include platform projections, actual competing requests, kicker and defense slots, trades and multiple claims. Drafts share NFL outcomes. Results describe sensitivity of this policy in replay, with no validated improvement in live title or win probability.
+
+### Reproduction
+
+Use the experiment at 372bc372 with a full history containing 32e74653, Python 3.11 and the public replay input caches. Use trusted local projection files only. The run reused the ESPN replacement-weekly and Yahoo wire-yahoo-weekly caches from earlier studies. The commands generate the same kind of forecasts on cache miss.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+out=$(mktemp -d)
+for profile in espn yahoo
+do
+    .venv/bin/python - "$profile" "$out/$profile.pkl" <<'PY'
+import sys
+from scripts.grade_league_odds import weekly_projections
+from streamer.config import get_config
+from streamer.roster import lineup
+cfg = get_config(sys.argv[1])
+lineup.use_profile(cfg)
+weekly_projections(cfg, sys.argv[2])
+PY
+    for year in 2022 2023 2024 2025
+    do
+        base="$out/wait-$profile-$year.csv"
+        .venv/bin/python scripts/grade_wait.py "$profile" "$out/$profile.pkl" "$year" "$base"
+        .venv/bin/python scripts/grade_wait.py "$profile" "$out/$profile.pkl" "$year" "$out/priority-$profile-$year.csv" --sensitivity "$base"
+    done
+done
+.venv/bin/python scripts/score_wait.py "$out"
+.venv/bin/python scripts/score_wait.py "$out" --sensitivity
+.venv/bin/python scripts/check_wire_survival.py
+.venv/bin/python -m pytest -q tests/test_waiver_wait.py
+```
