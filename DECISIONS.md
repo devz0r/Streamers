@@ -8597,3 +8597,251 @@ for profile in espn yahoo; do
 done
 .venv/bin/python -m pytest -q -p no:warnings tests/test_situational_usage.py
 ```
+
+### Projection weights by decision time
+
+**Protocol fixed before scoring.** Use the 2026 first-parent history through 3ba0fb85, separately for each league. The three checkpoints are Wednesday 3:30 a.m. ET (before waivers), Thursday noon ET and each team's scheduled kickoff. Use the latest changed skill log committed strictly before each cutoff. Take only that file's latest forecast batch, logged strictly before the cutoff and at most 24 hours old. Exclude games already started. Never carry an older row into a new batch. Omit duplicate NFL identities within a checkpoint and player-week. Commit time approximates availability. It does not prove Pages had deployed.
+
+Use untagged QB/RB/WR/TE projections of at least three points in the archived final blend. Leave Yahoo quarterbacks out through Week 8 due to the historical scoring change. Use completed games and the league's scoring sheet. Count a player on the weekly roster without a stat line as zero only with team stat and snap coverage. Distinguish snap-confirmed zeroes from other roster zeroes. Do not impute unresolved outcomes. Include absences in the primary grade since a pregame choice bears that risk.
+
+Use Weeks 3–5 for initial training, then test Weeks 6–14 one week at a time using only earlier weeks. Keep all forecasts of the same NFL week together. Compare the archived final number, the incumbent, a pooled adjustment and a decision-time adjustment. To avoid relearning Yahoo's existing final step, before that step was logged emulate it from earlier weeks' kickoff observations with stat lines, using the production minimum 150 and shrinkage of 300. Keep the recorded final where the step was logged. ESPN uses the recorded final throughout.
+
+Fit additional weights toward the platform, market (version 2), Sleeper and the internal model. Missing or invalid source forecasts leave their weight on the incumbent. Use nonnegative weights in steps of 0.1 totaling at most 0.5. Minimize squared error with a penalty per source of 300 times its mean squared available gap times squared departure from the prior weight. Pool with a prior of zero, then fit each checkpoint with the pooled weights as prior. Give each player-week total weight one when pooling or reporting across checkpoints. Score identical cases. Require lower overall RMSE and no worse overall MAE, lower RMSE in multiple weeks and deterioration in at most one evaluable week versus both incumbent and pooled for a timing effect. Test pooled versus incumbent under the same rule. Check each deadline separately. A shared gain cannot justify timing. Keep the incumbent on sparse or inconsistent evidence.
+
+**Decision.** Retain existing weights on both platforms. The [experiment and tests](https://github.com/devz0r/Streamers/tree/41137c762b84728db3a563ce1196c4d44e609e3e) recover 86 distinct snapshots from 596 revisions per league. All nine evaluation weeks have observations at all three checkpoints. Week 3 contributes kickoff training observations only. There are 10,729 scored checkpoint forecasts covering 2,101 ESPN and 1,970 Yahoo player-weeks. Players can occur in both leagues. None of the checkpoint-specific or shared adjustments passed.
+
+On ESPN the timed adjustment increased RMSE by 0.01054 overall and lost to the incumbent in six weeks. On Yahoo it increased RMSE by 0.00063 and lost in four. At Yahoo waiver time the shared weights lowered RMSE by 0.00249 and MAE by 0.00463 but increased RMSE in two weeks. The timed weights lost in three weeks there. Yahoo's recorded blend and reconstructed incumbent differ because its final platform step arrived during this sample. The reconstructed control approximates the earlier weeks using only eligible cases at the last pregame snapshot. It cannot replay every past projection with today's code.
+
+**Timing versus weighting.** On the same player-weeks observed at all three times, incumbent RMSE fell from 6.75918 at waivers to 6.65859 at kickoff on ESPN (7 of 9 weeks better), and 7.04868 to 6.88620 on Yahoo (8 of 9). Median age of the kickoff forecast was 78 minutes ESPN and 76 Yahoo. Market coverage rose from about 10% at waiver time to 98% at kickoff. Injury news, roster changes, new inputs and selection also vary. These comparisons cannot identify which update caused the improvement.
+
+**Exploratory start/sit check.** After scoring, compare pairs observed at all three times, in the same position, week and kickoff slot. Require each incumbent waiver forecast to be at least six, with a nonzero gap no larger than two points. Keep the original pick on ties. On ESPN, 304 of 1,763 close pairs flipped by kickoff. The new pick scored more 166 times, less 137 times, tied once and averaged 0.861 additional points per flip. On Yahoo 290 of 1,572 flipped, with 159 better, 129 worse and two ties, averaging 1.332 additional points. Both had net gains in six of nine weeks. Midweek was mixed. Recheck close choices near lock when possible. These hypothetical pairs share players. They cannot establish realized lineup changes or wins.
+
+**Table key.** Accuracy cells give RMSE / MAE in league points. N counts distinct player-weeks. Snap and roster count records with no stat line, respectively with and without a linked positive offensive snap count. Age is the median time from logging to cutoff in minutes. Source coverage counts usable records. Exclude source values at or below 0.5 or above the existing position limits. The weights table gives additional percentages toward platform / market / Sleeper / internal in that order. Missing inputs retain the corresponding share on the incumbent. Deltas are candidate minus reference. Better and worse count weeks by RMSE. The last three tables restrict to matched players, then close pairs and matched weekly RMSE. Week signs in the close-pair table refer to net points on switches.
+
+#### ESPN decision time
+
+596 revisions, 86 snapshots, 14309 records, 6689 eligible, 1161 warm-up, 0 unresolved in test.
+
+| Time | Player-weeks | Records | Snap | Roster | Age, min | Platform | Market | Sleeper | Internal |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| waiver | 1845 | 1845 | 50 | 75 | 348 | 1826 | 181 | 1653 | 1844 |
+| midweek | 1722 | 1722 | 50 | 42 | 186 | 1704 | 1222 | 1534 | 1722 |
+| kickoff | 1961 | 1961 | 55 | 14 | 78 | 1949 | 1922 | 1925 | 1961 |
+| all | 2101 | 5528 | 155 | 131 | 186 | 5479 | 3325 | 5112 | 5527 |
+
+| Time | Week | N | Archived | Incumbent | Pooled | Timed |
+|---|---:|---:|---:|---:|---:|---:|
+| waiver | 6 | 212 | 6.38237 / 5.13991 | 6.38237 / 5.13991 | 6.38237 / 5.13991 | 6.37867 / 5.12813 |
+| waiver | 7 | 199 | 6.40160 / 5.02513 | 6.40160 / 5.02513 | 6.40947 / 5.02629 | 6.43377 / 5.05974 |
+| waiver | 8 | 196 | 7.37556 / 5.60071 | 7.37556 / 5.60071 | 7.37138 / 5.59870 | 7.38287 / 5.60452 |
+| waiver | 9 | 205 | 6.71236 / 5.20527 | 6.71236 / 5.20527 | 6.70298 / 5.18038 | 6.72643 / 5.20603 |
+| waiver | 10 | 198 | 7.17511 / 5.60606 | 7.17511 / 5.60606 | 7.20775 / 5.63901 | 7.19238 / 5.62545 |
+| waiver | 11 | 192 | 5.96093 / 4.79302 | 5.96093 / 4.79302 | 5.96868 / 4.79646 | 5.96662 / 4.80316 |
+| waiver | 12 | 239 | 7.38657 / 5.44573 | 7.38657 / 5.44573 | 7.37614 / 5.42890 | 7.38947 / 5.45649 |
+| waiver | 13 | 190 | 6.60748 / 5.05732 | 6.60748 / 5.05732 | 6.60685 / 5.05597 | 6.59924 / 5.04743 |
+| waiver | 14 | 214 | 7.04070 / 5.39187 | 7.04070 / 5.39187 | 7.04005 / 5.37986 | 7.04921 / 5.37640 |
+| waiver | All | 1845 | 6.81338 / 5.25801 | 6.81338 / 5.25801 | 6.81547 / 5.25533 | 6.82171 / 5.26259 |
+| midweek | 6 | 202 | 6.33228 / 5.07485 | 6.33228 / 5.07485 | 6.33228 / 5.07485 | 6.31030 / 5.05140 |
+| midweek | 7 | 184 | 6.45201 / 5.06674 | 6.45201 / 5.06674 | 6.44221 / 5.05484 | 6.48090 / 5.09790 |
+| midweek | 8 | 181 | 6.88921 / 5.27409 | 6.88921 / 5.27409 | 6.88509 / 5.25853 | 6.89490 / 5.27240 |
+| midweek | 9 | 195 | 6.46639 / 5.01856 | 6.46639 / 5.01856 | 6.46776 / 5.00252 | 6.44816 / 5.00227 |
+| midweek | 10 | 179 | 7.29865 / 5.65514 | 7.29865 / 5.65514 | 7.32086 / 5.66228 | 7.30737 / 5.63906 |
+| midweek | 11 | 187 | 5.96059 / 4.76048 | 5.96059 / 4.76048 | 5.95656 / 4.75912 | 5.94375 / 4.76264 |
+| midweek | 12 | 210 | 7.29592 / 5.27767 | 7.29592 / 5.27767 | 7.30224 / 5.28017 | 7.33794 / 5.31892 |
+| midweek | 13 | 184 | 6.60622 / 4.99348 | 6.60622 / 4.99348 | 6.60493 / 4.98561 | 6.60926 / 4.97854 |
+| midweek | 14 | 200 | 6.80016 / 5.17210 | 6.80016 / 5.17210 | 6.79783 / 5.16040 | 6.81039 / 5.14186 |
+| midweek | All | 1722 | 6.69303 / 5.14207 | 6.69303 / 5.14207 | 6.69429 / 5.13604 | 6.69869 / 5.13911 |
+| kickoff | 6 | 228 | 6.25244 / 5.00289 | 6.25244 / 5.00289 | 6.25244 / 5.00289 | 6.23476 / 4.98780 |
+| kickoff | 7 | 218 | 6.23266 / 4.95624 | 6.23266 / 4.95624 | 6.22313 / 4.94136 | 6.22388 / 4.93505 |
+| kickoff | 8 | 215 | 7.08153 / 5.35726 | 7.08153 / 5.35726 | 7.07129 / 5.34742 | 7.09035 / 5.37313 |
+| kickoff | 9 | 218 | 6.52596 / 5.04977 | 6.52596 / 5.04977 | 6.52555 / 5.02941 | 6.50372 / 5.01840 |
+| kickoff | 10 | 202 | 7.24191 / 5.66624 | 7.24191 / 5.66624 | 7.30155 / 5.68881 | 7.29184 / 5.67099 |
+| kickoff | 11 | 191 | 5.85274 / 4.68555 | 5.85274 / 4.68555 | 5.88594 / 4.70541 | 5.89028 / 4.72352 |
+| kickoff | 12 | 247 | 6.92079 / 5.05923 | 6.92079 / 5.05923 | 6.93105 / 5.07289 | 6.94312 / 5.09529 |
+| kickoff | 13 | 213 | 6.60980 / 5.03141 | 6.60980 / 5.03141 | 6.61375 / 5.01911 | 6.59980 / 5.00557 |
+| kickoff | 14 | 229 | 6.71515 / 5.07865 | 6.71515 / 5.07865 | 6.71158 / 5.06582 | 6.71346 / 5.06062 |
+| kickoff | All | 1961 | 6.62414 / 5.09823 | 6.62414 / 5.09823 | 6.63286 / 5.09638 | 6.63043 / 5.09619 |
+| all | 6 | 246 | 6.30745 / 5.03118 | 6.30745 / 5.03118 | 6.30745 / 5.03118 | 6.29665 / 5.01591 |
+| all | 7 | 226 | 6.32428 / 5.00668 | 6.32428 / 5.00668 | 6.32276 / 5.00152 | 6.34790 / 5.02630 |
+| all | 8 | 222 | 7.20613 / 5.47092 | 7.20613 / 5.47092 | 7.19136 / 5.46116 | 7.21179 / 5.48484 |
+| all | 9 | 233 | 6.70346 / 5.17405 | 6.70346 / 5.17405 | 6.69525 / 5.14675 | 6.69185 / 5.15242 |
+| all | 10 | 219 | 7.44035 / 5.74790 | 7.44035 / 5.74790 | 7.50009 / 5.78501 | 7.49261 / 5.76742 |
+| all | 11 | 218 | 5.84742 / 4.68059 | 5.84742 / 4.68059 | 5.86244 / 4.69320 | 5.86459 / 4.70568 |
+| all | 12 | 262 | 7.13607 / 5.21935 | 7.13607 / 5.21935 | 7.13549 / 5.21747 | 7.15337 / 5.24704 |
+| all | 13 | 228 | 6.53973 / 4.96758 | 6.53973 / 4.96758 | 6.54308 / 4.95739 | 6.53751 / 4.94898 |
+| all | 14 | 247 | 6.81066 / 5.18947 | 6.81066 / 5.18947 | 6.80930 / 5.18079 | 6.81336 / 5.16989 |
+| all | All | 2101 | 6.72263 / 5.16436 | 6.72263 / 5.16436 | 6.72828 / 5.16256 | 6.73317 / 5.16752 |
+
+| Time | Comparison | Δ RMSE | Δ MAE | Better | Worse | Gate |
+|---|---:|---:|---:|---:|---:|---:|
+| waiver | pooled vs base | +0.00209 | -0.00267 | 5 | 3 | defer |
+| waiver | timed vs base | +0.00832 | +0.00459 | 2 | 7 | defer |
+| waiver | timed vs pooled | +0.00623 | +0.00726 | 4 | 5 | defer |
+| midweek | pooled vs base | +0.00126 | -0.00602 | 5 | 3 | defer |
+| midweek | timed vs base | +0.00566 | -0.00296 | 3 | 6 | defer |
+| midweek | timed vs pooled | +0.00441 | +0.00307 | 4 | 5 | defer |
+| kickoff | pooled vs base | +0.00872 | -0.00185 | 4 | 4 | defer |
+| kickoff | timed vs base | +0.00629 | -0.00204 | 5 | 4 | defer |
+| kickoff | timed vs pooled | -0.00243 | -0.00019 | 4 | 5 | defer |
+| all | pooled vs base | +0.00566 | -0.00180 | 5 | 3 | defer |
+| all | timed vs base | +0.01054 | +0.00317 | 3 | 6 | defer |
+| all | timed vs pooled | +0.00489 | +0.00497 | 4 | 5 | defer |
+
+| Week | Pooled | waiver | midweek | kickoff |
+|---|---:|---:|---:|---:|
+| 6 | 0 / 0 / 0 / 0 | 20 / 0 / 0 / 0 | 20 / 0 / 0 / 0 | 10 / 0 / 0 / 10 |
+| 7 | 10 / 0 / 0 / 10 | 30 / 0 / 10 / 0 | 40 / 0 / 10 / 0 | 20 / 10 / 0 / 20 |
+| 8 | 10 / 0 / 20 / 20 | 10 / 0 / 30 / 10 | 20 / 0 / 20 / 10 | 20 / 10 / 0 / 20 |
+| 9 | 0 / 0 / 20 / 20 | 0 / 10 / 30 / 10 | 20 / 0 / 20 / 10 | 10 / 0 / 10 / 20 |
+| 10 | 10 / 0 / 10 / 30 | 10 / 10 / 10 / 20 | 20 / 0 / 10 / 20 | 20 / 0 / 0 / 30 |
+| 11 | 10 / 10 / 10 / 20 | 10 / 30 / 0 / 10 | 30 / 0 / 10 / 10 | 20 / 10 / 0 / 20 |
+| 12 | 10 / 10 / 10 / 20 | 10 / 30 / 0 / 10 | 30 / 0 / 0 / 20 | 20 / 20 / 0 / 10 |
+| 13 | 0 / 10 / 10 / 10 | 10 / 20 / 10 / 10 | 20 / 0 / 10 / 10 | 10 / 10 / 0 / 10 |
+| 14 | 0 / 10 / 0 / 10 | 10 / 10 / 10 / 20 | 20 / 0 / 10 / 20 | 10 / 10 / 0 / 10 |
+
+| Same players | N | Incumbent | Pooled | Timed |
+|---|---:|---:|---:|---:|
+| waiver | 1584 | 6.75918 / 5.19009 | 6.76650 / 5.18981 | 6.76701 / 5.19244 |
+| midweek | 1584 | 6.74234 / 5.20052 | 6.74589 / 5.19455 | 6.74546 / 5.19397 |
+| kickoff | 1584 | 6.65859 / 5.16015 | 6.66200 / 5.15489 | 6.65845 / 5.15369 |
+
+| Time | Close pairs | Flips | Better | Worse | Ties | Points per flip | Weeks + | Weeks − |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| midweek | 1763 | 208 | 92 | 116 | 0 | -1.418 | 3 | 6 |
+| kickoff | 1763 | 304 | 166 | 137 | 1 | +0.861 | 6 | 3 |
+
+| Matched week | N | Waiver | Midweek | Kickoff |
+|---|---:|---:|---:|---:|
+| 6 | 182 | 6.27776 | 6.36304 | 6.25467 |
+| 7 | 173 | 6.35574 | 6.41447 | 6.36949 |
+| 8 | 174 | 6.94829 | 6.94693 | 6.88848 |
+| 9 | 183 | 6.55361 | 6.55123 | 6.58883 |
+| 10 | 168 | 7.26067 | 7.25244 | 6.95691 |
+| 11 | 163 | 6.08276 | 6.05146 | 5.99931 |
+| 12 | 194 | 7.42765 | 7.28549 | 7.22350 |
+| 13 | 162 | 6.67115 | 6.62243 | 6.56015 |
+| 14 | 185 | 7.03114 | 6.99865 | 6.89606 |
+
+
+#### Yahoo decision time
+
+596 revisions, 86 snapshots, 9510 records, 6120 eligible, 919 warm-up, 0 unresolved in test.
+
+| Time | Player-weeks | Records | Snap | Roster | Age, min | Platform | Market | Sleeper | Internal |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| waiver | 1722 | 1722 | 48 | 61 | 342 | 1134 | 178 | 1586 | 1721 |
+| midweek | 1632 | 1632 | 51 | 34 | 185 | 1070 | 1159 | 1499 | 1630 |
+| kickoff | 1847 | 1847 | 56 | 11 | 76 | 1222 | 1813 | 1823 | 1836 |
+| all | 1970 | 5201 | 155 | 106 | 185 | 3426 | 3150 | 4908 | 5187 |
+
+| Time | Week | N | Archived | Incumbent | Pooled | Timed |
+|---|---:|---:|---:|---:|---:|---:|
+| waiver | 6 | 150 | 6.65643 / 5.46967 | 6.65055 / 5.46680 | 6.64994 / 5.46852 | 6.65012 / 5.46909 |
+| waiver | 7 | 175 | 6.37504 / 4.98720 | 6.41251 / 5.02252 | 6.42597 / 5.03514 | 6.43594 / 5.04254 |
+| waiver | 8 | 170 | 7.13102 / 5.35553 | 7.10978 / 5.33925 | 7.10880 / 5.33313 | 7.13630 / 5.35185 |
+| waiver | 9 | 205 | 7.07141 / 5.37224 | 7.06955 / 5.38487 | 7.05275 / 5.36461 | 7.05275 / 5.36461 |
+| waiver | 10 | 197 | 7.62413 / 5.95711 | 7.65424 / 5.98177 | 7.65785 / 5.98312 | 7.64919 / 5.97579 |
+| waiver | 11 | 192 | 6.26150 / 4.97318 | 6.26150 / 4.97318 | 6.25685 / 4.96956 | 6.25718 / 4.97187 |
+| waiver | 12 | 233 | 7.83886 / 5.73069 | 7.83886 / 5.73069 | 7.83019 / 5.72666 | 7.81310 / 5.70848 |
+| waiver | 13 | 185 | 6.87512 / 5.25173 | 6.87512 / 5.25173 | 6.87476 / 5.25018 | 6.86731 / 5.23730 |
+| waiver | 14 | 215 | 7.50303 / 5.63367 | 7.50303 / 5.63367 | 7.50113 / 5.61698 | 7.50829 / 5.61460 |
+| waiver | All | 1722 | 7.09968 / 5.43056 | 7.10401 / 5.43662 | 7.10152 / 5.43199 | 7.10176 / 5.42992 |
+| midweek | 6 | 144 | 6.63344 / 5.36965 | 6.60083 / 5.35179 | 6.58660 / 5.34479 | 6.58231 / 5.34246 |
+| midweek | 7 | 162 | 6.38793 / 4.95093 | 6.39962 / 4.96642 | 6.41006 / 4.97618 | 6.41158 / 4.98295 |
+| midweek | 8 | 155 | 6.53131 / 4.96677 | 6.50718 / 4.94194 | 6.50203 / 4.92693 | 6.51218 / 4.93710 |
+| midweek | 9 | 198 | 6.87417 / 5.27237 | 6.85570 / 5.26330 | 6.84798 / 5.24855 | 6.84798 / 5.24855 |
+| midweek | 10 | 183 | 7.88804 / 6.07175 | 7.92768 / 6.09330 | 7.93620 / 6.08899 | 7.93620 / 6.08899 |
+| midweek | 11 | 184 | 6.21825 / 4.91832 | 6.21825 / 4.91832 | 6.21254 / 4.91752 | 6.21254 / 4.91752 |
+| midweek | 12 | 208 | 7.53833 / 5.47913 | 7.53833 / 5.47913 | 7.54331 / 5.48668 | 7.54529 / 5.48418 |
+| midweek | 13 | 180 | 6.98159 / 5.21933 | 6.98159 / 5.21933 | 6.98875 / 5.22695 | 6.98044 / 5.21587 |
+| midweek | 14 | 218 | 7.36559 / 5.52477 | 7.36559 / 5.52477 | 7.36365 / 5.50609 | 7.36365 / 5.50609 |
+| midweek | All | 1632 | 6.99426 / 5.32396 | 6.99329 / 5.32288 | 6.99339 / 5.31875 | 6.99343 / 5.31864 |
+| kickoff | 6 | 193 | 6.26576 / 5.01233 | 6.25090 / 5.01187 | 6.24604 / 5.01233 | 6.24395 / 5.01264 |
+| kickoff | 7 | 190 | 6.26031 / 4.95274 | 6.24210 / 4.96136 | 6.24358 / 4.96822 | 6.25136 / 4.96992 |
+| kickoff | 8 | 186 | 6.69539 / 5.02151 | 6.67904 / 5.00906 | 6.67821 / 5.00424 | 6.67254 / 5.00250 |
+| kickoff | 9 | 205 | 6.86194 / 5.29995 | 6.86008 / 5.30515 | 6.85694 / 5.28884 | 6.85694 / 5.28884 |
+| kickoff | 10 | 201 | 7.67506 / 5.98234 | 7.68399 / 5.98680 | 7.69579 / 5.98684 | 7.69579 / 5.98684 |
+| kickoff | 11 | 186 | 6.15443 / 4.90172 | 6.15443 / 4.90172 | 6.16695 / 4.90818 | 6.16695 / 4.90818 |
+| kickoff | 12 | 247 | 7.07158 / 5.17927 | 7.07158 / 5.17927 | 7.08145 / 5.19455 | 7.07390 / 5.20076 |
+| kickoff | 13 | 207 | 6.96052 / 5.29116 | 6.96052 / 5.29116 | 6.97590 / 5.29296 | 6.95818 / 5.29359 |
+| kickoff | 14 | 232 | 7.11935 / 5.27302 | 7.11935 / 5.27302 | 7.11016 / 5.24403 | 7.11144 / 5.26763 |
+| kickoff | All | 1847 | 6.82519 / 5.21979 | 6.82132 / 5.22044 | 6.82508 / 5.21815 | 6.82214 / 5.22205 |
+| all | 6 | 198 | 6.38283 / 5.09399 | 6.36618 / 5.08733 | 6.36022 / 5.08545 | 6.35791 / 5.08440 |
+| all | 7 | 200 | 6.31142 / 4.96590 | 6.32239 / 4.98522 | 6.32978 / 4.99374 | 6.33483 / 4.99791 |
+| all | 8 | 196 | 6.85359 / 5.17553 | 6.83347 / 5.15684 | 6.83187 / 5.15173 | 6.84485 / 5.16233 |
+| all | 9 | 221 | 7.11263 / 5.46768 | 7.11828 / 5.47496 | 7.11037 / 5.45806 | 7.11037 / 5.45806 |
+| all | 10 | 216 | 7.84836 / 6.04540 | 7.86179 / 6.05394 | 7.87303 / 6.05701 | 7.87055 / 6.05635 |
+| all | 11 | 212 | 6.13931 / 4.88513 | 6.13931 / 4.88513 | 6.14313 / 4.88664 | 6.14203 / 4.88715 |
+| all | 12 | 261 | 7.42588 / 5.42256 | 7.42588 / 5.42256 | 7.42869 / 5.43272 | 7.41933 / 5.42661 |
+| all | 13 | 221 | 6.92486 / 5.25579 | 6.92486 / 5.25579 | 6.93748 / 5.25915 | 6.92295 / 5.25136 |
+| all | 14 | 245 | 7.23349 / 5.40629 | 7.23349 / 5.40629 | 7.22787 / 5.38307 | 7.23217 / 5.39473 |
+| all | All | 1970 | 6.96347 / 5.31338 | 6.96329 / 5.31457 | 6.96519 / 5.31217 | 6.96392 / 5.31329 |
+
+| Time | Comparison | Δ RMSE | Δ MAE | Better | Worse | Gate |
+|---|---:|---:|---:|---:|---:|---:|
+| waiver | pooled vs base | -0.00249 | -0.00463 | 7 | 2 | defer |
+| waiver | timed vs base | -0.00225 | -0.00670 | 6 | 3 | defer |
+| waiver | timed vs pooled | +0.00024 | -0.00207 | 3 | 5 | defer |
+| midweek | pooled vs base | +0.00010 | -0.00413 | 5 | 4 | defer |
+| midweek | timed vs base | +0.00014 | -0.00424 | 5 | 4 | defer |
+| midweek | timed vs pooled | +0.00004 | -0.00011 | 2 | 3 | defer |
+| kickoff | pooled vs base | +0.00375 | -0.00228 | 4 | 5 | defer |
+| kickoff | timed vs base | +0.00082 | +0.00161 | 5 | 4 | defer |
+| kickoff | timed vs pooled | -0.00293 | +0.00390 | 4 | 2 | defer |
+| all | pooled vs base | +0.00191 | -0.00240 | 4 | 5 | defer |
+| all | timed vs base | +0.00063 | -0.00128 | 5 | 4 | defer |
+| all | timed vs pooled | -0.00128 | +0.00112 | 5 | 3 | defer |
+
+| Week | Pooled | waiver | midweek | kickoff |
+|---|---:|---:|---:|---:|
+| 6 | 30 / 0 / 0 / 0 | 40 / 0 / 0 / 0 | 40 / 0 / 0 / 0 | 50 / 0 / 0 / 0 |
+| 7 | 30 / 10 / 0 / 0 | 40 / 0 / 0 / 0 | 50 / 0 / 0 / 0 | 30 / 20 / 0 / 0 |
+| 8 | 30 / 0 / 10 / 10 | 20 / 0 / 30 / 0 | 40 / 0 / 10 / 0 | 40 / 0 / 0 / 10 |
+| 9 | 40 / 0 / 0 / 10 | 40 / 0 / 0 / 10 | 40 / 0 / 0 / 10 | 40 / 0 / 0 / 10 |
+| 10 | 40 / 0 / 0 / 10 | 30 / 0 / 0 / 20 | 40 / 0 / 0 / 10 | 40 / 0 / 0 / 10 |
+| 11 | 30 / 10 / 0 / 10 | 20 / 10 / 0 / 20 | 30 / 10 / 0 / 10 | 30 / 10 / 0 / 10 |
+| 12 | 30 / 10 / 0 / 10 | 20 / 10 / 0 / 20 | 40 / 0 / 0 / 10 | 30 / 20 / 0 / 0 |
+| 13 | 20 / 10 / 10 / 10 | 0 / 20 / 10 / 20 | 40 / 0 / 0 / 10 | 40 / 10 / 0 / 0 |
+| 14 | 30 / 10 / 0 / 10 | 0 / 20 / 10 / 20 | 30 / 10 / 0 / 10 | 40 / 10 / 0 / 0 |
+
+| Same players | N | Incumbent | Pooled | Timed |
+|---|---:|---:|---:|---:|
+| waiver | 1494 | 7.04868 / 5.36013 | 7.04733 / 5.35416 | 7.04896 / 5.35145 |
+| midweek | 1494 | 6.98587 / 5.32818 | 6.98364 / 5.32129 | 6.98430 / 5.32181 |
+| kickoff | 1494 | 6.88620 / 5.28621 | 6.88449 / 5.28021 | 6.88237 / 5.28343 |
+
+| Time | Close pairs | Flips | Better | Worse | Ties | Points per flip | Weeks + | Weeks − |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| midweek | 1572 | 167 | 92 | 75 | 0 | +0.606 | 6 | 3 |
+| kickoff | 1572 | 290 | 159 | 129 | 2 | +1.332 | 6 | 3 |
+
+| Matched week | N | Waiver | Midweek | Kickoff |
+|---|---:|---:|---:|---:|
+| 6 | 131 | 6.70210 | 6.70313 | 6.58463 |
+| 7 | 150 | 6.36834 | 6.41468 | 6.33810 |
+| 8 | 146 | 6.51135 | 6.51227 | 6.47574 |
+| 9 | 188 | 6.80071 | 6.78229 | 6.80263 |
+| 10 | 170 | 7.79114 | 7.74952 | 7.45463 |
+| 11 | 162 | 6.35740 | 6.26684 | 6.24893 |
+| 12 | 188 | 7.83537 | 7.58188 | 7.46128 |
+| 13 | 158 | 6.99653 | 6.93281 | 6.81682 |
+| 14 | 201 | 7.47536 | 7.41114 | 7.30838 |
+
+#### Reproducing the decision-time replay
+
+Use Python 3.11 on the experiment commit with full Git history through 3ba0fb85. The script reads selected public skill log columns with Git, the league scoring settings, and public nflverse data in the local raw cache. It does not read any private consensus files. The public schedules, player stats and offensive snaps had completed games through Week 14. Weekly rosters included Week 15. Only Weeks 3–14 entered the replay. Archived predictions have their original inputs and model versions. Outcomes use retrospective public stats including corrections. This assumes preceding weeks' scores were available by the next waiver deadline. Later data revisions can change exact metrics.
+
+```bash
+.venv/bin/python scripts/grade_decision_time.py espn
+.venv/bin/python scripts/grade_decision_time.py yahoo
+.venv/bin/python -m pytest -q -p no:warnings tests/test_decision_time.py
+```
+
+Public cache SHA-256 values for this replay
+
+```text
+5352bee998978d4ab399de1c068e6414ac7e94af3fb4fbe0ad11479f281beb15  data/raw/schedules.parquet
+f2497dd2ae929e793e04ba2ce82a0d1b0b3fe3a0828445c8d001506cbac85e5c  data/raw/player_stats_2026.parquet
+69ae8ca65b2ad643ad27a24cf0af23282f131c9245dace4bf4c153e5ee97ccf0  data/raw/rosters_weekly_2026.parquet
+f559e10c90f6b133d3119f1627dddf6d88cb70b7ccc401bf514001908d7a78d9  data/raw/snap_counts_2026.parquet
+```

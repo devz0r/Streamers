@@ -1,5 +1,15 @@
 # HANDOFF: streamer
 
+## Decision-time projections, 16 December 2026
+
+Keep the existing source weights. See “Projection weights by decision time” in DECISIONS.md
+for weekly tables and reproduction commands on branch decision-time, commit 41137c76.
+A total of 10,729 eligible pregame forecasts were scored on Weeks 6–14. Neither the shared
+weights nor the deadline-specific ones cleared the rule. On matched player-weeks the
+incumbent forecast generally improved between waivers and kickoff. The same-kickoff
+close-pair analysis was exploratory. A future check should use fresh weeks and preserve
+the original scoring sheets, publication times and pregame cutoffs.
+
 ## Situational usage, 16 December 2026
 
 See “Situational usage and weekly projections” in DECISIONS.md. Code and tests are on
