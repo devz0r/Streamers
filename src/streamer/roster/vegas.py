@@ -543,6 +543,8 @@ def blend_market(snapshot: LeagueSnapshot, cfg: Config, weight: float | None = N
     locked, out, or whom the platform has ruled out are left alone. Returns
     the market weight used.
     """
+    # A failed re-blend must not reuse the last decision.
+    snapshot._qb_evidence = {}
     if weight is None:
         weight, _n = fit_market_weight(cfg)
     if sleeper_weight is None:
@@ -611,12 +613,34 @@ def backup_quarterbacks(snapshot: LeagueSnapshot, cfg: Config | None = None) -> 
     from ..teams import normalize_team
 
     share = float(((cfg or get_config()).raw.get("roster") or {}).get("backup_qb_share", BACKUP_QB_SHARE))
-    priced = {normalize_team(p.team) for p in snapshot.all_players() if p.team and p.vegas_points is not None}
+    priced = {}
+    for player in snapshot.all_players():
+        if player.team and player.vegas_points is not None:
+            priced.setdefault(normalize_team(player.team), set()).add(player.player_id)
+
+    # Keep only this pass, outside the serialized league snapshot. Capture even
+    # exemptions here: a teammate's own log row can be absent or overwritten.
+    snapshot._qb_evidence = {}
     n = 0
     for p in snapshot.all_players():
-        if (p.position != "QB" or not p.team or p.vegas_points is not None or p.status or p.locked
-                or normalize_team(p.team) not in priced or (getattr(p, "starter_call", "") or "") == "start"
-                or p.depth_order == 1 or not p.projection or p.projection <= 0):
+        if p.position != "QB" or p.locked:
+            continue
+        team = normalize_team(p.team) if p.team else None
+        sources = priced.get(team, set()) if p.team else set()
+        named = getattr(p, "starter_call", "") or ""
+        apply = bool(p.team and p.vegas_points is None and not p.status and sources
+                     and named != "start" and p.depth_order != 1 and p.projection and p.projection > 0)
+        snapshot._qb_evidence[snapshot.season, snapshot.week, p.player_id] = {
+            "qb_pre_discount": p.projection,
+            "qb_has_prop": p.vegas_points is not None,
+            "qb_team_priced": bool(sources) if p.team else None,
+            "qb_teammate_priced": bool(sources - {p.player_id}) if p.team else None,
+            "qb_depth_order": p.depth_order,
+            "qb_starter_call": named if named in ("start", "benched") else "",
+            "qb_discount_applied": apply,
+            "qb_multiplier": share if apply else 1.0,
+        }
+        if not apply:
             continue
         before = float(p.projection)
         p.projection = round(before * share, 2)
@@ -680,6 +704,7 @@ def log_projections(snapshot: LeagueSnapshot, cfg: Config) -> int:
             "status": p.status,
             "projection": p.pre_market_projection if p.pre_market_projection is not None else p.projection,
             "blended_projection": p.projection, "market_weight": p.market_weight,
+            **getattr(snapshot, "_qb_evidence", {}).get((snapshot.season, snapshot.week, p.player_id), {}),
             "consensus_weight": p.consensus_weight,
             "sleeper_projection": p.sleeper_projection, "sleeper_weight": p.sleeper_weight,
             "pre_platform_projection": (p.pre_platform_projection if p.pre_platform_projection is not None

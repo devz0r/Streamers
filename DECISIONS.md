@@ -9344,3 +9344,37 @@ Archive | 0 | 162 / 6 / 8 | 0.3460 / 0.2824 | 0.1563 / 0.1517 | 10.2190 / 10.179
 Archive without prop | — | 0 / 0 / 1 | 0.3581 / 0.4406 | 0.1469 / 0.2103 | 12.7700 / 4.4695 / 2.3957 | 12.7700 / 4.4695 / 2.3957 | 11.0300 / 11.0300
 
 **Interpretation.** All four seasons improved both role scores and point MAE for both leagues. Against the discount, pooled RMSE fell by 0.0473 ESPN and 0.0487 Yahoo. Only 2024 worsened (+0.0526 and +0.0476). Most of the practical improvement was among lower ranks. Zero offensive snaps accounted for 473/2,075 and 510/2,116 in replay versus 5/180 and 8/176 in the archive. Archived role log loss improved in both, but ESPN Brier worsened and candidate RMSE exceeded logged by 0.2993 and 0.7484 respectively. The missing-prop comparison has nine and one observations, with no starters. Collect synchronized pre-discount forecasts, teammate pricing, depth, named-starter evidence and applied discount before testing a replacement prospectively. No win, title or waiver gain was measured.
+
+## Prospective quarterback discount evidence (17 December 2026)
+
+Keep the backup rule and every projection weight unchanged. Collect evidence at the
+decision in backup_quarterbacks, after platform catch-up and before applying the
+discount. Joining a teammate's last log row later can miss a prop or introduce
+information from a different refresh.
+
+Each unlocked QB retained by the normal skill_log.parquet policy carries the
+following fields under the same logged_at as his final blended_projection.
+
+- qb_pre_discount includes all weekly blends. The existing projection is earlier.
+- qb_has_prop and qb_teammate_priced identify the QB's own line and at least one
+  distinct teammate with a market estimate, including players outside the log.
+  qb_team_priced is the rule's flag for any line on the normalized team.
+  Team pricing is unknown without a team. A zero-valued line counts.
+- qb_depth_order is nullable. qb_starter_call preserves start, benched or an
+  empty string for no call. A missing input cannot establish a bench role.
+- qb_discount_applied records the decision. qb_multiplier is the configured
+  retained share on cuts and 1 otherwise. Only cuts round to two decimals.
+
+The log keeps the latest unlocked row per player-week. Legacy rows and forecasts
+without a decision have unknown evidence. Never impute them from subsequent news.
+Check both profiles with `.venv/bin/python scripts/audit_qb_discounts.py 2026 15`
+(substitute the relevant season and week). The audit reports coverage and checks
+the exemptions and arithmetic. A missing historical schema returned no evidence in
+both profiles before deployment. The focused tests cover both profiles, legacy rows,
+overwrites, locked rows, omitted teammates and detection of a changed final number.
+
+For future grading, require a pre-kickoff timestamp, matching identity and recorded
+decision. Compare the final number with qb_pre_discount on identical cases and
+report the applied subset separately. Use the role study's outcome checks and
+report sparse groups before considering a change. This collection step provides
+no new estimate of accuracy or effect on wins.

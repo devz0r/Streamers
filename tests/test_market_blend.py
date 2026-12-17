@@ -266,3 +266,77 @@ def test_an_unpriced_quarterback_in_a_priced_game_is_a_backup(cfg):
     assert "no passing props" in backup.signals[-1]
     assert starter.projection == 17.0 and named.projection == 11.0 and first.projection == 14.0
     assert other.projection == 13.68
+
+
+def test_quarterback_evidence_is_frozen_at_the_discount_and_survives_refresh(tmp_cfg):
+    from streamer.roster.vegas import log_projections
+
+    for profile in ("espn", "yahoo"):
+        cfg = tmp_cfg.for_profile(profile)
+        snap = snapshot()
+        snap.profile = snap.platform = profile
+
+        def qb(pid, **kwargs):
+            return PlayerRow(player_id=pid, name=pid, position="QB", team=kwargs.pop("team", "LAR"),
+                             projection=10., model_projection=10., ros_value=14., **kwargs)
+
+        backup = qb("reserve", platform_projection=14., starter_call="benched", depth_order=2)
+        # This teammate contributes to pricing even though absent from the log.
+        wr = PlayerRow(player_id="line", name="Line", position="WR", team="LA",
+                       projection=None, vegas_points=0.)
+        snap.teams = []
+        snap.free_agents = [backup, wr, qb("first", depth_order=1), qb("named", starter_call="start"),
+                            qb("tag", status="QUESTIONABLE"), qb("sole", team="SEA", vegas_points=13.),
+                            qb("none", team="MIN")]
+        blend_market(snap, cfg, weight=0., sleeper_weight=0., platform_weight=.5)
+        assert (backup.projection, backup.model_projection, backup.ros_value) == (4.2, 3.5, 14.)
+        assert "qb_pre_discount" not in snap.to_json()
+        backup.depth_order, backup.starter_call, wr.vegas_points = 1, "start", None
+        before = snap.to_json()
+        assert log_projections(snap, cfg) == 6
+        assert before == snap.to_json()
+        path = cfg.results_dir / "skill_log.parquet"
+        rows = pd.read_parquet(path).set_index("player_id")
+        assert rows.logged_at.nunique() == 1
+        r = rows.loc["reserve"]
+        assert (r.projection, r.qb_pre_discount, r.blended_projection) == (10., 12., 4.2)
+        assert r.qb_team_priced and r.qb_teammate_priced and not r.qb_has_prop
+        assert r.qb_depth_order == 2 and r.qb_starter_call == "benched"
+        assert r.qb_discount_applied and r.qb_multiplier == .35
+        assert rows.qb_discount_applied.sum() == 1
+        from scripts.audit_qb_discounts import audit
+
+        assert audit(rows) == (6, 1, 0)
+        altered = rows.copy()
+        altered.loc["reserve", "blended_projection"] = 12.
+        assert audit(altered) == (6, 1, 1)
+        assert rows.loc["sole"].qb_has_prop and not rows.loc["sole"].qb_teammate_priced
+        assert not rows.loc["none"].qb_team_priced
+        assert rows.loc["named"].qb_starter_call == "start"
+        assert rows.loc["first"].qb_depth_order == 1
+        for row in rows.itertuples():
+            assert round(row.qb_pre_discount * row.qb_multiplier, 2) == row.blended_projection
+
+        backup.locked = True
+        blend_market(snap, cfg, weight=0., sleeper_weight=0.)
+        log_projections(snap, cfg)
+        again = pd.read_parquet(path).set_index("player_id")
+        assert len(again) == 6 and again.loc["reserve"].logged_at == r.logged_at
+        assert again.loc["reserve"].qb_discount_applied
+        assert not again.loc["first"].qb_team_priced
+
+
+def test_missing_quarterback_rule_evidence_stays_unknown(tmp_cfg):
+    from streamer.roster.vegas import log_projections
+
+    snap = snapshot()
+    snap.teams = []
+    snap.free_agents = [PlayerRow(player_id="a", name="A", team="SEA", position="QB", projection=8.)]
+    log_projections(snap, tmp_cfg)
+    snap.week += 1
+    blend_market(snap, tmp_cfg, weight=0., sleeper_weight=0.)
+    log_projections(snap, tmp_cfg)
+    rows = pd.read_parquet(tmp_cfg.results_dir / "skill_log.parquet").sort_values("week")
+    assert rows.iloc[0].filter(like="qb_").isna().all()
+    assert rows.iloc[1].qb_multiplier == 1 and not rows.iloc[1].qb_discount_applied
+    assert pd.isna(rows.iloc[1].qb_depth_order)
