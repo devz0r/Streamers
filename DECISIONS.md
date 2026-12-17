@@ -9293,3 +9293,54 @@ for p in espn yahoo; do
 done
 .venv/bin/python -m pytest -q -p no:warnings tests/test_tails.py tests/test_decision_time.py tests/test_disagreement.py
 ```
+
+## Quarterback starting probability (17 December 2026)
+
+**Keep weekly prices unchanged.** The experiment improves the public replay's ability to distinguish quarterback roles. It misses the archived weekly point forecasts in both leagues. Keep the existing 35% backup rule and leave receiver prices, season simulations and transaction decisions alone. The replay model estimates each quarterback separately. Its start probabilities need not sum to one across a team, so they cannot yet drive shared team scenarios.
+
+**Population and evidence.** Reuse the asymmetric-risk replay caches. For each profile take untagged quarterbacks projected for at least three points in scheduled regular-season games in weeks 5–17. The historical forecast comes from ros_backtest with closing implied totals and earlier game history. It requires a previous statistical record. Weekly rosters and injury designations lack precise as-of timestamps. Seed on 2021, then fit anew on earlier seasons for each of 2022–25. Count each player-week once within its league. The leagues share games.
+
+Use the completed nflverse schedule's team QB ID as the starting label and require positive offensive snaps for that player when graded. Other positive offensive snaps include both relief and package work. A missing box score alone cannot decide playing time. Match weekly rosters by team, week and GSIS ID and snaps by PFR ID. Require team snap and stat coverage, a roster crosswalk and schedule starter. Interpret an absent snap row as zero offensive snaps under that coverage and a missing stat line as zero points. Exclude contradictory starter or nonzero scoring evidence without snaps. Individual feed omissions remain possible. Of 2,095 ESPN and 2,136 Yahoo replay rows, 20 per league failed these checks. Rescore actuals on each league sheet.
+
+**Comparison.** Rank eligible quarterbacks by projection within team. The role baseline uses training frequencies for first versus lower rank with one added count per class. Fit multinomial logistic regression with unit inverse regularization and training-only standardization. Inputs are first rank, forecast, gap to best eligible rival (zero rival forecast if alone), whether he started the last team game, starts in the previous four team games and total previous starts this season across teams. Byes consume no starts. Score three-way natural log loss (floor 1e-9) and summed Brier. Weight the forecast by start probability and add the training mean for other appearances times their probability. Zero offensive snaps contribute zero. Grade RMSE primarily and MAE secondarily. The replay discount gives lower ranks 35% and first rank 100%. Historical props, depth and news exemptions are unavailable.
+
+**Archive sensitivity.** Use weeks 9–14 of 2026, trained through 2025. Filter on the pre-market projection, require an identified player and a logged final forecast before scheduled kickoff, and permit only rival reports logged by that observation. This cohort differs from the wider asymmetric-risk check. Use the same pre-market forecast for the candidate and discount. Here the discount applies to a QB missing props with evidence of a priced teammate by that timestamp. The last row isolates those cases. Earlier snapshots can be overwritten. Depth and news exemptions cannot be recovered. Logged is the actual blended forecast retained at the time, spanning earlier versions of pricing. The discount itself was informed by overlapping weeks. Treat this as a diagnostic. Neither proxy identifies the exact production effect.
+
+**Reproduce** from experiment commit d6efd4aa on qb-start-probability with the public raw caches (schedules, weekly rosters, snap counts and player stats for 2021–26, plus the usual replay history, injuries and opportunity data) and the skill logs at that revision. Supply fresh paths to generate projection caches or reuse trusted matching files only.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+.venv/bin/python scripts/grade_qb_roles.py espn /tmp/espn-weekly.pkl /tmp/espn-seed.pkl
+.venv/bin/python scripts/grade_qb_roles.py yahoo /tmp/yahoo-weekly.pkl /tmp/yahoo-seed.pkl
+.venv/bin/python -m pytest -q tests/test_qb_roles.py
+```
+
+#### ESPN
+
+Year | Excluded | Starts / other / zero | Loss rank / model | Brier rank / model | RMSE raw / discount / model | MAE raw / discount / model | Logged RMSE / MAE
+---|---|---|---|---|---|---|---
+2022 | 1 | 347 / 33 / 96 | 0.4631 / 0.4567 | 0.2279 / 0.2268 | 7.2082 / 6.7203 / 6.7069 | 5.9160 / 5.2048 / 4.9519 | —
+2023 | 0 | 361 / 44 / 122 | 0.4926 / 0.4156 | 0.2560 / 0.2309 | 7.4766 / 6.8073 / 6.7685 | 6.2198 / 5.2504 / 4.9740 | —
+2024 | 16 | 341 / 71 / 118 | 0.5817 / 0.4517 | 0.3034 / 0.2584 | 7.6711 / 7.0623 / 7.1149 | 6.2508 / 5.2738 / 5.0711 | —
+2025 | 3 | 360 / 45 / 137 | 0.4759 / 0.3603 | 0.2467 / 0.2042 | 7.9874 / 7.5079 / 7.3328 | 6.6704 / 5.6992 / 5.4442 | —
+Pooled | 20 | 1409 / 193 / 473 | 0.5042 / 0.4198 | 0.2592 / 0.2300 | 7.6034 / 7.0422 / 6.9949 | 6.2757 / 5.3632 / 5.1165 | —
+First | — | 1355 / 61 / 78 | 0.3793 / 0.2899 | 0.1736 / 0.1415 | 7.7883 / 7.7883 / 7.7636 | 6.2248 / 6.2248 / 6.1670 | —
+Lower | — | 54 / 132 / 395 | 0.8253 / 0.7537 | 0.4794 / 0.4576 | 7.1057 / 4.5976 / 4.4450 | 6.4067 / 3.1475 / 2.4154 | —
+Archive | 0 | 166 / 9 / 5 | 0.2110 / 0.1798 | 0.0845 / 0.0956 | 7.9249 / 7.8630 / 8.1148 | 6.3741 / 6.2658 / 6.5194 | 7.8155 / 6.2919
+Archive without prop | — | 0 / 4 / 5 | 1.0733 / 0.8993 | 0.6426 / 0.5800 | 5.5011 / 3.2754 / 3.4889 | 5.1367 / 2.9707 / 2.8788 | 4.8832 / 4.6422
+
+#### YAHOO
+
+Year | Excluded | Starts / other / zero | Loss rank / model | Brier rank / model | RMSE raw / discount / model | MAE raw / discount / model | Logged RMSE / MAE
+---|---|---|---|---|---|---|---
+2022 | 1 | 347 / 33 / 105 | 0.4732 / 0.4639 | 0.2329 / 0.2285 | 8.6817 / 8.0895 / 8.0365 | 7.1763 / 6.2752 / 5.9175 | —
+2023 | 0 | 361 / 44 / 131 | 0.4853 / 0.4091 | 0.2512 / 0.2267 | 9.0324 / 8.1681 / 8.1461 | 7.4904 / 6.2314 / 5.8926 | —
+2024 | 16 | 341 / 74 / 126 | 0.5667 / 0.4483 | 0.2966 / 0.2579 | 9.3133 / 8.6109 / 8.6585 | 7.6079 / 6.4301 / 6.1460 | —
+2025 | 3 | 360 / 46 / 148 | 0.4679 / 0.3611 | 0.2426 / 0.2049 | 9.6307 / 8.9757 / 8.8154 | 8.0615 / 6.7960 / 6.5088 | —
+Pooled | 20 | 1409 / 197 / 510 | 0.4987 / 0.4191 | 0.2564 / 0.2294 | 9.1870 / 8.4823 / 8.4336 | 7.5980 / 6.4400 / 6.1244 | —
+First | — | 1358 / 59 / 78 | 0.3746 / 0.2886 | 0.1711 / 0.1405 | 9.4795 / 9.4795 / 9.4667 | 7.6090 / 7.6090 / 7.5364 | —
+Lower | — | 51 / 138 / 432 | 0.7975 / 0.7334 | 0.4615 / 0.4434 | 8.4414 / 5.3692 / 5.1582 | 7.5715 / 3.6259 / 2.7251 | —
+Archive | 0 | 162 / 6 / 8 | 0.3460 / 0.2824 | 0.1563 / 0.1517 | 10.2190 / 10.1792 / 10.5771 | 8.3456 / 8.2984 / 8.5280 | 9.8287 / 8.0322
+Archive without prop | — | 0 / 0 / 1 | 0.3581 / 0.4406 | 0.1469 / 0.2103 | 12.7700 / 4.4695 / 2.3957 | 12.7700 / 4.4695 / 2.3957 | 11.0300 / 11.0300
+
+**Interpretation.** All four seasons improved both role scores and point MAE for both leagues. Against the discount, pooled RMSE fell by 0.0473 ESPN and 0.0487 Yahoo. Only 2024 worsened (+0.0526 and +0.0476). Most of the practical improvement was among lower ranks. Zero offensive snaps accounted for 473/2,075 and 510/2,116 in replay versus 5/180 and 8/176 in the archive. Archived role log loss improved in both, but ESPN Brier worsened and candidate RMSE exceeded logged by 0.2993 and 0.7484 respectively. The missing-prop comparison has nine and one observations, with no starters. Collect synchronized pre-discount forecasts, teammate pricing, depth, named-starter evidence and applied discount before testing a replacement prospectively. No win, title or waiver gain was measured.

@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Quarterback starting probability, 17 December 2026
+
+Keep the current backup discount. See the quarterback starting probability tables
+in DECISIONS.md and the tested qb-start-probability branch at d6efd4aa.
+The replay improved role log loss in all four years but point RMSE exceeded
+both leagues' logged forecasts in weeks 9–14 of 2026. Only nine ESPN and one
+Yahoo eligible cases had no prop with confirmed teammate pricing by log time.
+Next collect the pre-discount number, priced-team flag, depth and news exemptions
+and applied discount together at each forecast. Grade future weeks against
+the actual rule before using role probabilities for transactions or receivers.
+
 ## Asymmetric risk, 17 December 2026
 
 Keep production ranges unchanged. See “Asymmetric downside and upside risk” in DECISIONS.md
