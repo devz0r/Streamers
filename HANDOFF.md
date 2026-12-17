@@ -1,5 +1,18 @@
 # HANDOFF: streamer
 
+## Partial waiver wins and observed competition, 17 December 2026
+
+The page now pairs each target with a cut safe even if other claims miss.
+See the replay and archive tables in “Partial waiver wins and observed
+competition” in DECISIONS.md. No new fit. Both profiles log the observed
+wire at sync and freeze primary waiver odds and decisions on fresh builds.
+ESPN also checks executed additions. Yahoo only establishes roster status.
+Run `.venv/bin/python scripts/grade_waiver_competition.py` offline after
+Wednesday's refresh. Check forecast counts for Week 16 and coverage of
+actual events. Week 15 has archived observations only. Keep morning,
+next-window and transaction evidence separate. Avoid inferring lost claims
+or bidder counts from an absent record. The archive seed is already included.
+
 ## Waiver competition, 17 December 2026
 
 Keep the current interest probabilities and rolling claim order. See “Rival

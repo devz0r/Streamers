@@ -10269,3 +10269,50 @@ done
 .venv/bin/python scripts/score_competition.py "$out" replay
 .venv/bin/python -m pytest -q tests/test_competition.py
 ```
+
+## Partial waiver wins and observed competition (17 December 2026)
+
+A manager submits each claim with a particular cut. The final roster can be fine even though winning just the second claim would leave no tight end, or winning two out of three would exceed a position cap. The old display separated the two lists. Now each request shows its own cut. Try the original assignment first, then the other permutations of the priced drops. Keep the first one that passes the single-move safeguards and the roster checks after every possible subset of wins in submission order. Withhold a plan that cannot pass. Retain an alternative only if it works with every other offered choice. The first cut at each step is the default. An alternative's title estimate changes one cut with all pickups successful.
+
+### Replay check
+
+Use the rolling replay from 235c3933 with the same projection caches and four drafts per format and season. Index i runs from 201 through 204, seed 1000 × year + i, manager i modulo league size, week (3,6,9,12) indexed by i modulo 4. Use the usual pre-claim fill and rival clear until that week. At the checkpoint run TitleEngine with 1,200 screening simulations, eight candidates, two drops, same seed, five singles and PlanFinder with confirmation. Count each plan entering the pairing check, including close calls and unsuccessful confirmations before final page checks. Enumerate the product of offered cuts and all nonempty subsets of successful requests. A bad choice violates a position minimum or cap in at least one subset. The single-move checks can exclude further choices.
+
+| Year | Profile | Plans | Default bad | Any bad | Bad choices / total | Kept plans | Bad choices / total after |
+|---|---|---:|---:|---:|---:|---:|---:|
+|2022|ESPN|9|5|6|56 / 70|9|0 / 57|
+|2022|Yahoo|10|3|6|23 / 52|9|0 / 44|
+|2023|ESPN|8|4|6|30 / 58|8|0 / 47|
+|2023|Yahoo|9|8|9|58 / 59|9|0 / 48|
+|2024|ESPN|9|6|8|45 / 69|9|0 / 56|
+|2024|Yahoo|7|6|6|41 / 46|6|0 / 37|
+|2025|ESPN|7|1|2|10 / 40|7|0 / 33|
+|2025|Yahoo|8|4|5|30 / 62|8|0 / 44|
+|Total|Both|67|37|48|293 / 456|65|0 / 366|
+
+For the retained plans the ordered targets, default drop set, full-plan title odds and verdict stayed fixed. This tests feasibility in simulated drafts. It gives no estimate of titles gained or how often a manager encountered this problem. No change to the interest fit, title pricing or order rule.
+
+### Actual waiver observations
+
+Run from the repository root in Python 3.11.
+
+```sh
+.venv/bin/python scripts/archive_waiver_wire.py
+.venv/bin/python scripts/grade_waiver_competition.py
+.venv/bin/python -m pytest -q tests/test_waiver_log.py tests/test_waiver_plans.py tests/test_waivers_tonight.py tests/test_hub.py tests/test_yahoo_web.py
+```
+
+The first command seeds the wire log once from first-parent history at 57e8300b. The second works offline on results alone. For each of Weeks 8–15, take the latest sync from Tuesday midnight to before 2 a.m. Wednesday ET and first Wednesday sync from 4 a.m. to before 5 p.m. ET. The archive also requires a commit within the window. Next uses the following week's pre-clear observation. Count all positively listed waiver players, including repeated players across weeks. The old lists reached exactly 300 per week on ESPN and 100 on Yahoo, where the waiver query covered offense only. Compare neither raw volume nor rates across these different samples as a measure of league competitiveness. Live lookups now paginate and include separate Yahoo kicker and defense queries. Incomplete or repeating lists leave unconfirmed statuses unknown.
+
+| Profile | Observation | Player-weeks | Rival held | Of those originally ahead | Ours | Listed unowned | Missing |
+|---|---|---:|---:|---:|---:|---:|---:|
+|ESPN|Wednesday 8–15|2400|39|24|9|2352|0|
+|Yahoo|Wednesday 8–15|800|27|7|4|766|3|
+|ESPN|Next 8–14|2100|87|49|21|1991|1|
+|Yahoo|Next 8–14|700|68|26|11|530|91|
+
+Week 15 next is pending. These are holdings at observation. A pickup may have occurred after clearance, a claim may have been followed by a drop, and an acquisition by us can hide rival interest. No historical odds were invented. A missing listing, absent feed, later priority or our own win cannot establish that nobody competed.
+
+Live sync writes waiver_wire.parquet per profile with player IDs, anonymous team slots, status, priority order and sync time. The ESPN mTransactions2 feed supplies waiver_events.parquet for executed WAIVER and FREEAGENT additions with process dates. Retain only positive evidence, deduplicated across refreshes. Feed coverage may be partial. Yahoo has roster observations only. Neither source establishes losing requests, the number of bidders or order at execution. The order comparison uses priority at the pre-clear observation.
+
+The first live primary pricing within one hour of sync writes waiver_forecasts.parquet for every listed waiver player and additional single or plan targets. It preserves probabilities, verdict, sequence and drops. Skip cached game-day advice and offline builds. Unknown or duplicate ranks preclude the ahead comparison. Grade only positively listed waiver players at the selected pre-clear sync with odds logged before cutoff. The script separates advised targets and compares summed weekly forecasts to next-window rival holdings only where a rival owner or unowned listing is observed. Morning holdings and executed adds are separate diagnostics. No predictive change follows from these counts.
