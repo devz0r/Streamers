@@ -4,10 +4,10 @@
       "source": "Our final number",
       "players": 3466,
       "weeks": 13,
-      "pairs": 0.7580353228976654,
-      "miss": 4.286589728793999,
-      "ours_pairs": 0.7580353228976654,
-      "ours_miss": 4.286589728793999,
+      "pairs": 0.7580282526619437,
+      "miss": 4.286693594922101,
+      "ours_pairs": 0.7580282526619437,
+      "ours_miss": 4.286693594922101,
       "scope": "played"
     },
     {
@@ -16,38 +16,38 @@
       "weeks": 13,
       "pairs": 0.747168007761228,
       "miss": 4.406526407428903,
-      "ours_pairs": 0.7577236468456127,
-      "ours_miss": 4.301009866511897,
+      "ours_pairs": 0.7577165118369793,
+      "ours_miss": 4.3011143354614045,
       "scope": "played"
     },
     {
       "source": "ESPN's projection",
-      "players": 3388,
+      "players": 3386,
       "weeks": 13,
-      "pairs": 0.7513129983176066,
-      "miss": 4.4000855962219605,
-      "ours_pairs": 0.7542693317535891,
-      "ours_miss": 4.3506375442739085,
+      "pairs": 0.7511439762785079,
+      "miss": 4.402138216184288,
+      "ours_pairs": 0.7541469627981201,
+      "ours_miss": 4.35243650324867,
       "scope": "played"
     },
     {
       "source": "Betting props",
-      "players": 3514,
+      "players": 3509,
       "weeks": 13,
-      "pairs": 0.7650914393006734,
-      "miss": 4.199977233921457,
-      "ours_pairs": 0.7673469950250128,
-      "ours_miss": 4.1057712009106435,
+      "pairs": 0.7646782915792959,
+      "miss": 4.2039583927044735,
+      "ours_pairs": 0.7668771852240848,
+      "ours_miss": 4.110755200911941,
       "scope": "played"
     },
     {
       "source": "FantasyPros projections",
-      "players": 989,
+      "players": 79,
       "weeks": 4,
-      "pairs": 0.7736221375797347,
-      "miss": 3.9915470171890797,
-      "ours_pairs": 0.7703834998388656,
-      "ours_miss": 4.006885743174924,
+      "pairs": 0.8038277511961722,
+      "miss": 3.478227848101266,
+      "ours_pairs": 0.7990430622009569,
+      "ours_miss": 3.468101265822784,
       "scope": "played"
     },
     {
@@ -55,29 +55,29 @@
       "players": 2677,
       "weeks": 10,
       "pairs": 0.7543909983413278,
-      "miss": 4.198162121778109,
-      "ours_pairs": 0.7595015184459739,
-      "ours_miss": 4.156002988419873,
+      "miss": 4.198154650728427,
+      "ours_pairs": 0.7594925335585545,
+      "ours_miss": 4.156137467314157,
       "scope": "played"
     },
     {
       "source": "FantasyPros rankings",
-      "players": 983,
+      "players": 82,
       "weeks": 4,
-      "pairs": 0.7664486791833673,
+      "pairs": 0.7971698113207547,
       "miss": null,
-      "ours_pairs": 0.7685925231454354,
-      "ours_miss": 4.037273652085453,
+      "ours_pairs": 0.7877358490566038,
+      "ours_miss": 3.5781707317073166,
       "scope": "played"
     },
     {
       "source": "Our final number",
       "players": 3946,
       "weeks": 13,
-      "pairs": 0.7797116523648551,
-      "miss": 4.0195995945261025,
-      "ours_pairs": 0.7797116523648551,
-      "ours_miss": 4.0195995945261025,
+      "pairs": 0.7797058738551328,
+      "miss": 4.019690826153067,
+      "ours_pairs": 0.7797058738551328,
+      "ours_miss": 4.019690826153067,
       "scope": "all"
     },
     {
@@ -86,38 +86,38 @@
       "weeks": 13,
       "pairs": 0.7658643713582346,
       "miss": 4.182342945417096,
-      "ours_pairs": 0.7772450564179475,
-      "ours_miss": 4.071274459320289,
+      "ours_pairs": 0.7772391518708558,
+      "ours_miss": 4.071367147270855,
       "scope": "all"
     },
     {
       "source": "ESPN's projection",
-      "players": 3708,
+      "players": 3706,
       "weeks": 13,
-      "pairs": 0.7635313126740728,
-      "miss": 4.246380798274002,
-      "ours_pairs": 0.7675412680252951,
-      "ours_miss": 4.197292340884574,
+      "pairs": 0.7634008066596614,
+      "miss": 4.24817323259579,
+      "ours_pairs": 0.7674706829734763,
+      "ours_miss": 4.198853211009174,
       "scope": "all"
     },
     {
       "source": "Betting props",
-      "players": 3913,
+      "players": 3908,
       "weeks": 13,
-      "pairs": 0.7781371054988774,
-      "miss": 3.999920776897521,
-      "ours_pairs": 0.7794093662628145,
-      "ours_miss": 3.903406593406593,
+      "pairs": 0.7778153553706478,
+      "miss": 4.003239508700102,
+      "ours_pairs": 0.7790772356774178,
+      "ours_miss": 3.907622824974412,
       "scope": "all"
     },
     {
       "source": "FantasyPros projections",
-      "players": 1106,
+      "players": 91,
       "weeks": 4,
-      "pairs": 0.7819448733786288,
-      "miss": 3.811772151898734,
-      "ours_pairs": 0.7794681221693183,
-      "ours_miss": 3.8175858951175408,
+      "pairs": 0.8122605363984674,
+      "miss": 3.315384615384615,
+      "ours_pairs": 0.8084291187739464,
+      "ours_miss": 3.38010989010989,
       "scope": "all"
     },
     {
@@ -125,19 +125,19 @@
       "players": 2963,
       "weeks": 10,
       "pairs": 0.7654149775976105,
-      "miss": 4.002305096186298,
-      "ours_pairs": 0.7713369718713026,
-      "ours_miss": 3.97187310158623,
+      "miss": 4.002298346270672,
+      "ours_pairs": 0.7713293385748635,
+      "ours_miss": 3.9719946000674993,
       "scope": "all"
     },
     {
       "source": "FantasyPros rankings",
-      "players": 1098,
+      "players": 93,
       "weeks": 4,
-      "pairs": 0.7792858265241986,
+      "pairs": 0.8053435114503816,
       "miss": null,
-      "ours_pairs": 0.7798177748105094,
-      "ours_miss": 3.845837887067395,
+      "ours_pairs": 0.7977099236641222,
+      "ours_miss": 3.46989247311828,
       "scope": "all"
     },
     {
@@ -155,7 +155,7 @@
       "players": 956,
       "weeks": 13,
       "pairs": 0.5966627172195893,
-      "miss": 6.57442468619247,
+      "miss": 6.574424686192469,
       "ours_pairs": 0.6091511018875383,
       "ours_miss": 6.500523012552302,
       "scope": "starters"
@@ -165,7 +165,7 @@
       "players": 956,
       "weeks": 13,
       "pairs": 0.5999406880189798,
-      "miss": 6.57621338912134,
+      "miss": 6.576213389121339,
       "ours_pairs": 0.6091511018875383,
       "ours_miss": 6.500523012552302,
       "scope": "starters"
@@ -175,19 +175,19 @@
       "players": 911,
       "weeks": 13,
       "pairs": 0.6009878664232793,
-      "miss": 6.602414928649835,
+      "miss": 6.602414928649836,
       "ours_pairs": 0.6092188675190716,
       "ours_miss": 6.508583973655323,
       "scope": "starters"
     },
     {
       "source": "FantasyPros projections",
-      "players": 249,
+      "players": 31,
       "weeks": 4,
-      "pairs": 0.6015686274509804,
-      "miss": 6.507028112449799,
-      "ours_pairs": 0.6148409893992933,
-      "ours_miss": 6.419277108433735,
+      "pairs": 0.7735849056603774,
+      "miss": 4.213870967741936,
+      "ours_pairs": 0.7547169811320755,
+      "ours_miss": 4.236451612903227,
       "scope": "starters"
     },
     {
@@ -195,19 +195,19 @@
       "players": 719,
       "weeks": 10,
       "pairs": 0.6068580542264753,
-      "miss": 6.4749930458970795,
+      "miss": 6.474979137691238,
       "ours_pairs": 0.6108230288525462,
       "ours_miss": 6.43808066759388,
       "scope": "starters"
     },
     {
       "source": "FantasyPros rankings",
-      "players": 255,
+      "players": 35,
       "weeks": 4,
-      "pairs": 0.5980392156862745,
+      "pairs": 0.6949152542372882,
       "miss": null,
-      "ours_pairs": 0.614996114996115,
-      "ours_miss": 6.349019607843137,
+      "ours_pairs": 0.7288135593220338,
+      "ours_miss": 4.307428571428571,
       "scope": "starters"
     }
   ],
@@ -233,11 +233,11 @@
     {
       "season": 2026,
       "week": 5,
-      "players": 321,
+      "players": 320,
       "Our final number": 4.43,
       "Our model alone": 4.63,
       "ESPN's projection": 4.57,
-      "Betting props": 4.33
+      "Betting props": 4.34
     },
     {
       "season": 2026,
@@ -252,50 +252,50 @@
     {
       "season": 2026,
       "week": 7,
-      "players": 299,
+      "players": 298,
       "Our final number": 4.28,
       "Our model alone": 4.21,
       "ESPN's projection": 4.36,
-      "Betting props": 4.3,
+      "Betting props": 4.31,
       "Sleeper's projection": 4.23
     },
     {
       "season": 2026,
       "week": 8,
-      "players": 299,
+      "players": 298,
       "Our final number": 4.38,
       "Our model alone": 4.56,
-      "ESPN's projection": 4.57,
+      "ESPN's projection": 4.58,
       "Betting props": 4.35,
       "Sleeper's projection": 4.37
     },
     {
       "season": 2026,
       "week": 9,
-      "players": 324,
+      "players": 323,
       "Our final number": 4.17,
       "Our model alone": 4.18,
       "ESPN's projection": 4.24,
-      "Betting props": 4.07,
+      "Betting props": 4.08,
       "Sleeper's projection": 4.15
     },
     {
       "season": 2026,
       "week": 10,
-      "players": 305,
+      "players": 303,
       "Our final number": 4.67,
       "Our model alone": 4.95,
       "ESPN's projection": 4.64,
-      "Betting props": 4.57,
+      "Betting props": 4.59,
       "Sleeper's projection": 4.61
     },
     {
       "season": 2026,
       "week": 11,
       "players": 286,
-      "Our final number": 4.03,
+      "Our final number": 4.04,
       "Our model alone": 4.21,
-      "ESPN's projection": 4.16,
+      "ESPN's projection": 4.17,
       "Betting props": 4.0,
       "Sleeper's projection": 3.91
     },
@@ -307,7 +307,7 @@
       "Our model alone": 4.42,
       "ESPN's projection": 4.44,
       "Betting props": 4.26,
-      "FantasyPros projections": 4.05,
+      "FantasyPros projections": 4.34,
       "Sleeper's projection": 4.11
     },
     {
@@ -318,7 +318,7 @@
       "Our model alone": 4.08,
       "ESPN's projection": 4.1,
       "Betting props": 3.98,
-      "FantasyPros projections": 3.88,
+      "FantasyPros projections": 3.02,
       "Sleeper's projection": 4.03
     },
     {
@@ -329,7 +329,7 @@
       "Our model alone": 4.22,
       "ESPN's projection": 4.25,
       "Betting props": 4.15,
-      "FantasyPros projections": 4.04,
+      "FantasyPros projections": 2.84,
       "Sleeper's projection": 4.13
     },
     {
@@ -344,21 +344,11 @@
       "Sleeper's projection": 3.94
     }
   ],
-  "ros": [
-    {
-      "season": 2026,
-      "week": 12,
-      "weeks_since": 4,
-      "players": 180,
-      "ours": 0.61,
-      "consensus": 0.631,
-      "used": 0.633
-    }
-  ],
+  "ros": [],
   "season_weight": {
-    "weight": 0.41,
-    "games": 758,
-    "measured": true
+    "weight": 0.3,
+    "games": 66,
+    "measured": false
   },
   "inactive": 480
 }
