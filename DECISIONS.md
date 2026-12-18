@@ -8223,11 +8223,24 @@ A paired ESPN replay used eight leagues per season, 2,000 simulations, the same 
 
 The title score improved overall and in three seasons, but playoff calibration deteriorated overall and in three seasons. The sample is small and repeated checkpoints are not independent. Defer the candidate and retain the incumbent. The candidate passed the full test suite and a focused test of independence and stable paired draws. The cached walk-forward file at `data/backtest/dstk_walkforward.parquet` lacks the floor and ceiling fields required by this grader, so rebuild units using the command below rather than using that file.
 
-Reproduce both arms using the same weekly and unit caches, running the first command with the candidate patch applied and the second with the incumbent. Use separate output directories and compare `odds.parquet` by season. The candidate patch and outputs for this exploratory run are local workspace artifacts and are not part of the published model.
+The original diff is preserved on [archive/replacement-scoring](https://github.com/devz0r/Streamers/tree/c2fa2fc8f95d23bf392204bf554ad762d32a342a). Both recovered experiments were tested on a newer main. Each commit diff matched its original patch byte for byte. Recomputing all 80 Brier entries in these two sections from the saved paired outputs matched to six decimals. This checked scoring without regenerating the simulations. Generated data and caches remain local.
+
+For historical reproduction, use a clean, disposable full clone per experiment with the project's Python 3.11 environment installed editable and access to public nflverse inputs. Each command block checks out the historical control and applies the archived change only in that clone. Use fresh cache paths and share them between arms. Compare the two `odds.parquet` files by season and overall. The Brier score is the mean squared difference between `p_playoffs` and `made`, or between `p_title` and `won_title`.
 
 ```sh
-STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py --leagues 8 --sims 2000 --weekly /workspace/replacement-weekly.pkl --units /workspace/replacement-units.parquet --out /workspace/replacement-candidate
-STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py --leagues 8 --sims 2000 --weekly /workspace/replacement-weekly.pkl --units /workspace/replacement-units.parquet --out /workspace/replacement-baseline
+set -e
+git fetch origin archive/replacement-scoring
+git switch --detach d6d6e196
+out=$(mktemp -d)
+echo "$out"
+export STREAMER_CREDIT_FREE=1 OPENBLAS_NUM_THREADS=1
+for arm in baseline candidate; do
+    if [ "$arm" = candidate ]; then
+        git diff c2fa2fc8^ c2fa2fc8 | git apply --index
+    fi
+    .venv/bin/python scripts/grade_league_odds.py --leagues 8 --sims 2000 \
+        --weekly "$out/weekly.pkl" --units "$out/units.parquet" --out "$out/$arm"
+done
 ```
 
 ### Availability on the simulated waiver wire
@@ -8266,16 +8279,23 @@ Compare on the same replayed leagues, weekly walk-forward projections and walk-f
 
 Defer for both formats. ESPN's title Brier improved in four seasons, but playoff Brier worsened in three and by 0.000074 overall. Yahoo's playoff Brier improved in four seasons, but title Brier worsened in two and by 0.000041 overall. The separate weekly lineup odds were identical in all 5,376 replayed games. Both formats had matching checkpoints and outcomes between arms. The ESPN control reproduced the previous experiment's control byte for byte. The candidate passed the full test suite with focused tests for unowned players, locked players, known return dates, byes, and a signing shared across RB and FLEX.
 
-The experiment patch was saved outside the repo at `/workspace/wire-availability.patch`, based on `ca67804f`. Apply it locally to reproduce the experiment. Run each arm per profile using the same cache paths. The original run's ESPN cache names were `replacement-weekly.pkl` and `replacement-units.parquet`. The commands build missing caches. Compare `p_playoffs` with `made` and `p_title` with `won_title` in `odds.parquet`, and `p_win_season` with `won` in `games.parquet`, using Brier score by season and overall.
+The original diff is preserved on [archive/wire-availability](https://github.com/devz0r/Streamers/tree/9d2271ddc5b06e708bc5861926ccc66cb070f555). Use a separate disposable clone as described above. This grader runs both arms from the patched checkout because the switch defaults to off. Score playoffs and titles as above. For matchup Brier compare `p_win_season` with `won` only where the season forecast exists in `games.parquet`.
 
 ```sh
+set -e
+git fetch origin archive/wire-availability
+git switch --detach ca67804f
+git diff 9d2271dd^ 9d2271dd | git apply --index
+out=$(mktemp -d)
+echo "$out"
+export STREAMER_CREDIT_FREE=1 OPENBLAS_NUM_THREADS=1
 for profile in espn yahoo; do
-    OPENBLAS_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py \
-        --profile "$profile" --leagues 8 --sims 2000 --weekly "/workspace/wire-$profile-weekly.pkl" \
-        --units "/workspace/wire-$profile-units.parquet" --out "/workspace/wire-$profile-baseline"
-    OPENBLAS_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 .venv/bin/python scripts/grade_league_odds.py \
-        --profile "$profile" --leagues 8 --sims 2000 --weekly "/workspace/wire-$profile-weekly.pkl" \
-        --units "/workspace/wire-$profile-units.parquet" --wire-availability --out "/workspace/wire-$profile-candidate"
+    .venv/bin/python scripts/grade_league_odds.py \
+        --profile "$profile" --leagues 8 --sims 2000 --weekly "$out/$profile-weekly.pkl" \
+        --units "$out/$profile-units.parquet" --out "$out/$profile-baseline"
+    .venv/bin/python scripts/grade_league_odds.py \
+        --profile "$profile" --leagues 8 --sims 2000 --weekly "$out/$profile-weekly.pkl" \
+        --units "$out/$profile-units.parquet" --wire-availability --out "$out/$profile-candidate"
 done
 ```
 
