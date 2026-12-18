@@ -1,5 +1,22 @@
 # HANDOFF: streamer
 
+## D/ST and kicker forecast freeze, 18 December 2026
+
+See “Freezing D/ST and kicker forecasts before kickoff” in DECISIONS.md.
+Both profiles now have 832 recovered team-game grades through Week 14.
+The first Week 15 ranking and the last pregame SF–LAC picks come from
+026b39f1. Check the Week 15 update for 32 grades per position and league
+once all outcomes arrive. Expect Git evidence on Thursday, live records
+on later games and one Git ranking before the first kickoff. Verify both
+recorded and revised deadlines. Keep unit_forecasts.parquet append-only.
+The recovery script stages the historical baseline separately. Do not
+replace later live forecasts with that baseline.
+
+Still separate from this change are the unit-prop, skill and weekly
+odds log cutoff issues in the audit, and the prospective kicker bust
+tracker's incomplete-feed and stale-score cases. Keep those comparisons
+separate from the main D/ST and K grades.
+
 ## Pregame kicker bust odds, 18 December 2026
 
 The display and prospective tracker now implement the follow-up below.

@@ -107,6 +107,14 @@ score five fantasy points or fewer combined. It includes games with no kicks.
 The estimate appears on pregame builds and leaves the rankings unchanged.
 See each profile's `results` directory for the prospective `kicker_bust.md` report.
 
+**How the rankings are graded.** Each refresh saves upcoming D/ST and kicker
+forecasts. Point error uses the last forecast before each scheduled kickoff.
+Rank and top-five metrics use the last complete ranking before the week's
+first kickoff. Kicker grades count all kicks by the team, including games
+with no attempts. Historical forecasts recovered from Git are labeled on
+the page. The time-stamped archive lives in each profile's
+`results` directory as `unit_forecasts.parquet`.
+
 **It learns every week.** `streamer update` scores what it predicted, re-fits
 with the current season weighted 2x and rewrites a factor-correlation ledger
 across three windows (full history, season to date, last four weeks). Next

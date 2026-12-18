@@ -10989,3 +10989,92 @@ verified zero attempts. Report Brier and log loss (clipped at 1e-6) against
 both references on identical cases. Historical gains still need prospective
 confirmation. The two profiles share games, and forecasts for already
 started games cannot be reconstructed retrospectively.
+
+### Freezing D/ST and kicker forecasts before kickoff
+
+December 18, 2026. A refresh used to replace a whole week, including
+games that had already started. In each profile 676 of the 821 graded
+rows for Weeks 1–14 differed from the last projection committed before
+the scheduled kickoff. Git time shows when a copy existed. It cannot
+establish precisely when a forecast was calculated or displayed.
+
+**What gets graded.** Each stored rank run appends upcoming team-games
+to the profile's `unit_forecasts.parquet`. The key contains the season,
+week, game ID, teams, position and recording time. A kicker change does
+not create a second team-game. The forecast must precede both the
+scheduled kickoff at capture and the latest known scheduled kickoff.
+Missing deadlines are ineligible. The schedule uses Eastern time and
+the archive stores timezone-aware instants. Recording happens during
+the ranking run, before page deployment.
+
+`predictions.parquet` holds the latest eligible selection. Update and
+benchmark read the archive and check deadlines again. No current model
+is rerun to fill gaps. `history.parquet` stores the last pregame point
+forecast and baseline for MAE. Rank metrics and top-five results use the
+last complete, simultaneous position ranking before the first kickoff
+of the week, stored in the slate columns. If that ranking is missing,
+report only the point grades available. Live rankings can still update
+during the week. The weekly grade waits for complete results.
+
+**Recovery.** Start from fc43edd0, before the new writer. Read only
+historical public predictions on the first-parent chain. Pair them with
+the cached public nflverse 2026 regular-season schedule. The available
+schedule is a proxy for the deadlines because archived schedules were
+unavailable. Use the commit time and SHA as evidence and retain the
+original numbers, including historical top-N probabilities from before
+the separate top-N fix. Source and slate_source distinguish Git recovery
+from new time-stamped rows. Do not use those older top-N probabilities
+for a fresh calibration test.
+
+| Profile | Eligible archived rows | Distinct revisions | Selected W1–15 | Graded W1–14 |
+|---|---:|---:|---:|---:|
+| ESPN | 19,904 | 414 | 896 | 832 |
+| Yahoo | 19,780 | 412 | 896 | 832 |
+
+All 896 point estimates per profile matched the independent audit.
+Every position and week had a complete pre-week ranking. Checked its
+ranks and points against the original commit. The SF–LAC selections
+are from 026b39f1 at 7:55 p.m. ET on December 17, before the 8:15 p.m.
+kickoff. Week 15 remains open. Later live forecasts can replace only
+eligible games in the point comparison.
+
+**Outcomes.** Regrade from public play-by-play using each profile's
+scoring. Check game completion, possessions, play IDs, final scores
+and one- and three-point scoring changes. A missing play that did not
+change the score may still escape detection. Charge the kicking slot
+the team's combined score. Of 416 team-games, 380 matched the projected
+kicker, 34 had a different kicker, one split duties and one had no
+attempts. Retain those labels and the predicted identity. Previously
+12 team-games were absent and the Rams appeared twice in Week 6.
+All 405 previously graded individual lines matched their own scores.
+The public replay changed the Week 5 Jets D/ST from 16 to 18 on Yahoo.
+The reason for that historical discrepancy is unresolved. The corrected
+actuals also feed existing uses of season history, including unit season
+levels. No projection formula, training sample or coefficient changed.
+
+| Profile and position | Old N | New N | MAE old → new | Mean weekly Spearman old → new | Top five startable old → new |
+|---|---:|---:|---:|---:|---:|
+| ESPN D/ST | 416 | 416 | 5.3621 → 5.4019 | .3736 → .3501 | 62.9% → 62.9% |
+| ESPN K | 405 | 416 | 3.7555 → 3.7302 | .0562 → .0603 | 47.1% → 45.7% |
+| Yahoo D/ST | 416 | 416 | 4.2489 → 4.2767 | .3501 → .3270 | 72.9% → 72.9% |
+| Yahoo K | 405 | 416 | 3.6605 → 3.6414 | .0602 → .0551 | 51.4% → 50.0% |
+
+These changes combine timing and outcome corrections. On the 380
+same-kicker pairs alone, pregame MAE increased from 3.7955 to 3.8057
+on ESPN and 3.6891 to 3.7001 on Yahoo. No predictive gain is claimed.
+Weekly tables and season-to-date results are in the 28 reports under
+`reports/{espn,yahoo}/week_N_review.md`. The contemporaneous factor
+ledger and adjustment sections are preserved.
+
+Run with Python 3.11 in a full checkout with the public schedule and
+2026 play-by-play through Week 14 in data/raw. The recovery writes a
+separate historical snapshot. Keep subsequent live forecasts intact.
+
+```sh
+.venv/bin/python scripts/recover_unit_forecasts.py --output /tmp/unit-recovery
+.venv/bin/python -m pytest -q tests/test_unit_forecasts.py tests/test_pipeline.py tests/test_season_grade.py tests/test_dstk_consensus.py tests/test_page_design.py
+```
+
+Two independent runs agreed on all records except the grading timestamp.
+Replaying a Week 15 refresh and a Week 14 update against temporary copies
+preserved Thursday's selections and reproduced the completed grades.
