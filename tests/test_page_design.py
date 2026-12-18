@@ -73,3 +73,16 @@ def test_publishing_writes_the_home_screen_files(tmp_cfg):
         assert (tmp_cfg.docs_dir / name).stat().st_size > 0
     html = (tmp_cfg.docs_dir / "index.html").read_text()
     assert 'rel="manifest"' in html and 'rel="apple-touch-icon"' in html and '<time class="ago"' in html
+
+
+def test_unit_ranking_labels_follow_each_profile_top_cutoff(tmp_cfg):
+    from streamer.publish import _ranking_section
+
+    import pandas as pd
+
+    frame = pd.DataFrame([dict(team="SEA", display_name="Seattle", rank=1, expected_points=8.,
+                               floor=2., ceiling=14., p_top12=.5, is_home=1.)])
+    espn = _ranking_section("D/ST", frame, "DST", 1, tmp_cfg.for_profile("espn"))
+    yahoo = _ranking_section("D/ST", frame, "DST", 1, tmp_cfg.for_profile("yahoo"))
+    assert "P(top-12) 50%" in espn
+    assert "P(top-14) 50%" in yahoo

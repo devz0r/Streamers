@@ -117,14 +117,14 @@ def _print_rankings(rankings, cfg: Config, limit: int) -> None:
     print(_table(rankings.dst, [
         ("rank", "#"), ("display_name", "Defense"), ("opponent", "Opp"),
         ("expected_points", "Proj"), ("floor", "Floor"), ("ceiling", "Ceil"),
-        ("p_top12", "Top12"), ("two_week_hold", "Hold"), ("rationale", "Why"),
+        ("p_top12", f"Top{cfg.startable_rank}"), ("two_week_hold", "Hold"), ("rationale", "Why"),
     ], limit))
 
     print(f"\n=== Week {rankings.week} ({rankings.season}) — Kickers ===")
     print(_table(rankings.kicker, [
         ("rank", "#"), ("display_name", "Kicker"), ("team", "Tm"), ("opponent", "Opp"),
         ("expected_points", "Proj"), ("floor", "Floor"), ("ceiling", "Ceil"),
-        ("p_top12", "Top12"), ("two_week_hold", "Hold"), ("rationale", "Why"),
+        ("p_top12", f"Top{cfg.startable_rank}"), ("two_week_hold", "Hold"), ("rationale", "Why"),
     ], limit))
 
     from .rankings import two_week_candidates

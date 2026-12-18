@@ -497,7 +497,7 @@ def _ranking_section(
         venue = "vs" if getattr(row, "is_home", 1) == 1 else "at"
         meta = [
             f"floor {_num(getattr(row, 'floor', np.nan))}-{_num(getattr(row, 'ceiling', np.nan))}",
-            f"P(top-12) {_pct(getattr(row, 'p_top12', np.nan))}",
+            f"P(top-{cfg.startable_rank}) {_pct(getattr(row, 'p_top12', np.nan))}",
         ]
         if position == "DST":
             meta.append(f"proj allowed {_num(getattr(row, 'expected_points_allowed', np.nan), 0)}")
