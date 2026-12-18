@@ -76,6 +76,11 @@ nothing, and rivals ahead of you in waiver order take the best fill-ins.
 Absence odds rise with games already missed this season or last. See "Winning
 the championship", "Bye weeks thin the wire", "A record of missed games".
 
+**Playoffs.** The simulator advances completed winners, applies byes and
+reseeds where the league requires it. A team can have made the playoffs
+and have zero title odds after a loss. If a previous result cannot be
+verified, the Hub explains why championship odds are unavailable.
+
 **Trades** are priced in title odds for you and judged for the other side the
 way the market values players. **Waiver** drops are tried cheapest to your title
 first. See "Trades: what helps you, and what he will accept".

@@ -11177,3 +11177,27 @@ the public schedule cached and a new staging directory. Preserve live logs.
 .venv/bin/python scripts/grade_unit_props.py
 .venv/bin/python -m pytest -q tests/test_forecast_deadlines.py tests/test_odds_log.py tests/test_rec_log.py
 ```
+
+### Playoff advancement and completed games (18 December 2026)
+
+A frozen 14-game record was interpreted as one uncounted game in Week 16 and two in Week 17. That let the simulator replay Week 15 with today's rosters. In a synthetic six-team bracket the old code still gave six teams title odds in both weeks. In 1,129 of 4,000 Week 16 simulations one of two designated first-round losers won the championship.
+
+Regular-season catch-up now stops at the regular-season boundary. The championship field and first-round bye probabilities describe original qualification. The title calculation advances known winners first, then simulates only unresolved matchups, retaining the original seeds for ties and reseeding. Roster overrides, independent confirmation, per-week point values and the ordinary odds share this bracket. League replays pass only previously observed playoff games to decision callbacks. No projection coefficients changed.
+
+ESPN supplies playoffSeed through team.standing and decided winners through mMatchupScore for WINNERS_BRACKET. A complete seed list takes precedence over record, points and configured division winners. Yahoo web uses week-specific matchup links and unshaded team scores with regular-season seeding and its reseeding rule. No other game involving an eliminated team counts toward the title. A completed leg of a longer round carries forward. Current Yahoo scores require a full 32-team slate with final scores. An ESPN official winner can settle a game directly. Missing required results, mismatched pairings and prior-week snapshots on a later playoff page withhold championship pricing. A bye skips the matchup and carries no weekly win percentage on the main cards.
+
+Offline check using the two Week 15 league structures at 1f18f33d, equal synthetic player projections and synthetic results, 4,000 draws per checkpoint per league. Each finalist faced the right opponent in both team views. The fast champion calculation and full odds agreed draw by draw.
+
+| Checkpoint | Weeks simulated | Championship matchups | ESPN teams with title odds | Yahoo teams with title odds | Total probability per league |
+|---|---|---:|---:|---:|---:|
+| Week 15 | 15, 16, 17 | 2 plus 2 byes | 6 | 6 | 100% |
+| Week 16 | 16, 17 | 2 | 4 | 4 | 100% |
+| Week 17 | 17 | 1 | 2 | 2 | 100% |
+| After the final | none | 0 | 1 | 1 | 100% |
+
+The regression suite also forces different semifinal outcomes for fixed and reseeded brackets, ties under both rules, a completed final, a live score, an incomplete feed, a stale opponent and an extreme roster boost to an eliminated team. These are correctness tests. Actual Week 15 playoff results were still pending. Check the first Week 16 sync against each platform, especially Yahoo's playoff scoreboard markup. An unresolved result needs a new sync. Never reconstruct a winner from projections.
+
+```
+.venv/bin/python -m pytest -p no:warnings tests/test_playoff_advancement.py tests/test_league_replay.py tests/test_settle_week.py tests/test_yahoo_web.py tests/test_league_model.py -n 4
+timeout 900 .venv/bin/python -m pytest -q -p no:warnings -n 4
+```

@@ -1,5 +1,18 @@
 # HANDOFF: streamer
 
+## Playoff advancement, 18 December 2026
+
+See “Playoff advancement and completed games” in DECISIONS.md. The season
+engine now locks completed winners. On the first Week 16 refresh check
+the championship simulation log for four survivors per league, total 1,
+and verify both semifinal pairings against the platforms. Expect two
+survivors in Week 17 and one after the final. The bye count in the log
+is the original first-round count. Results come from each fresh sync in
+rules.playoff_results. If unavailable, check the scoreboard feed and sync
+status, then rerun refresh. Keep any missing game unresolved. Reproduce
+offline with tests/test_playoff_advancement.py. Separate follow-up work
+remains to price playoff lineup and streaming actions on the Hub.
+
 ## D/ST and kicker forecast freeze, 18 December 2026
 
 See “Freezing D/ST and kicker forecasts before kickoff” in DECISIONS.md.
