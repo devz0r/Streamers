@@ -1106,6 +1106,46 @@ def matchup_pairs(html: str, league_id: str) -> set[tuple[int, str, str]]:
     return out
 
 
+def playoff_results(html: str, league: str, week: int) -> list[dict]:
+    """Only accept scores from the requested week's matchup list.
+    Never use projections, a default 0-0, or an unscoped scoreboard.
+    """
+    from bs4 import BeautifulSoup
+
+    # The navigation can also link to matchups in other weeks. Prefer the
+    # scores and week link in the same matchup row when available.
+    soup = BeautifulSoup(html or "", "html.parser")
+    rows = [str(li) for li in soup.select("li") if li.select_one("div.Grid-h-mid")
+            and li.select_one('a[href*="/matchup?"]') and not li.find("li")]
+    out = []
+    for row in rows or [html]:
+        pairs = matchup_pairs(row, league)
+        if not pairs or any(w != week for w, _, _ in pairs):
+            continue
+        scores = league_week_scores(row, league)
+        for w, a, b in sorted(pairs):
+            if a in scores and b in scores and np.isfinite([scores[a], scores[b]]).all() and (scores[a] or scores[b]):
+                out.append(dict(week=w, teams=[a, b], scores={a: scores[a], b: scores[b]}))
+    return out
+
+
+def _postseason(get, league, week, rules, league_html):
+    reg = rules.get("regular_season_weeks")
+    if not reg or week <= reg:
+        return
+    # A cached pairing from a previous snapshot may precede a correction.
+    schedule = [row for row in rules.get("schedule", []) if row[0] <= reg]
+    schedule.extend([w, a, b] for w, a, b in sorted(matchup_pairs(league_html, league)) if w == week)
+    rules["schedule"] = schedule
+    rules["playoff_results"] = []
+    for w in range(reg + 1, week):
+        try:
+            html = get(f"/f1/{league}?matchup_week={w}&module=matchups")
+            rules["playoff_results"].extend(playoff_results(html, league, w))
+        except Exception as exc:
+            log.warning("Yahoo playoff scoreboard week %d unavailable (%s)", w, type(exc).__name__)
+
+
 def scheduled_opponent(schedule: list, week: int, my_id: str) -> str | None:
     """Your opponent this week from the league schedule ([week, a, b] rows)."""
     for row in schedule:
@@ -1330,6 +1370,7 @@ def fetch_snapshot(season: int, week: int, profile: str, pause: float = 0.6,
     opp_players = rosters.get(str(opp_id), []) if opp_id else []
 
     rules = _league_rules(get, league, week, len(standings), league_html, known or [], season)
+    _postseason(get, league, week, rules, league_html)
     if not opp_id:
         # With games on, the matchup page links every team on the scoreboard,
         # so it no longer names one opponent; the schedule still does.
@@ -1401,7 +1442,10 @@ def fetch_snapshot(season: int, week: int, profile: str, pause: float = 0.6,
     # standings on the one before for a few hours: count the finished week
     # from the league page's scoreboard (model.settle_lagging_week).
     counted = min((t.wins + t.losses + t.ties for t in snap.teams), default=0)
-    if week >= 2 and counted == week - 2:
+    if week > int(rules.get("regular_season_weeks") or 14):
+        # Only the store can verify that the entire NFL slate is final.
+        snap._current_scoreboard = playoff_results(league_html, league, week)
+    if week >= 2 and counted == week - 2 and week - 1 <= int(rules.get("regular_season_weeks") or 14):
         try:
             from .model import settle_lagging_week
 

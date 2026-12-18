@@ -188,6 +188,49 @@ def week_scores(box_scores: list[Any] | None) -> dict[str, float]:
     return out
 
 
+def playoff_results(schedule: list[dict], reg: int, length: int, week: int) -> list[dict]:
+    """ESPN matchup periods span whole rounds. A decided winner outranks
+    points (including commissioner rulings). Only bank per-week scores
+    for the completed legs of a multi-week matchup.
+    """
+    rows = []
+    for game in schedule:
+        period = int(game["matchupPeriodId"])
+        if period <= reg or game.get("playoffTierType") != "WINNERS_BRACKET":
+            continue
+        start = reg + 1 + (period - reg - 1) * length
+        end = start + length - 1
+        sides = [game.get(k) or {} for k in ("home", "away")]
+        if start > week or not all(s.get("teamId") for s in sides):
+            continue  # bye or unassigned
+        teams = [str(s["teamId"]) for s in sides]
+        winner = game.get("winner")
+        if end <= week and winner in ("HOME", "AWAY"):
+            rows.append(dict(week=end, teams=teams, winner=teams[int(winner == "AWAY")]))
+            continue
+        for w in range(start, min(week, end)):
+            scores = {t: (s.get("pointsByScoringPeriod") or {}).get(str(w)) for t, s in zip(teams, sides)}
+            rows.append(dict(week=w, teams=teams, scores=scores))
+    return rows
+
+
+def _postseason(snap, league):
+    rules = snap.rules
+    reg = rules["regular_season_weeks"]
+    if not reg or snap.week <= reg:
+        return
+    n = rules["playoff_teams"]
+    ranked = sorted((int(t.standing or 0), str(t.team_id)) for t in league.teams
+                    if 0 < int(getattr(t, "standing", 0) or 0) <= n)
+    if n and [s for s, _ in ranked] == list(range(1, n + 1)):
+        rules["playoff_seeds"] = [tid for _, tid in ranked]
+    try:
+        data = league.espn_request.league_get(params={"view": "mMatchupScore"})
+        rules["playoff_results"] = playoff_results(data["schedule"], reg, rules["playoff_round_weeks"], snap.week)
+    except Exception as exc:
+        log.warning("ESPN playoff scoreboard unavailable (%s)", type(exc).__name__)
+
+
 def settle_from_box_scores(snap, league: Any, week: int, last_week_box: list[Any] | None = None) -> bool:
     """When ESPN's standings are a week behind, count the finished week from
     its scoreboard (:func:`~streamer.league.model.settle_lagging_week`):
@@ -195,7 +238,7 @@ def settle_from_box_scores(snap, league: Any, week: int, last_week_box: list[Any
     from .model import settle_lagging_week
 
     counted = min((t.wins + t.losses + t.ties for t in snap.teams), default=0)
-    if week < 2 or counted != week - 2:
+    if week < 2 or counted != week - 2 or week - 1 > int(snap.rules.get("regular_season_weeks") or 14):
         return False
     box = last_week_box if last_week_box is not None else league.box_scores(week - 1)
     return settle_lagging_week(snap, week_scores(box), week - 1)
@@ -268,12 +311,13 @@ def build_snapshot(
         if home is not None and away is not None and _attr(home, "team_id") is not None \
                 and _attr(away, "team_id") is not None:
             a, b = sorted((str(_attr(home, "team_id")), str(_attr(away, "team_id"))))
-            week_pairs.add((int(week), a, b))
+            if a != b:
+                week_pairs.add((int(week), a, b))
         for side, lineup in ((home, _attr(bs, "home_lineup", [])), (away, _attr(bs, "away_lineup", []))):
             if side is not None and _attr(side, "team_id") is not None:
                 lineup_by_team[str(_attr(side, "team_id"))] = list(lineup or [])
-        ids = {str(_attr(home, "team_id")), str(_attr(away, "team_id"))}
-        if my_team_id and str(my_team_id) in ids and away is not None and home is not None:
+        ids = {str(t.team_id) for t in (home, away) if _attr(t, "team_id") is not None}
+        if my_team_id and str(my_team_id) in ids and len(ids) == 2:
             i_am_home = str(_attr(home, "team_id")) == str(my_team_id)
             me, opp = (home, away) if i_am_home else (away, home)
             matchup = Matchup(
@@ -340,8 +384,7 @@ def _with_week_pairs(rules: dict[str, Any], pairs: set[tuple[int, str, str]]) ->
     """Add this week's games from the box scores to the schedule. The team
     schedules ESPN returns stop at the regular season, so in the playoffs
     every view but yours had no opponent (an ESPN league-mate's team showed
-    no matchup in week 15). The season model reads only regular-season weeks
-    from the schedule, so these rows change nothing there."""
+    no matchup in week 15). These rows also cross-check the playoff bracket."""
     have = {(int(w), str(a), str(b)) for w, a, b in rules.get("schedule") or []}
     rules["schedule"] = sorted([list(p) for p in have | set(pairs)])
     return rules
@@ -400,6 +443,7 @@ def fetch_snapshot(
             log.warning("ESPN free agents for %s failed: %s", position, exc)
 
     snap = build_snapshot(league, week, profile, my_team_id, box_scores, free_agents)
+    _postseason(snap, league)
     if snap.matchup is None and my_team_id is not None:
         opp = scheduled_opponent_id(snap.rules or {}, week, str(my_team_id))
         if opp:

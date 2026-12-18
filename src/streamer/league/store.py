@@ -108,7 +108,15 @@ def apply_byes(snapshot: LeagueSnapshot, cfg: Config) -> LeagueSnapshot:
     identical regardless of what each platform does or does not expose.
     """
     games = games_frame(cfg)
-    playing = set(games[(games["season"] == snapshot.season) & (games["week"] == snapshot.week)]["team"])
+    slate = games[(games["season"] == snapshot.season) & (games["week"] == snapshot.week)]
+    playing = set(slate["team"])
+    current = getattr(snapshot, "_current_scoreboard", [])
+    if (snapshot.week > int(snapshot.rules.get("regular_season_weeks") or 14)
+            and len(playing) == 32 and "team_score" in slate and slate["team_score"].notna().all()):
+        snapshot.rules["playoff_week_complete"] = snapshot.week
+        if current:
+            snapshot.rules.setdefault("playoff_results", []).extend(current)
+            snapshot._current_scoreboard = []
     if not playing:
         return snapshot
     for player in snapshot.all_players():

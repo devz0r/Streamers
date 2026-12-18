@@ -518,6 +518,8 @@ def settle_lagging_week(snapshot: "LeagueSnapshot", scores: dict[str, float], we
     counted twice. Returns whether it was applied. DECISIONS.md, "Settling a
     finished week from the scoreboard"."""
     rules = snapshot.rules or {}
+    if int(week) > int(rules.get("regular_season_weeks") or 14):
+        return False  # playoff games never go on the regular-season record
     if rules.get("median_game"):
         return False                                   # the median game's result is not on the scoreboard
     games = [(str(a), str(b)) for w, a, b in rules.get("schedule") or [] if int(w) == int(week)]
