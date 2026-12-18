@@ -54,7 +54,8 @@ def test_missing_started_and_revised(tmp_cfg, profile):
     assert write(KICK) == (0, 1)
     player.kickoff = None
     player.actual_points = 0.
-    assert write(KICK) == (0, 1)
+    assert write(KICK) == (0, 0)  # duplicate timestamp cannot add another forecast
+    assert write(KICK + pd.Timedelta(minutes=1)) == (0, 1)
 
 
 def test_odds_use_first_game_of_target_week_and_skip_unknown(tmp_cfg):
