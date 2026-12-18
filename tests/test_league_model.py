@@ -162,6 +162,25 @@ def test_espn_build_snapshot_uses_box_scores_and_finds_matchup():
     assert snap.slots == {"QB": 1, "RB": 1} and snap.bench_size == 3
 
 
+def test_espn_playoff_week_pairs_every_box_score_so_every_view_has_an_opponent():
+    """Week 15 on ESPN: team schedules stop at the regular season, and only your
+    own box score set a matchup, so a league-mate's view had no opponent."""
+    from streamer.publish import view_as
+
+    teams = [SimpleNamespace(team_id=i, team_name=f"T{i}", owners=[], wins=7, losses=7, ties=0,
+                             points_for=1500.0, roster=[], schedule=[]) for i in (1, 2, 3, 4)]
+    boxes = [SimpleNamespace(home_team=teams[a], away_team=teams[b], home_lineup=[], away_lineup=[],
+                             home_projected=100.0, away_projected=100.0, home_score=0.0, away_score=0.0)
+             for a, b in ((0, 1), (2, 3))]
+    league = SimpleNamespace(league_id=7, year=2026, nfl_week=15, current_week=15, teams=teams,
+                             settings=SimpleNamespace(name="L", reg_season_count=14,
+                                                      position_slot_counts={"QB": 1, "BE": 3}))
+    snap = espn.build_snapshot(league, 15, "espn", "3", boxes, [])
+    assert snap.opponent.team_id == "4"
+    assert [15, "1", "2"] in snap.rules["schedule"] and [15, "3", "4"] in snap.rules["schedule"]
+    assert view_as(snap, "1").matchup.opponent_team_id == "2"
+
+
 # ---------------------------------------------------------------------------
 # Yahoo normalisation on the dict shapes the library documents
 # ---------------------------------------------------------------------------

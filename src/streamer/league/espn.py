@@ -262,8 +262,13 @@ def build_snapshot(
     # Box scores carry each side's week lineup with projections; prefer them.
     lineup_by_team: dict[str, list[Any]] = {}
     matchup: Matchup | None = None
+    week_pairs: set[tuple[int, str, str]] = set()
     for bs in box_scores or []:
         home, away = _attr(bs, "home_team"), _attr(bs, "away_team")
+        if home is not None and away is not None and _attr(home, "team_id") is not None \
+                and _attr(away, "team_id") is not None:
+            a, b = sorted((str(_attr(home, "team_id")), str(_attr(away, "team_id"))))
+            week_pairs.add((int(week), a, b))
         for side, lineup in ((home, _attr(bs, "home_lineup", [])), (away, _attr(bs, "away_lineup", []))):
             if side is not None and _attr(side, "team_id") is not None:
                 lineup_by_team[str(_attr(side, "team_id"))] = list(lineup or [])
@@ -327,8 +332,19 @@ def build_snapshot(
         matchup=matchup,
         synced_at=datetime.now(UTC).isoformat(),
         extra={"nfl_week": _attr(league, "nfl_week"), "current_week": _attr(league, "current_week")},
-        rules=league_rules(league),
+        rules=_with_week_pairs(league_rules(league), week_pairs),
     )
+
+
+def _with_week_pairs(rules: dict[str, Any], pairs: set[tuple[int, str, str]]) -> dict[str, Any]:
+    """Add this week's games from the box scores to the schedule. The team
+    schedules ESPN returns stop at the regular season, so in the playoffs
+    every view but yours had no opponent (an ESPN league-mate's team showed
+    no matchup in week 15). The season model reads only regular-season weeks
+    from the schedule, so these rows change nothing there."""
+    have = {(int(w), str(a), str(b)) for w, a, b in rules.get("schedule") or []}
+    rules["schedule"] = sorted([list(p) for p in have | set(pairs)])
+    return rules
 
 
 # ---------------------------------------------------------------------------
