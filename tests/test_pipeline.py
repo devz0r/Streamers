@@ -79,8 +79,10 @@ def test_history_round_trips_and_replaces_reruns(tmp_cfg, slate_predictions, sla
 
 
 def test_predictions_store_replaces_the_same_week(tmp_cfg, slate_predictions):
-    store_predictions(slate_predictions, tmp_cfg)
-    store_predictions(slate_predictions, tmp_cfg)
+    slate = slate_predictions.assign(game_id=slate_predictions.team)
+    schedule = slate.assign(gameday="2026-10-11", gametime="13:00", team_score=np.nan)
+    for day in (8, 9):
+        store_predictions(slate, tmp_cfg, games=schedule, now=pd.Timestamp(2026, 10, day, tz="UTC"))
     from streamer.calibrate import load_stored_predictions
 
     assert len(load_stored_predictions(tmp_cfg)) == len(slate_predictions)

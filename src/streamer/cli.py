@@ -182,13 +182,13 @@ def _rank_one(args: argparse.Namespace, cfg: Config):
             if frame is None or frame.empty:
                 continue
             keep = [c for c in (
-                "season", "week", "position", "team", "opponent", "player_id",
+                "season", "week", "game_id", "position", "team", "opponent", "player_id",
                 "player_name", "display_name", "expected_points", "floor", "ceiling",
                 "p_top12", "rank", "baseline_points", "rationale", "two_week_hold",
             ) if c in frame.columns]
             frames.append(frame[keep])
         if frames:
-            store_predictions(pd.concat(frames, ignore_index=True), cfg)
+            store_predictions(pd.concat(frames, ignore_index=True), cfg, games=rankings.context.games)
             _track_kicker_bust(cfg, rankings.kicker)
             print(f"\n  stored predictions -> {cfg.results_dir / 'predictions.parquet'}")
     return rankings
@@ -220,8 +220,9 @@ def _update_one(args: argparse.Namespace, cfg: Config) -> int:
     result = run_update(args.week, args.season, cfg, allow_network=not args.offline)
     _track_kicker_bust(cfg)
     if not result.scores:
-        print(f"No completed results to score for week {args.week} yet.")
-        print(f"  review written -> {result.report_path}")
+        print(f"No verified results paired with pregame forecasts for week {args.week}.")
+        if result.report_path:
+            print(f"  review written -> {result.report_path}")
         return 0
 
     print(f"\n=== Week {result.week} calibration ({result.season}) ===")
@@ -254,39 +255,23 @@ def cmd_benchmark(args: argparse.Namespace, cfg: Config) -> int:
 
 def _benchmark_one(args: argparse.Namespace, cfg: Config) -> int:
     from .benchmark import append_benchmark, compare_week, write_benchmark_report
-    from .calibrate import load_stored_predictions
+    from . import unit_forecasts as forecasts
     from .pipeline import build_slate
 
     season = args.season or cfg.current_season
     context = build_slate(season, args.week, cfg, weeks_ahead=1, allow_network=not args.offline)
-    actuals = {
-        "DST": context.dst_train[
-            (context.dst_train["season"] == season) & (context.dst_train["week"] == args.week)
-        ],
-        "K": context.kicker_train[
-            (context.kicker_train["season"] == season) & (context.kicker_train["week"] == args.week)
-        ],
-    }
-    if all(f.empty for f in actuals.values()):
-        print(f"Week {args.week} results are not published yet; nothing to benchmark.")
+    slate = forecasts.ranking_view(forecasts.for_week(cfg, context.games, season, args.week))
+    if slate.empty:
+        print(f"Week {args.week} has no complete pregame ranking to benchmark.")
         return 1
-
-    stored = load_stored_predictions(cfg)
-    predictions = {}
-    for position in ("DST", "K"):
-        sub = stored[
-            (stored["season"] == season)
-            & (stored["week"] == args.week)
-            & (stored["position"] == position)
-        ] if not stored.empty else pd.DataFrame()
-        if sub.empty:
-            from .calibrate import _reproject
-
-            slate = context.dst_slate if position == "DST" else context.kicker_slate
-            train = context.dst_train if position == "DST" else context.kicker_train
-            sub = _reproject(position, slate, train, season, args.week, cfg)
-        if sub is not None and not sub.empty:
-            predictions[position] = sub
+    predictions = dict(list(slate.groupby("position")))
+    try:
+        actuals = forecasts.outcomes(context.games, forecasts.public_plays(cfg, season), cfg)
+    except (ValueError, OSError, KeyError) as exc:
+        print(f"Week {args.week} results pending: {exc}")
+        return 1
+    if "K" in predictions:
+        actuals["K"] = actuals["K"].merge(predictions["K"][["team", "player_name"]], on="team")
 
     try:
         result = compare_week(args.week, predictions, actuals, season, cfg)

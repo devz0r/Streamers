@@ -70,7 +70,7 @@ def compare(history: pd.DataFrame, consensus: pd.DataFrame, startable: int) -> p
     top ``startable``, and the best five possible."""
     if history.empty or consensus.empty:
         return pd.DataFrame()
-    h = history.assign(team=history["team"].map(normalize_team))
+    h = history.assign(team=history["team"].map(normalize_team)).dropna(subset=["model_rank"])
     j = h.merge(consensus.rename(columns={"rank": "fp_rank"}), on=["season", "week", "position", "team"], how="inner")
     rows = []
     for (season, week, pos), g in j.groupby(["season", "week", "position"]):
@@ -186,7 +186,7 @@ def season_grade(cfg: Config, profile: str, season: int) -> list[str]:
     path = pcfg.results_dir / "history.parquet"
     if not path.exists():
         return [f"{profile}: no history"]
-    h = pd.read_parquet(path)
+    h = pd.read_parquet(path).dropna(subset=["model_rank"])
     h = h[(h["season"] == season) & h["position"].isin(["DST", "K"])].dropna(subset=["actual_points"])
     cons = load(pcfg)
     weeks = sorted(set(h["week"]))
@@ -208,8 +208,9 @@ def season_grade(cfg: Config, profile: str, season: int) -> list[str]:
             if len(x) < 10:
                 continue
             row = {}
-            for label, score in (("ours", x["expected_points"]), ("consensus", -x["fp_rank"]),
-                                 ("vegas", x["baseline_points"])):
+            for label, score in (("ours", x.get("slate_expected_points", x.expected_points)),
+                                 ("consensus", -x["fp_rank"]),
+                                 ("vegas", x.get("slate_baseline_points", x.baseline_points))):
                 top = x.loc[score.nlargest(5).index]
                 row[label] = (spearman(score, x["actual_points"]), float(x.loc[score.idxmax(), "actual_points"]),
                               float(top["actual_points"].mean()), float((top["actual_rank"] <= k).mean()))

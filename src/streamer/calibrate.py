@@ -22,12 +22,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import unit_forecasts as forecasts
 from .config import Config, get_config
 from .features.build import DST_FEATURES, KICKER_FEATURES
 from .features.rolling import bayesian_update
 from .models.base import spearman
 from .models.ledger import FactorLedger, append_ledger, load_ledger
-from .models.positions import BASELINE_COLUMN, DstModel, KickerModel, VegasBaseline
+from .models.positions import DstModel, KickerModel
 from .pipeline import build_slate, estimator_for
 
 log = logging.getLogger(__name__)
@@ -36,7 +37,8 @@ HISTORY_COLUMNS = (
     "season", "week", "position", "team", "opponent", "player_id", "player_name",
     "expected_points", "floor", "ceiling", "p_top12", "model_rank",
     "actual_points", "actual_rank", "baseline_points", "error", "abs_error",
-    "scored_at",
+    "scored_at", "game_id", "recorded", "kickoff", "current_kickoff", "source", "revision",
+    "starter_status", "actual_kicker", *("slate_" + c for c in forecasts.SLATE_FIELDS),
 )
 
 
@@ -64,19 +66,20 @@ def load_stored_predictions(cfg: Config | None = None) -> pd.DataFrame:
     return pd.read_parquet(path)
 
 
-def store_predictions(frame: pd.DataFrame, cfg: Config | None = None) -> None:
-    """Persist a week's rankings so ``update`` can score exactly what was published."""
+def store_predictions(frame: pd.DataFrame, cfg: Config | None = None, *, games=None, now=None) -> None:
+    """Keep the archive append-only and refresh its last eligible per-game view."""
     cfg = cfg or get_config()
-    path = predictions_path(cfg)
+    if games is None or frame.empty:
+        log.warning("No scheduled forecast rows to store")
+        return
+    picks = forecasts.record(frame, games, cfg, now)
+    if picks.empty:
+        return
     existing = load_stored_predictions(cfg)
     if not existing.empty:
-        keys = set(zip(frame["season"], frame["week"], frame["position"]))
-        mask = [
-            (s, w, p) not in keys
-            for s, w, p in zip(existing["season"], existing["week"], existing["position"])
-        ]
-        existing = existing[mask]
-    pd.concat([existing, frame], ignore_index=True).to_parquet(path, index=False)
+        current = (existing.season == picks.season.iloc[0]) & (existing.week == picks.week.iloc[0])
+        picks = pd.concat([existing[~current], picks], ignore_index=True)
+    picks.to_parquet(predictions_path(cfg), index=False)
 
 
 @dataclass
@@ -117,41 +120,59 @@ def score_week(
 ) -> tuple[WeekScore, pd.DataFrame]:
     """Join predictions to results and compute the week's calibration metrics."""
     cfg = cfg or get_config()
-    join_cols = ["team"] if position == "DST" else ["team", "player_id"]
-    actual_cols = join_cols + ["fantasy_points"]
+    join_cols = ["team"]
+    if "game_id" in predictions and "game_id" in actuals:
+        join_cols.append("game_id")
+    # Legacy callers pass individual lines. Prospective and recovered grades
+    # always pass one verified outcome for each team, including no attempts.
+    slots = "kickers" in actuals
+    if position == "K" and not slots:
+        join_cols.append("player_id")
+    actual_cols = join_cols + ["fantasy_points"] + (["actual_kicker", "kickers"] if slots else [])
+    if not predictions.team.isin(actuals.team).any():
+        raise ValueError(f"no {position} predictions could be matched to results")
     merged = predictions.merge(
         actuals[actual_cols].rename(columns={"fantasy_points": "actual_points"}),
-        on=join_cols,
-        how="inner",
+        on=join_cols, how="inner", validate="1:1",
     )
     if merged.empty:
         raise ValueError(f"no {position} predictions could be matched to results")
-
+    if slots:
+        merged["starter_status"] = np.select(
+            [merged.kickers.eq(0), merged.kickers.gt(1), merged.player_id.eq(merged.actual_kicker)],
+            ["no attempts", "split", "matched"], default="changed")
     merged["actual_rank"] = merged["actual_points"].rank(ascending=False, method="min")
-    merged["model_rank"] = merged["expected_points"].rank(ascending=False, method="first")
     merged["error"] = merged["expected_points"] - merged["actual_points"]
     merged["abs_error"] = merged["error"].abs()
-
     cutoff = cfg.startable_rank
-    top5 = merged["model_rank"] <= 5
-    if "baseline_points" in merged.columns and merged["baseline_points"].notna().any():
-        base_rank = merged["baseline_points"].rank(ascending=False, method="first")
-        baseline_mae = float((merged["baseline_points"] - merged["actual_points"]).abs().mean())
-        baseline_rc = spearman(merged["baseline_points"], merged["actual_points"])
-        baseline_top5 = float((merged.loc[base_rank <= 5, "actual_rank"] <= cutoff).mean())
-    else:
-        baseline_mae = baseline_rc = baseline_top5 = float("nan")
+    ranked = forecasts.ranking_view(merged)
+    full = len(ranked) == len(actuals) == len(merged)
+    merged["model_rank"] = np.nan
+    rank_corr = top5_hit = top5_points = baseline_rc = baseline_top5 = float("nan")
+    if full:
+        merged["model_rank"] = (ranked["rank"] if "slate_rank" in ranked else
+                                ranked.expected_points.rank(ascending=False, method="first"))
+        rank_corr = spearman(ranked.expected_points, merged.actual_points)
+        top = merged[merged.model_rank <= 5]
+        top5_hit = float(top.actual_rank.le(cutoff).mean())
+        top5_points = float(top.actual_points.mean())
+        if "baseline_points" in ranked and ranked.baseline_points.notna().all():
+            base_rank = ranked.baseline_points.rank(ascending=False, method="first")
+            baseline_rc = spearman(ranked.baseline_points, merged.actual_points)
+            baseline_top5 = float(merged.loc[base_rank <= 5, "actual_rank"].le(cutoff).mean())
+    baseline_mae = (float((merged.baseline_points - merged.actual_points).abs().mean())
+                    if "baseline_points" in merged else float("nan"))
 
     score = WeekScore(
         position=position,
         n=len(merged),
         mae=float(merged["abs_error"].mean()),
-        rank_corr=spearman(merged["expected_points"], merged["actual_points"]),
-        top5_hit_rate=float((merged.loc[top5, "actual_rank"] <= cutoff).mean()),
+        rank_corr=rank_corr,
+        top5_hit_rate=top5_hit,
         baseline_mae=baseline_mae,
         baseline_rank_corr=baseline_rc,
         baseline_top5_hit_rate=baseline_top5,
-        top5_mean_points=float(merged.loc[top5, "actual_points"].mean()),
+        top5_mean_points=top5_points,
         slate_mean_points=float(merged["actual_points"].mean()),
         misses=merged.nlargest(5, "error"),
         hits=merged.nsmallest(5, "error"),
@@ -268,7 +289,12 @@ def run_update(
     season = season or cfg.current_season
 
     context = build_slate(season, week, cfg, weeks_ahead=1, allow_network=allow_network)
-    stored = load_stored_predictions(cfg)
+    stored = forecasts.for_week(cfg, context.games, season, week)
+    try:
+        verified = forecasts.outcomes(context.games, forecasts.public_plays(cfg, season), cfg)
+    except (ValueError, OSError, KeyError) as exc:
+        log.warning("Week %s grades pending: %s", week, exc)
+        verified = {}
 
     scores: dict[str, WeekScore] = {}
     ledgers: dict[str, FactorLedger] = {}
@@ -277,32 +303,21 @@ def run_update(
 
     previous_ledger = load_ledger(cfg)
 
-    for position, slate, train, features in (
-        ("DST", context.dst_slate, context.dst_train, list(DST_FEATURES)),
-        ("K", context.kicker_slate, context.kicker_train, list(KICKER_FEATURES)),
+    for position, train, features in (
+        ("DST", context.dst_train, list(DST_FEATURES)),
+        ("K", context.kicker_train, list(KICKER_FEATURES)),
     ):
-        actuals = train[(train["season"] == season) & (train["week"] == week)]
-        if actuals.empty:
-            log.warning("week %s %s results are not published yet; nothing to score", week, position)
+        if position not in verified:
             continue
-
         predictions = _predictions_for(stored, season, week, position)
-        if predictions is None:
-            scored_from_stored = False
-            predictions = _reproject(position, slate, train, season, week, cfg)
-        if predictions is None or predictions.empty:
-            continue
-
-        try:
-            score, merged = score_week(predictions, actuals, position, cfg)
-        except ValueError as exc:
-            log.warning("%s", exc)
-            continue
-        scores[position] = score
-        merged["position"] = position
-        merged["season"] = season
-        merged["week"] = week
-        history_rows.append(merged)
+        if predictions is not None:
+            score, merged = score_week(predictions, verified[position], position, cfg)
+            scores[position] = score
+            history_rows.append(merged)
+            if merged.source.eq("git").any() or merged.slate_source.eq("git").any():
+                scored_from_stored = False
+        else:
+            log.warning("No eligible %s forecasts for week %s", position, week)
 
         # Refit inputs now include this week, so the ledger is computed as of
         # week+1 -- the state the next projection will use.
@@ -333,7 +348,8 @@ def run_update(
         team_adjustments=adjustments,
         scored_from_stored=scored_from_stored,
     )
-    result.report_path = write_week_review(result, cfg)
+    if scores or not (cfg.reports_dir / f"week_{week}_review.md").exists():
+        result.report_path = write_week_review(result, cfg)
     return result
 
 
@@ -350,62 +366,28 @@ def _predictions_for(
     return sub.copy() if not sub.empty else None
 
 
-def _reproject(
-    position: str, slate: pd.DataFrame, train: pd.DataFrame,
-    season: int, week: int, cfg: Config
-) -> pd.DataFrame | None:
-    """Rebuild what the model would have said, for weeks never published.
-
-    Training is restricted to games before the week in question, so a
-    retro-scored week is still an honest out-of-sample test.
-    """
-    target = slate[(slate["season"] == season) & (slate["week"] == week)]
-    if target.empty:
-        return None
-    history = train[
-        (train["season"] < season) | ((train["season"] == season) & (train["week"] < week))
-    ]
-    if len(history) < int(cfg.model["min_train_rows"]):
-        return None
-    model_cls = KickerModel if position == "K" else DstModel
-    try:
-        model = model_cls.fit(history, cfg, kind=estimator_for(position, cfg), current_season=season)
-        projection = model.predict(target)
-    except Exception as exc:  # noqa: BLE001
-        log.warning("could not reproject %s week %s: %s", position, week, exc)
-        return None
-    frame = projection.frame
-    baseline = VegasBaseline.fit(history, BASELINE_COLUMN[position])
-    frame["baseline_points"] = baseline.predict(target)
-    frame["position"] = position
-    return frame
-
-
-# ---------------------------------------------------------------------------
-# The weekly review
-# ---------------------------------------------------------------------------
-def write_week_review(result: UpdateResult, cfg: Config | None = None) -> Path:
+def write_week_review(result: UpdateResult, cfg: Config | None = None, *, recovered=False) -> Path:
     """Write ``reports/week_N_review.md`` in plain English."""
     cfg = cfg or get_config()
     path = cfg.reports_dir / f"week_{result.week}_review.md"
     lines: list[str] = [
         f"# Week {result.week} review ({result.season})",
         "",
-        f"_Generated {pd.Timestamp.utcnow().strftime('%Y-%m-%d %H:%M UTC')}._",
+        ("_Historical grades recovered from pregame commits._" if recovered else
+         f"_Generated {pd.Timestamp.now(tz='America/New_York').strftime('%Y-%m-%d %H:%M ET')}._"),
         "",
     ]
     if not result.scores:
-        lines += ["No results were available to score for this week yet.", ""]
+        lines += ["No verified results with eligible pregame forecasts are available.", ""]
         path.write_text("\n".join(lines))
         return path
 
     if not result.scored_from_stored:
-        lines += [
-            "> These rankings were not published before kickoff, so the model was "
-            "re-fit on games prior to this week and re-projected. It is still an "
-            "out-of-sample score, but it is a reconstruction, not a live record.",
-            "",
-        ]
+        lines += ["Some or all forecasts use Git commit times as evidence of availability. "
+                  "Exact publication times are unknown.", ""]
+    lines += ["MAE uses the last forecast before each scheduled kickoff. Ranks and top five "
+              "use one complete slate before the first kickoff. Kicker outcomes combine all "
+              "kicks by the team, including games without attempts.", ""]
 
     lines += ["## How the model did", "",
               "| Position | n | MAE | Vegas-only MAE | Rank corr | Vegas-only rank corr | "
@@ -418,8 +400,8 @@ def write_week_review(result: UpdateResult, cfg: Config | None = None) -> Path:
         lines.append(
             f"| {position} | {s.n} | {s.mae:.2f} | {_fmt(s.baseline_mae)} | "
             f"{_fmt(s.rank_corr, 3)} | {_fmt(s.baseline_rank_corr, 3)} | "
-            f"{s.top5_hit_rate:.0%} | {_pct(s.baseline_top5_hit_rate)} | "
-            f"{s.top5_mean_points:.1f} | {s.slate_mean_points:.1f} |"
+            f"{_pct(s.top5_hit_rate)} | {_pct(s.baseline_top5_hit_rate)} | "
+            f"{_fmt(s.top5_mean_points, 1)} | {s.slate_mean_points:.1f} |"
         )
     lines.append("")
 
@@ -440,8 +422,15 @@ def write_week_review(result: UpdateResult, cfg: Config | None = None) -> Path:
         lines += _miss_table(score.hits, position)
         lines.append("")
 
-    lines += _ledger_section(result)
-    lines += _adjustment_section(result)
+    if recovered and path.exists():
+        # These original sections describe the contemporaneous fit, not the grade.
+        original = path.read_text()
+        start = original.index("## Factor ledger")
+        end = original.index("## Season-to-date calibration")
+        lines += original[start:end].splitlines()
+    else:
+        lines += _ledger_section(result)
+        lines += _adjustment_section(result)
     lines += _trend_section(result, cfg)
 
     path.write_text("\n".join(lines) + "\n")
@@ -467,6 +456,8 @@ def _fmt(value: float, places: int = 2) -> str:
 
 
 def _verdict_line(score: WeekScore) -> str:
+    if np.isnan(score.top5_hit_rate):
+        return "No complete pregame ranking was available. Only point errors are graded."
     if np.isnan(score.baseline_rank_corr):
         return (
             f"Rank correlation {_fmt(score.rank_corr, 3)}, MAE {score.mae:.2f}. "
@@ -494,11 +485,10 @@ def _verdict_line(score: WeekScore) -> str:
 def _miss_table(frame: pd.DataFrame, position: str) -> list[str]:
     if frame.empty:
         return ["_none_"]
-    name_col = "team" if position == "DST" else "player_name"
     header = ["| Unit | Opp | Projected | Actual | Miss |", "|---|---|---|---|---|"]
     rows = []
     for row in frame.itertuples():
-        name = getattr(row, name_col, getattr(row, "team", "?"))
+        name = row.team
         opp = getattr(row, "opponent", "")
         rows.append(
             f"| {name} | {opp} | {row.expected_points:.1f} | "
@@ -582,7 +572,7 @@ def _trend_section(result: UpdateResult, cfg: Config) -> list[str]:
     history = result.history
     if history is None or history.empty:
         return []
-    season = history[history["season"] == result.season]
+    season = history[(history["season"] == result.season) & (history.week <= result.week)]
     if season.empty:
         return []
     lines = ["## Season-to-date calibration", "",
@@ -590,12 +580,13 @@ def _trend_section(result: UpdateResult, cfg: Config) -> list[str]:
     for position, grp in season.groupby("position"):
         weeks = grp["week"].nunique()
         mae = float(grp["abs_error"].mean())
+        ranked = grp.dropna(subset=["model_rank"])
         per_week = [
-            spearman(g["expected_points"], g["actual_points"]) for _w, g in grp.groupby("week")
+            spearman(g["slate_expected_points"], g["actual_points"]) for _w, g in ranked.groupby("week")
         ]
         top5 = [
             float((g.loc[g["model_rank"] <= 5, "actual_rank"] <= cfg.startable_rank).mean())
-            for _w, g in grp.groupby("week")
+            for _w, g in ranked.groupby("week")
         ]
         lines.append(
             f"| {position} | {weeks} | {mae:.2f} | {_mean_or_na(per_week, 3)} | "

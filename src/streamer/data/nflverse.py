@@ -141,7 +141,11 @@ def load_pbp(seasons: list[int], cfg: Config | None = None, refresh: bool = Fals
         frames.append(df)
     if not frames:
         return pd.DataFrame(columns=list(PBP_COLUMNS))
-    out = pd.concat(frames, ignore_index=True)
+    return normalize_pbp(pd.concat(frames, ignore_index=True))
+
+
+def normalize_pbp(out: pd.DataFrame) -> pd.DataFrame:
+    """Normalize public play-by-play for live builds and offline grading."""
     for col in ("posteam", "defteam", "home_team", "away_team", "td_team",
                 "fumble_recovery_1_team", "fumble_recovery_2_team",
                 "fumbled_1_team", "fumbled_2_team"):
@@ -236,7 +240,11 @@ def games_frame(cfg: Config | None = None, refresh: bool = False) -> pd.DataFram
 
     This is the spine every feature table joins onto.
     """
-    sched = load_schedules(cfg, refresh=refresh)
+    return team_games(load_schedules(cfg, refresh=refresh))
+
+
+def team_games(sched: pd.DataFrame) -> pd.DataFrame:
+    """Expand a schedule into the two team rows for each game."""
     cols = [
         "game_id", "season", "week", "game_type", "gameday", "gametime",
         "home_team", "away_team", "home_score", "away_score",

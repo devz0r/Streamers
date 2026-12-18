@@ -615,19 +615,28 @@ def _calibration_section(cfg: Config, rankings: Rankings) -> str:
         season = history
     rows = []
     for position, grp in season.groupby("position"):
-        per_week = [spearman(g["expected_points"], g["actual_points"]) for _w, g in grp.groupby("week")]
+        ranked = grp.dropna(subset=["model_rank"])
+        per_week = [spearman(g.get("slate_expected_points", g.expected_points), g.actual_points)
+                    for _w, g in ranked.groupby("week")]
         top5 = [
             float((g.loc[g["model_rank"] <= 5, "actual_rank"] <= cfg.startable_rank).mean())
-            for _w, g in grp.groupby("week")
+            for _w, g in ranked.groupby("week")
         ]
         rows.append(
             f"<tr><td>{_e(position)}</td><td>{grp['week'].nunique()}</td>"
             f"<td>{_num(grp['abs_error'].mean(), 2)}</td>"
-            f"<td>{_num(float(np.nanmean(per_week)), 3)}</td>"
-            f"<td>{_pct(float(np.nanmean(top5)))}</td></tr>"
+            f"<td>{_num(float(np.nanmean(per_week)) if per_week else np.nan, 3)}</td>"
+            f"<td>{_pct(float(np.nanmean(top5)) if top5 else np.nan)}</td></tr>"
         )
+    note = ("Point errors use each team's last forecast before kickoff. Ranks and top five "
+            "use the last complete ranking before the week began. Kicker scores include all team kicks.")
+    if "source" in season:
+        recovered = season.source.eq("git") | season.slate_source.eq("git")
+        if recovered.any():
+            note += f" {int(recovered.sum())} of {len(season)} grades use forecasts recovered from Git."
     return (
         "<h2>D/ST and K rankings, graded</h2>"
+        f'<p class="sub">{_e(note)}</p>'
         '<div class="scroll"><table><thead><tr><th>Pos</th><th>Weeks</th><th>MAE</th>'
         f"<th>Rank corr</th><th>Top-5 hit rate</th></tr></thead><tbody>{''.join(rows)}</tbody>"
         "</table></div>"
