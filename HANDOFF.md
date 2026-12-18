@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Playoff Hub, 18 December 2026
+
+Weekly lineup and streaming gains now use the verified knockout bracket,
+including game-day team views. See “Championship Hub during the playoffs”
+in DECISIONS.md and tests/test_playoff_hub.py. In each six-team league
+expect four open games' participants in Week 15, four in Week 16 and two
+in Week 17 before results settle. The first-round byes remain contenders.
+Check the playoff Hub counts and opponent pairings on rollover. A final
+prices the weekly win gain one for one. Multiweek legs have no standalone
+weekly title price. Keep regular-season stakes separate.
+
 ## Playoff advancement, 18 December 2026
 
 See “Playoff advancement and completed games” in DECISIONS.md. The season
@@ -10,8 +21,7 @@ survivors in Week 17 and one after the final. The bye count in the log
 is the original first-round count. Results come from each fresh sync in
 rules.playoff_results. If unavailable, check the scoreboard feed and sync
 status, then rerun refresh. Keep any missing game unresolved. Reproduce
-offline with tests/test_playoff_advancement.py. Separate follow-up work
-remains to price playoff lineup and streaming actions on the Hub.
+offline with tests/test_playoff_advancement.py.
 
 ## D/ST and kicker forecast freeze, 18 December 2026
 

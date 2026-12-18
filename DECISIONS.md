@@ -11201,3 +11201,28 @@ The regression suite also forces different semifinal outcomes for fixed and rese
 .venv/bin/python -m pytest -p no:warnings tests/test_playoff_advancement.py tests/test_league_replay.py tests/test_settle_week.py tests/test_yahoo_web.py tests/test_league_model.py -n 4
 timeout 900 .venv/bin/python -m pytest -q -p no:warnings -n 4
 ```
+
+### Championship Hub during the playoffs (18 December 2026)
+
+The Hub looked only at regular-season game stakes, so a lineup change, D/ST or kicker could improve an active playoff matchup and still disappear from the list. Game-day team views also rebuilt weekly recommendations without the championship stakes.
+
+For an open one-week championship matchup, advance the team on **every** draw of the season simulation. Keep the other results and future scores fixed and apply normal reseeding. A loss ends the title run. The estimated gain for a weekly move is therefore the change in calibrated weekly win probability times the share of championships won with advancement forced. This is the existing Hub approximation applied to knockout games. Selecting only draws where a team originally won would bias the estimate and could leave no draws. The calculation preserves the baseline champion array and introduces no fitted parameters. In the final the multiplier is exactly one.
+
+The primary, full, light and game-day views use the same playoff draws. Weekly prices require the matching week, team and opponent, a usable opponent lineup and an unsettled game. Byes and decided rounds can still have future roster moves. A team out of contention or already champion gets no title actions. Multiweek rounds retain aggregate season scoring but weekly P(win) alone cannot price advancing on combined points. No weekly title gain is shown for them.
+
+A stream compares units in the recommended lineup on matched draws and must clear the same swap bar as the D/ST and K table. It assumes the unit can be started and excludes drop and waiver costs. A whole pickup keeps its season price. The separate actions are alternatives and the estimates do not add together.
+
+Controlled checks in tests/test_playoff_hub.py, in percentage points. The team lost every baseline semifinal in the four-draw example and won three finals when advanced.
+
+| Move | Weekly win gain | Semifinal title gain | Final title gain |
+|---|---:|---:|---:|
+| Lineup | 5 | 3.75 | 5 |
+| D/ST | 4 | 3 | 4 |
+| K | 2 | 1.5 | 2 |
+
+Both fixed and reseeded six-team brackets matched independent forced-score win and loss checks for every team in Weeks 15–17, 300 draws per configuration. A separate test runs the lineup and streaming optimizers on a synthetic final. These checks verify pricing, without estimating actual championship lift.
+
+```
+.venv/bin/python -m pytest -p no:warnings -n 4 tests/test_hub.py tests/test_playoff_hub.py tests/test_playoff_advancement.py tests/test_season.py tests/test_unit_drift.py tests/test_team_views.py tests/test_pickups.py tests/test_streams.py tests/test_title_moves.py
+timeout 900 .venv/bin/python -m pytest -q -p no:warnings -n 4
+```
