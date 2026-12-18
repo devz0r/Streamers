@@ -12,7 +12,15 @@ recorded and revised deadlines. Keep unit_forecasts.parquet append-only.
 The recovery script stages the historical baseline separately. Do not
 replace later live forecasts with that baseline.
 
-The unit-prop, skill and weekly odds log cutoff issues remain separate.
+## Forecast log deadlines, 18 December 2026
+
+See “Kickoff deadlines for the remaining forecast logs” in DECISIONS.md.
+Keep the compact skill, unit prop and season odds views together with
+their _prior files. Weekly odds are filtered by target week before grading.
+Week 15 season checkpoints are frozen. Later refreshes may still write
+future weeks. Do not backfill Week 5 odds or the missing Yahoo prop.
+The recovery script stages the historical baseline only. Recheck the
+first Week 16 refresh for a fresh season checkpoint in each league.
 
 ## Kicker coverage and incomplete feeds, 18 December 2026
 

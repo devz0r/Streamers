@@ -11113,3 +11113,67 @@ and team. All 416 points and classifications matched per league, including
 380 matched, 34 changed, one split and one without attempts. This checks
 labels only. No historical bust probabilities were created. The probability
 fits and projection training rules are unchanged.
+
+### Kickoff deadlines for the remaining forecast logs
+
+December 18, 2026. Require a timezone-aware recording strictly before
+scheduled kickoff in Eastern time. Resolve team aliases, require a unique
+regular-season matchup and check both the stored and current deadline.
+A score (including zero), a player lock or actual points can block a write
+even earlier. A missing or ambiguous deadline cannot establish eligibility.
+Keep later games open after Thursday. Unit lines also check the opponent.
+Only the same pregame projection run may add its final season value, with
+its own timestamp. The latest eligible rows feed skill fits and grades.
+Consensus, chance-to-play and prop presence check deadlines as well.
+Older auxiliary logs without teams must predate the first game of the week.
+Private sources stay on the runner. Recommendations retain same-day runs
+and use the earlier player deadline, falling back to the first game for an
+unmatched side. Unit movement displays stop updating at game time.
+
+Season checkpoints close at the first kickoff of the snapshot week.
+Team-week and head-to-head odds close independently at the first kickoff
+of each target week. Any missing time in a supplied week blocks that weekly
+deadline. Earlier runs can still qualify after a revision. The weekly logs
+retain the original archive, including ineligible rows. Of 6,150 ESPN and
+8,568 Yahoo team-week observations, exclude 710 and 994 respectively.
+Of 990 and 1,386 matchup observations, exclude 315 and 441. These counts
+include repeated forecasts. Existing grading selects one per target and key.
+Compact public skill, unit and season logs keep superseded versions in
+sibling _prior files for later deadline checks.
+
+Recovery uses first-parent public Git history through 2009758f. For each
+existing key look up the latest copy committed before scheduled kickoff.
+Retain a later eligible timestamped forecast if available. Legacy season
+values could change independently, so keep those only with pregame Git
+evidence. Git timestamps show when a copy existed, not when it was displayed.
+The current schedule is a proxy for old deadlines. An entirely absent game
+cannot be detected from a partial schedule. Do not infer a forecast on a bye.
+The original logs remain in Git.
+
+| Profile and log | Original | No matchup | Late | Recovered late | Eligible |
+|---|---:|---:|---:|---:|---:|
+| ESPN skill | 6,852 | 604 | 39 | 39 | 6,248 |
+| Yahoo skill | 4,321 | 198 | 24 | 24 | 4,123 |
+| ESPN unit props | 285 | 0 | 2 | 2 | 285 |
+| Yahoo unit props | 284 | 0 | 3 | 2 | 283 |
+| ESPN season | 110 | 0 | 110 | 100 | 100 |
+| Yahoo season | 154 | 0 | 154 | 140 | 140 |
+
+Week 5 season forecasts and one Yahoo unit prop lack pregame evidence.
+Season checkpoints cover Weeks 6–15. Across Weeks 6–14, playoff Brier
+was .206 ESPN and .062 Yahoo versus .202 and .059 for standings alone.
+The weekly matchup grader has 15 ESPN games (.6591 log loss, .2327 Brier)
+and 21 Yahoo games (.5755, .1938). Each unit grader has 254 completed
+D/ST props and no graded kicker lines. No new effect or weight was selected.
+Automatic fits can change as their eligible samples change.
+
+Two independent recoveries agreed. Reproduce in a full checkout with
+the public schedule cached and a new staging directory. Preserve live logs.
+
+```sh
+.venv/bin/python scripts/recover_forecast_logs.py --output /tmp/forecast-recovery
+.venv/bin/python scripts/grade_forecasts.py
+.venv/bin/python scripts/grade_my_odds.py
+.venv/bin/python scripts/grade_unit_props.py
+.venv/bin/python -m pytest -q tests/test_forecast_deadlines.py tests/test_odds_log.py tests/test_rec_log.py
+```
