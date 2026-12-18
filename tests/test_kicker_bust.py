@@ -65,15 +65,16 @@ def test_no_backfill_or_post_kickoff_odds(tmp_cfg):
 
 def final():
     schedule = pd.DataFrame([dict(
-        game_id="game", home_team="SEA", away_team="LA", game_type="REG",
+        season=2026, week=15, game_id="game", home_team="SEA", away_team="LA", game_type="REG",
         gameday="2026-12-20", gametime="13:00", home_score=0, away_score=6)])
-    row = dict(season=2026, week=15, game_id="game", posteam="SEA", field_goal_attempt=0,
+    row = dict(home_team="SEA", away_team="LA", play_type="run", season=2026, week=15, game_id="game", posteam="SEA", field_goal_attempt=0,
                extra_point_attempt=0, field_goal_result=None, extra_point_result=None,
                kicker_player_id=None, kicker_player_name=None, kick_distance=36,
-               aborted_play=0, desc="play", total_home_score=0, total_away_score=6)
+               aborted_play=0, desc="play", total_home_score=0, total_away_score=0)
     fg = dict(row, posteam="LA", field_goal_attempt=1, field_goal_result="made",
               kicker_player_id="b", kicker_player_name="B.Kicker")
-    return schedule, pd.DataFrame([row, fg, dict(fg, kicker_player_id="c"), dict(row, desc="END GAME")])
+    plays = pd.DataFrame([row, fg, dict(fg, kicker_player_id="c"), dict(row, desc="END GAME")])
+    return schedule, plays.assign(qtr=[1, 2, 3, 4], play_id=range(4), total_away_score=[0, 3, 6, 6])
 
 
 def test_last_valid_forecast_no_attempt_and_split(tmp_cfg):
@@ -110,3 +111,58 @@ def test_last_valid_forecast_no_attempt_and_split(tmp_cfg):
     assert "Overall | Card | 2 | 1 | 22.00% | 50.00% | 0.328400" in path.read_text()
     saved = pd.read_parquet(path.with_name("kicker_bust_scored.parquet"))
     assert len(saved) == 2 and saved.p_bust.eq(.22).all()
+
+
+def test_coverage_identity_changes_and_retracted_feed(tmp_cfg):
+    frame, games = slate()
+    frame = frame.assign(team="LA", opponent="SEA", player_id="prior")
+    games = games.assign(team="LA")
+    stamped = kb.attach(frame, games, "espn", EARLY)
+    kb.record(stamped, tmp_cfg, EARLY)
+    kb.record(stamped.assign(player_id="replacement"), tmp_cfg, EARLY + timedelta(minutes=5))
+    schedule, plays = final()
+    plays.loc[2, "kicker_player_id"] = "b"  # same ID under different name
+    plays.loc[2, "kicker_player_name"] = "alternate"
+    sched = tmp_cfg.raw_dir / "schedules.parquet"
+    feed = tmp_cfg.raw_dir / "pbp_2026.parquet"
+    output = tmp_cfg.results_dir / "kicker_bust_scored.parquet"
+    report = tmp_cfg.results_dir / "kicker_bust.md"
+    schedule.to_parquet(sched)
+    plays.to_parquet(feed)
+    later = START + timedelta(hours=4)
+    kb.review(tmp_cfg, later)
+    assert "| 2026 W15 | 2 | 1 | 1 | 0 | 0 | 1 |" in report.read_text()
+    saved = pd.read_parquet(output)
+    assert len(saved) == 1
+    assert saved.loc[0, ["player_id", "actual_kickers", "starter", "points"]].tolist() == [
+        "replacement", "b", "changed", 6]
+    assert "Starter changed | Card | 1" in report.read_text()
+    for bad in (plays.assign(qtr=[1, 2, 3, 5]), plays.assign(play_id=1),
+                plays.assign(total_away_score=[0, 0, 6, 6]), plays.assign(field_goal_attempt=0),
+                plays.assign(kick_distance=np.nan), plays.assign(week=16),
+                plays.drop(columns="qtr"), plays.assign(total_away_score=[0, 3, 6, np.nan])):
+        bad.to_parquet(feed)
+        kb.review(tmp_cfg, later)
+        assert not output.exists()
+        assert "| 2026 W15 | 2 | 1 | 1 | 0 | 1 | 0 |" in report.read_text()
+    plays.to_parquet(feed)
+    kb.review(tmp_cfg, later)
+    assert output.exists()
+    sched.unlink()
+    kb.review(tmp_cfg, later)
+    assert not output.exists()
+    assert "1 tracked team-games lack" in report.read_text()
+
+
+def test_last_real_kick_and_transfer():
+    from streamer.pipeline import resolve_starting_kickers
+
+    _, plays = final()
+    kicks = plays.iloc[1:3].assign(play_id=[12, 14])
+    older = kicks.iloc[[0]].assign(week=14)
+    aborted = older.assign(week=15, play_id=15, aborted_play=1)
+    data = pd.concat([kicks, older, aborted], ignore_index=True)
+    assert resolve_starting_kickers(data, ["LA"]).player_id.tolist() == ["c"]
+    moved = kicks.iloc[[1]].assign(week=16, posteam="SEA")
+    result = resolve_starting_kickers(pd.concat([data, moved]), ["LA", "SEA"])
+    assert result.team.tolist() == ["SEA"]

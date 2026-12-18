@@ -127,7 +127,7 @@ def test_full_week_evidence_before_treating_missing_kicks_as_zero(tmp_cfg, monke
     row = dict(season=2026, week=15, game_id="a", posteam="SF", home_team="SF", away_team="LAC",
                total_home_score=0, total_away_score=0, field_goal_attempt=0, extra_point_attempt=0,
                field_goal_result=None, extra_point_result=None, aborted_play=0, kick_distance=35,
-               kicker_player_id=None, kicker_player_name=None, desc="play")
+               kicker_player_id=None, kicker_player_name=None, play_type="run", desc="play")
     fg = dict(row, field_goal_attempt=1, field_goal_result="made", kicker_player_id="a",
               kicker_player_name="Kicker", total_home_score=3)
     plays = pd.DataFrame([row, fg, dict(row, posteam="LAC", total_home_score=3),

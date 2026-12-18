@@ -11078,3 +11078,38 @@ separate historical snapshot. Keep subsequent live forecasts intact.
 Two independent runs agreed on all records except the grading timestamp.
 Replaying a Week 15 refresh and a Week 14 update against temporary copies
 preserved Thursday's selections and reproduced the completed grades.
+
+### Kicker coverage and incomplete feeds
+
+December 18, 2026. Count scheduled team-games for weeks with at least one
+logged bust forecast. Show missing teams, upcoming picks, started but
+unverified picks and verified outcomes. The denominator depends on the
+available regular-season schedule. A wholly unlogged week or missing
+schedule game needs a separate schedule audit. Week 15 began with 30/32
+per profile. SF and LAC kicked off before bust tracking began. Neither
+has prospective odds to recover.
+
+Use the latest real kick by season, week and play ID for starter estimates.
+Ignore aborted kicks and suppress stale assignments after a kicker moves.
+A recent attempt is a proxy, especially after an injury or emergency kick.
+All 32 Week 15 estimates matched the existing archived identities in the
+local replay. Keep the predicted ID and all distinct actual IDs in scored
+rows. Grade combined points once, including verified zero attempts.
+Report all three probability comparisons overall and by identity status.
+
+Recheck schedule, teams, deadlines and public play evidence on every
+review. Require four regulation quarters, unique plays, both possessions,
+terminal scores and end marker, identifiable attempts with usable results
+and FG distances, and scoring changes consistent with kicks. A disappearing
+feed withdraws affected grades until verified again. Remove the scored file
+when none remain. A missing nonscoring play can still escape detection.
+Weekly grading waits for the slate. Bust review can grade independent games.
+
+Run `.venv/bin/python -m pytest -q tests/test_kicker_bust.py tests/test_unit_forecasts.py tests/test_pipeline.py`.
+For the outcome check, use Weeks 1–14 of the recovered K predictions with
+kickoff renamed to bust_kickoff, the public schedule and 2026 play-by-play
+with KICK_EVIDENCE columns. Compare kicker_bust.grade to history on game ID
+and team. All 416 points and classifications matched per league, including
+380 matched, 34 changed, one split and one without attempts. This checks
+labels only. No historical bust probabilities were created. The probability
+fits and projection training rules are unchanged.

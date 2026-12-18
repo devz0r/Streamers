@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import expit
 
+from .actuals import KICK_EVIDENCE
 from .roster.locked import kickoff_utc
 
 FITS = json.loads(Path(__file__).with_suffix(".json").read_text())
@@ -94,85 +95,143 @@ def record(frame, cfg, now=None):
     return len(new)
 
 
-def grade(rows, schedule, pbp, cfg, now):
-    """Score the last forecast before both recorded and revised kickoffs.
+SCHEDULE_COLUMNS = """season week game_id game_type home_team away_team gameday gametime
+                      home_score away_score""".split()
 
-    Do not infer an outcome from an absent kicker line. Check the entire
-    game's feed first, then count all of the team's kicks, including splits.
-    """
-    from .actuals import kicker_game_lines, validated_kicks
+
+def _calendar(schedule, rows):
     from .teams import normalize_team_series
 
-    complete = schedule[schedule.game_type.eq("REG") & schedule.home_score.notna()
-                        & schedule.away_score.notna() & schedule.game_id.isin(rows.game_id)].copy()
+    if not set(SCHEDULE_COLUMNS).issubset(schedule):
+        return pd.DataFrame(columns=SCHEDULE_COLUMNS)
+    games = schedule[schedule.game_type.eq("REG")].merge(
+        rows[["season", "week"]].drop_duplicates(), on=["season", "week"])
     for side in ("home_team", "away_team"):
-        complete[side] = normalize_team_series(complete[side])
+        games[side] = normalize_team_series(games[side])
+    games = games.dropna(subset=["game_id", "home_team", "away_team"])
+    return games[~games.game_id.duplicated(keep=False) & games.home_team.ne(games.away_team)]
+
+
+def _eligible(rows, games, now):
+    """Match both teams and both deadlines before selecting a single snapshot."""
+    sides = []
+    for home, away in (("home_team", "away_team"), ("away_team", "home_team")):
+        sides.append(games.rename(columns={home: "team", away: "opponent"}))
+    calendar = pd.concat(sides, ignore_index=True)
+    calendar["current_kickoff"] = pd.to_datetime([
+        kickoff_utc(g.gameday, g.gametime) for g in calendar.itertuples()], utc=True)
+    eligible = rows.drop(columns="current_kickoff", errors="ignore").merge(
+        calendar[KEY + ["opponent", "current_kickoff"]], on=KEY + ["opponent"])
+    valid = ((eligible.recorded < eligible.current_kickoff)
+             & (eligible.recorded < eligible.bust_kickoff) & (eligible.recorded <= now))
+    return eligible[valid].sort_values("recorded").drop_duplicates(KEY, keep="last")
+
+
+def _score(eligible, games, pbp, cfg, now):
+    from .actuals import kicker_game_lines, verified_attempts
+    from .teams import normalize_team_series
+
+    if eligible.empty or not set(KICK_EVIDENCE).issubset(pbp):
+        return pd.DataFrame()
+    complete = games.dropna(subset=["home_score", "away_score"])
+    due = eligible[eligible.current_kickoff <= now]
     scored = []
-    for g in complete.itertuples():
-        kickoff = kickoff_utc(g.gameday, g.gametime)
-        if not kickoff or kickoff > now:
+    for game_id, picks in due.groupby("game_id"):
+        final = complete[complete.game_id == game_id]
+        if final.empty:
             continue
-        eligible = rows[(rows.game_id == g.game_id) & (rows.recorded < kickoff)
-                        & (rows.recorded < rows.bust_kickoff) & (rows.recorded <= now)]
-        if eligible.empty:
-            continue
-        game = pbp[pbp.game_id == g.game_id].copy()
-        game["posteam"] = normalize_team_series(game.posteam)
-        if not {g.home_team, g.away_team}.issubset(set(game.posteam)):
-            continue
-        if any(game[c].dropna().empty for c in ("field_goal_attempt", "extra_point_attempt")):
-            continue
+        game = pbp[pbp.game_id == game_id].copy()
+        for col in ("home_team", "away_team", "posteam"):
+            game[col] = normalize_team_series(game[col])
         try:
-            attempts = validated_kicks(game, complete.loc[[g.Index]])
+            attempts = verified_attempts(game, final)
         except ValueError:
             continue
         lines = kicker_game_lines(attempts, cfg)
-        for r in eligible.sort_values("recorded").drop_duplicates(KEY, keep="last").itertuples():
-            if r.team not in (g.home_team, g.away_team):
-                continue
+        for r in picks.itertuples(index=False):
             team = lines[lines.team == r.team]
+            ids = sorted(team.player_id.astype(str).unique())
             points = team.fantasy_points.sum()
-            status = ("no attempts" if team.empty else "split" if len(team) > 1
-                      else "matched" if team.player_id.iloc[0] == r.player_id else "changed")
+            status = ("no attempts" if not ids else "split" if len(ids) > 1
+                      else "matched" if ids[0] == r.player_id else "changed")
             scored.append({**r._asdict(), "points": points, "bust": int(points <= 5),
-                           "starter": status})
+                           "starter": status, "actual_kickers": ",".join(ids)})
     return pd.DataFrame(scored)
 
 
+def grade(rows, schedule, pbp, cfg, now):
+    """Grade team outcomes independently so an incomplete game blocks only its own sides."""
+    games = _calendar(schedule, rows)
+    return _score(_eligible(rows, games, now), games, pbp, cfg, now)
+
+
+def _read_cache(path, columns):
+    try:
+        return pd.read_parquet(path, columns=columns)
+    except (OSError, ValueError, KeyError):
+        return pd.DataFrame(columns=columns)
+
+
 def review(cfg, now=None):
-    """Recompute prospective scores from public local caches on each refresh."""
+    """Recompute both outputs, including when previously graded evidence disappears."""
     now = now or datetime.now(UTC)
     path = cfg.results_dir / "kicker_bust.parquet"
+    output = path.with_name("kicker_bust_scored.parquet")
     if not path.exists():
+        output.unlink(missing_ok=True)
+        path.with_suffix(".md").unlink(missing_ok=True)
         return
     rows = pd.read_parquet(path)
-    schedule = pd.read_parquet(cfg.raw_dir / "schedules.parquet")
+    schedule = _read_cache(cfg.raw_dir / "schedules.parquet", SCHEDULE_COLUMNS)
+    games = _calendar(schedule, rows)
+    eligible = _eligible(rows, games, now)
+    due = eligible[eligible.current_kickoff <= now]
     results = []
-    cols = """season week game_id posteam field_goal_attempt extra_point_attempt
-              field_goal_result extra_point_result kicker_player_id kicker_player_name
-              kick_distance aborted_play desc total_home_score total_away_score""".split()
-    for year, group in rows.groupby("season"):
-        pbp_path = cfg.raw_dir / f"pbp_{int(year)}.parquet"
-        if pbp_path.exists() and (group.bust_kickoff <= now).any():
-            pbp = pd.read_parquet(pbp_path, columns=cols)
-            results.append(grade(group, schedule, pbp, cfg, now))
+    for year, group in due.groupby("season"):
+        pbp = _read_cache(cfg.raw_dir / f"pbp_{int(year)}.parquet", KICK_EVIDENCE)
+        result = _score(group, games, pbp, cfg, now)
+        if not result.empty:
+            results.append(result)
     scored = pd.concat(results, ignore_index=True) if results else pd.DataFrame()
     n = len(rows.drop_duplicates(KEY))
     report = [f"# {cfg.profile.upper()} kicking bust forecasts", "",
               "A bust means five or fewer fantasy points from all kickers on the team.",
               "Each team-game uses its last forecast before kickoff. Lower scores are better.",
-              "", f"{n} team-games tracked, {len(scored)} verified, {n-len(scored)} pending or unverified."]
-    if not scored.empty:
+              "", f"{n} team-games tracked, {len(scored)} verified, {n-len(scored)} pending or unverified.",
+              "", "Coverage for weeks with logged forecasts. Missing includes games before tracking began.",
+              "", "| Week | Scheduled sides | Eligible | Missing | Upcoming | Started, unverified | Verified |",
+              "|---|---:|---:|---:|---:|---:|---:|"]
+    for year, week in rows.groupby(["season", "week"]).groups:
+        def count(frame):
+            return 0 if frame.empty else int(((frame.season == year) & (frame.week == week)).sum())
+
+        total = 2 * count(games)
+        valid, started, verified = count(eligible), count(due), count(scored)
+        report.append(f"| {year} W{week} | {total or 'N/A'} | {valid} | "
+                      f"{total-valid if total else 'N/A'} | {valid-started} | "
+                      f"{started-verified} | {verified} |")
+    covered = set(zip(eligible.game_id, eligible.team))
+    missing = sorted(f"{g.game_id} ({team})" for g in games.itertuples()
+                     for team in (g.home_team, g.away_team)
+                     if (g.game_id, team) not in covered)
+    if missing:
+        report += ["", "Missing team forecasts — " + ", ".join(missing)]
+    report += ["", f"{n-len(eligible)} tracked team-games lack a valid schedule match or pregame forecast."]
+    if scored.empty:
+        output.unlink(missing_ok=True)
+    else:
         counts = scored.starter.value_counts()
         scored[KEY + ["recorded", "version", "bust_fit", "p_bust", "p_bust_mean", "p_bust_bands",
-                      "starter", "points", "bust"]].to_parquet(
-            path.with_name("kicker_bust_scored.parquet"), index=False)
+                      "player_id", "actual_kickers", "starter", "points", "bust"]].to_parquet(
+            output, index=False)
         report += ["", ", ".join(f"{name} {counts.get(name, 0)}" for name in
                                  ("matched", "changed", "split", "no attempts")),
                    "", "| Period | Forecast | N | Busts | Predicted | Observed | Brier | Log loss |",
                    "|---|---|---:|---:|---:|---:|---:|---:|"]
         groups = [(f"{y} W{w}", d) for (y, w), d in scored.groupby(["season", "week"])]
-        for period, group in [*groups, ("Overall", scored)]:
+        groups.append(("Overall", scored))
+        groups.extend((f"Starter {status}", data) for status, data in scored.groupby("starter"))
+        for period, group in groups:
             y = group.bust
             for label, col in [("Card", "p_bust"), ("Mean only", "p_bust_mean"),
                                ("Residual bands", "p_bust_bands")]:

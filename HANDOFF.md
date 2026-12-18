@@ -12,10 +12,16 @@ recorded and revised deadlines. Keep unit_forecasts.parquet append-only.
 The recovery script stages the historical baseline separately. Do not
 replace later live forecasts with that baseline.
 
-Still separate from this change are the unit-prop, skill and weekly
-odds log cutoff issues in the audit, and the prospective kicker bust
-tracker's incomplete-feed and stale-score cases. Keep those comparisons
-separate from the main D/ST and K grades.
+The unit-prop, skill and weekly odds log cutoff issues remain separate.
+
+## Kicker coverage and incomplete feeds, 18 December 2026
+
+The bust tracker now shares play checks with weekly grading. Inspect the
+coverage table and starter groups after each refresh. Week 15 starts with
+30 eligible sides per profile. SF and LAC predate bust tracking. Do not
+backfill them. Incomplete games wait for refreshed public data. When none
+can be verified, expect no scored parquet. A later review rebuilds it from
+the retained forecasts. See DECISIONS.md for the replay and limits.
 
 ## Pregame kicker bust odds, 18 December 2026
 

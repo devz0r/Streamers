@@ -66,18 +66,14 @@ def resolve_starting_kickers(
     ]
     if kicks.empty:
         return pd.DataFrame(columns=["team", "player_id", "player_name"])
-    # One time key: the latest season and the latest week taken separately
-    # let a kicker gone since 2025 week 18 outrank this season's week-14
-    # kicker (Baltimore, Kansas City, Miami and the Rams, 2026 week 15).
-    kicks = kicks.assign(_when=kicks["season"].astype(int) * 100 + kicks["week"].astype(int))
-    latest = (
-        kicks.groupby(["posteam", "kicker_player_id", "kicker_player_name"], dropna=False)
-        .agg(last=("_when", "max"), kicks=("play_id", "count"))
-        .reset_index()
-        .sort_values(["posteam", "last", "kicks"])
-        .groupby("posteam")
-        .tail(1)
-    )
+    # In a split game use the last real attempt, not career volume.
+    # A later kick elsewhere rules out reusing the same player on two teams.
+    if "aborted_play" in kicks:
+        kicks = kicks[~kicks.aborted_play.eq(1).fillna(False)]
+    latest = (kicks.dropna(subset=["posteam", "play_id"])
+              .sort_values(["season", "week", "play_id"])
+              .drop_duplicates("posteam", keep="last")
+              .drop_duplicates("kicker_player_id", keep="last"))
     out = latest.rename(
         columns={"posteam": "team", "kicker_player_id": "player_id",
                  "kicker_player_name": "player_name"}

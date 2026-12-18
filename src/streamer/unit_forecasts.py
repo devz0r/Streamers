@@ -128,7 +128,7 @@ def public_plays(cfg, year):
 
 def outcomes(games, plays, cfg):
     """Require a complete slate before updating the week and its rank metrics."""
-    from .actuals import dst_game_lines, kicker_game_lines, validated_kicks
+    from .actuals import dst_game_lines, kicker_game_lines, verified_attempts
 
     if (games.empty or games[["team_score", "opp_score"]].isna().any().any()
             or games.duplicated(["season", "week", "team"]).any()
@@ -136,22 +136,7 @@ def outcomes(games, plays, cfg):
         raise ValueError("Incomplete or ambiguous schedule")
     g = games.drop_duplicates("game_id")
     pbp = plays[plays.game_id.isin(g.game_id)].copy()
-    if (pbp.empty or pbp.duplicated(["game_id", "play_id"]).any()
-            or pbp.groupby("game_id")[["field_goal_attempt", "extra_point_attempt"]].count().eq(0).any().any()
-            or not pbp.groupby("game_id").qtr.nunique().ge(4).all()
-            or not pd.MultiIndex.from_frame(games[["game_id", "team"]]).isin(
-                pd.MultiIndex.from_frame(pbp[["game_id", "posteam"]])).all()):
-        raise ValueError("Incomplete or duplicate plays")
-    attempts = validated_kicks(pbp, g)
-    # A missing scoring play can leave the final score and end marker intact.
-    for side in ("home", "away"):
-        score = pbp[f"total_{side}_score"]
-        changes = score - score.groupby(pbp.game_id).shift(fill_value=0)
-        own = pbp.posteam.eq(pbp[f"{side}_team"])
-        for kind, result, points in [("field_goal", "made", 3), ("extra_point", "good", 1)]:
-            made = own & pbp[f"{kind}_attempt"].eq(1) & pbp[f"{kind}_result"].eq(result)
-            if (changes.eq(points) != made.fillna(False)).any():
-                raise ValueError("Scoring changes disagree with kicking plays")
+    attempts = verified_attempts(pbp, g)
     lines = kicker_game_lines(attempts, cfg)
     totals = lines.groupby(["game_id", "team"]).agg(
         fantasy_points=("fantasy_points", "sum"), kickers=("player_id", "nunique"),

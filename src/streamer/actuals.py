@@ -41,8 +41,8 @@ YARDAGE_PLAY_TYPES = ("pass", "run")
 # ---------------------------------------------------------------------------
 def validated_kicks(pbp, games):
     """Fail closed on a missing game, unfinished feed or unassigned attempt."""
-    end = pbp.groupby("game_id").last().reindex(games.game_id)
-    if not end["desc"].str.startswith("END GAME", na=False).all():
+    end = pbp.drop_duplicates("game_id", keep="last").set_index("game_id").reindex(games.game_id)
+    if not end["desc"].astype("string").str.startswith("END GAME", na=False).all():
         raise ValueError("Missing terminal play-by-play")
     for side in ("home", "away"):
         if not np.array_equal(end[f"total_{side}_score"], games[f"{side}_score"]):
@@ -57,6 +57,63 @@ def validated_kicks(pbp, games):
             or kicks.loc[kicks.extra_point_attempt.eq(1), "extra_point_result"].isna().any()):
         raise ValueError("Unattributed attempt or missing result")
     return kicks
+
+
+KICK_EVIDENCE = """game_id season week home_team away_team posteam play_id play_type qtr desc
+                  total_home_score total_away_score field_goal_attempt extra_point_attempt
+                  field_goal_result extra_point_result aborted_play kick_distance
+                  kicker_player_id kicker_player_name""".split()
+
+
+def verified_attempts(pbp, games):
+    """Verify terminal evidence and scoring for one or more scheduled games.
+
+    games has one row per game. Administrative plays can lack attempt flags.
+    """
+    if (not set(KICK_EVIDENCE).issubset(pbp) or pbp.empty or games.game_id.duplicated().any()
+            or pbp[["play_id", "total_home_score", "total_away_score"]].isna().any().any()
+            or pbp.duplicated(["game_id", "play_id"]).any()
+            or not pbp[pbp.qtr.isin([1, 2, 3, 4])].groupby("game_id").qtr.nunique()
+            .reindex(games.game_id).eq(4).all()):
+        raise ValueError("Incomplete or duplicate plays")
+    indexed = games.set_index("game_id")
+    for col in ("season", "week", "home_team", "away_team"):
+        if col in indexed and not pbp[col].eq(pbp.game_id.map(indexed[col])).fillna(False).all():
+            raise ValueError("Play metadata disagrees with schedule")
+    possession = pd.MultiIndex.from_frame(pbp[["game_id", "posteam"]])
+    for side in ("home_team", "away_team"):
+        if not pd.MultiIndex.from_frame(games[["game_id", side]]).isin(possession).all():
+            raise ValueError("Missing team possessions")
+    for kind, valid in (("field_goal", ["made", "missed", "blocked"]),
+                        ("extra_point", ["good", "failed", "blocked"])):
+        flags = pbp[kind + "_attempt"]
+        results = pbp[kind + "_result"]
+        live = ~pbp.aborted_play.eq(1).fillna(False)
+        attempt = flags.eq(1).fillna(False)
+        if (flags.groupby(pbp.game_id).count().eq(0).any()
+                or not flags.dropna().isin([0, 1]).all()
+                or (live & attempt & ~results.isin(valid)).any()
+                or (live & ~attempt & results.notna()).any()
+                or (live & pbp.play_type.eq(kind) & ~attempt
+                    & ~pbp.desc.str.contains("No Play", case=False, na=False)).any()):
+            raise ValueError("Incomplete attempt data")
+    attempts = validated_kicks(pbp, games)
+    fg = attempts.field_goal_attempt.eq(1)
+    distance = pd.to_numeric(attempts.loc[fg, "kick_distance"], errors="coerce")
+    if (attempts.kicker_player_id.astype(str).str.strip().eq("").any()
+            or (fg & attempts.extra_point_attempt.eq(1)).any()
+            or not distance.between(1, 100).fillna(False).all()):
+        raise ValueError("Invalid kicking play")
+    # A missing scoring play can leave the final score and end marker intact.
+    for side in ("home", "away"):
+        score = pbp[f"total_{side}_score"]
+        changes = score - score.groupby(pbp.game_id).shift(fill_value=0)
+        own = pbp.posteam.eq(pbp[f"{side}_team"])
+        for kind, result, points in [("field_goal", "made", 3), ("extra_point", "good", 1)]:
+            made = own & pbp[f"{kind}_attempt"].eq(1) & pbp[f"{kind}_result"].eq(result)
+            if (changes.eq(points) != made.fillna(False)).any():
+                raise ValueError("Scoring changes disagree with kicking plays")
+    return attempts
 
 
 def kicker_game_lines(pbp: pd.DataFrame, cfg: Config | None = None) -> pd.DataFrame:
