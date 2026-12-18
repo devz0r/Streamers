@@ -10505,3 +10505,44 @@ Two bugs found in review, both fixed:
 - **P(top-12) ranked two weeks together.** The ranking slate holds this week and next (for the two-week hold flag), and `top_n_probability` ranked all 64 units in one pool, so each week's probabilities summed to about half the cutoff (2026 week 15: ESPN D/ST 6.25 against 12, Yahoo 7.25 against 14). It now ranks within each week (`weeks=`); projections, floors and ceilings are unchanged.
 - **The starting kicker took the latest season and the latest week separately** (`pipeline.resolve_starting_kickers`), so a kicker last seen in 2025 week 18 outranked this season's week-14 kicker. Week 15 had four wrong: Baltimore (Loop, now Patterson), Kansas City (Butker, now Tucker), the Rams (Mevis, now McManus), Miami (Patterson, now Carlson). It now uses one season-and-week key.
 Not changed: kicker training drops team-games with no field goal or extra point attempt (35 of 2,718 in 2021-2025, 1.3%), which lifts every kicker's mean by about 0.1 a game and thins the zero tail. Including them is a model change and needs the walk-forward test first.
+
+### Kicker zero attempts and conditional bust odds
+
+#### Protocol fixed before scoring
+
+Replay every regular-season week of 2021–25 on both scoring profiles.
+Hold 2026 out. Use the public schedule and play-by-play since 2015.
+Require final scores, game-end evidence and attributable kicks. Exclude
+aborted snaps. Predict once per team before the week using its most recent
+kicker, then score total team kicking points including splits, changes,
+misses and no attempts. This answers the team-slot question. It cannot tell
+us who would have kicked in a shutout. Show a sensitivity check retaining
+no-attempt games and single kickers matching the proxy.
+
+Compare the anchored ridge plus similar-matchup blend trained on actual
+kicker lines with the same procedure adding one zero per verified team-game
+without attempts to both fits. Refit before each week with up to five
+previous seasons plus the season to date and a neighbor pool since 2015.
+Use earlier weeks only for priors, weights and fitting. Use closing lines
+and roof as kickoff proxies and omit realized wind. Also test the incumbent
+mean times the probability of any attempt, estimated from pooled history
+or logistic regression on implied team total. Never apply this adjustment
+to the inclusive fit. Require improved MAE and mean weekly Spearman overall
+and at most one worse year each against the incumbent, also against pooled
+for the conditional adjustment. Report RMSE, signed error and weekly top-five
+points as diagnostics.
+
+A bust means at most five fantasy points, including negatives. Separately
+score the rarer event of no attempt. Compare the bust CDF implied by the
+incumbent residual bands with inclusive bands and with the two zero mixtures.
+For direct bust estimation compare a constant rate, logistic regression on
+the incumbent projection alone, and that regression adding implied team
+total, team spread and indoor flag. Fit direct rates on earlier walk-forward
+predictions starting in 2019. Fit no-attempt rates on earlier team-games
+since 2015. Use fixed logistic L2 (C=1), training-only standardization,
+no tuning. Compare each probability to its simpler alternatives, including
+the incumbent CDF for busts. Require lower Brier and log loss overall with
+at most one worse season each, clipping only for logs at 1e-6. Weight team
+games equally. Report calibration. The below-20 implied scoring split is
+exploratory because its no-attempt counts were already known. No ranking
+change follows from better probability estimates alone.
