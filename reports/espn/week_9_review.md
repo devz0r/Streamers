@@ -1,25 +1,29 @@
 # Week 9 review (2026)
 
-_Generated 2026-11-10 15:38 UTC._
+_Historical grades recovered from pregame commits._
+
+Some or all forecasts use Git commit times as evidence of availability. Exact publication times are unknown.
+
+MAE uses the last forecast before each scheduled kickoff. Ranks and top five use one complete slate before the first kickoff. Kicker outcomes combine all kicks by the team, including games without attempts.
 
 ## How the model did
 
 | Position | n | MAE | Vegas-only MAE | Rank corr | Vegas-only rank corr | Top-5 hit rate | Vegas-only top-5 | Top-5 avg pts | Slate avg |
 |---|---|---|---|---|---|---|---|---|---|
-| DST | 30 | 4.92 | 5.10 | 0.633 | 0.582 | 80% | 100% | 14.9 | 10.3 |
-| K | 30 | 3.81 | 4.00 | 0.347 | 0.015 | 100% | 40% | 14.2 | 9.8 |
+| DST | 30 | 4.90 | 5.00 | 0.632 | 0.624 | 80% | 100% | 14.9 | 10.3 |
+| K | 30 | 3.83 | 4.00 | 0.371 | 0.033 | 100% | 40% | 14.2 | 9.8 |
 
 ## D/ST: what it got wrong
 
-Rank correlation 0.633 against a Vegas-only 0.582 -- clearly better than ranking on the Vegas number alone. The five recommended units averaged 14.9 points against a slate average of 10.3, and 80% of them finished startable (Vegas-only: 100%).
+Rank correlation 0.632 against a Vegas-only 0.624 -- slightly ahead of ranking on the Vegas number alone. The five recommended units averaged 14.9 points against a slate average of 10.3, and 80% of them finished startable (Vegas-only: 100%).
 
 **Biggest overshoots** (projected high, scored low):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| LAC | HOU | 7.9 | -1.5 | -9.4 |
-| NE | GB | 9.1 | 0.0 | -9.1 |
-| BAL | JAX | 7.0 | 0.0 | -7.0 |
+| LAC | HOU | 8.0 | -1.5 | -9.5 |
+| NE | GB | 9.2 | 0.0 | -9.2 |
+| BAL | JAX | 6.9 | 0.0 | -6.9 |
 | NO | CLE | 11.9 | 7.0 | -4.9 |
 | ARI | SEA | 7.9 | 3.0 | -4.9 |
 
@@ -27,35 +31,35 @@ Rank correlation 0.633 against a Vegas-only 0.582 -- clearly better than ranking
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| SF | LV | 9.4 | 20.5 | +11.1 |
-| HOU | LAC | 13.1 | 21.5 | +8.4 |
-| GB | NE | 8.3 | 16.5 | +8.2 |
-| CHI | TB | 10.3 | 18.0 | +7.7 |
-| BUF | MIN | 10.3 | 18.0 | +7.7 |
+| SF | LV | 9.6 | 20.5 | +10.9 |
+| HOU | LAC | 13.0 | 21.5 | +8.5 |
+| GB | NE | 8.2 | 16.5 | +8.3 |
+| CHI | TB | 10.0 | 18.0 | +8.0 |
+| NYG | PHI | 11.4 | 19.0 | +7.6 |
 
 ## Kicker: what it got wrong
 
-Rank correlation 0.347 against a Vegas-only 0.015 -- clearly better than ranking on the Vegas number alone. The five recommended units averaged 14.2 points against a slate average of 9.8, and 100% of them finished startable (Vegas-only: 40%).
+Rank correlation 0.371 against a Vegas-only 0.033 -- clearly better than ranking on the Vegas number alone. The five recommended units averaged 14.2 points against a slate average of 9.8, and 100% of them finished startable (Vegas-only: 40%).
 
 **Biggest overshoots** (projected high, scored low):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| R.Fitzgerald | DEN | 7.7 | 2.0 | -5.7 |
-| A.Borregales | GB | 7.9 | 3.0 | -4.9 |
-| N.Folk | CIN | 8.7 | 4.0 | -4.7 |
-| H.Butker | NYJ | 8.6 | 4.0 | -4.6 |
-| C.Ryland | SEA | 6.7 | 3.0 | -3.7 |
+| CAR | DEN | 7.6 | 2.0 | -5.6 |
+| NE | GB | 7.9 | 3.0 | -4.9 |
+| KC | NYJ | 8.3 | 4.0 | -4.3 |
+| ATL | CIN | 7.9 | 4.0 | -3.9 |
+| ARI | SEA | 6.6 | 3.0 | -3.6 |
 
 **Biggest undershoots** (projected low, scored high):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| T.Smack | NE | 7.5 | 16.0 | +8.5 |
-| D.Zvada | PHI | 8.6 | 17.0 | +8.4 |
-| J.Sanders | KC | 6.8 | 15.0 | +8.2 |
-| S.Shrader | DAL | 7.9 | 16.0 | +8.1 |
-| K.Fairbairn | LAC | 9.0 | 17.0 | +8.0 |
+| GB | NE | 7.1 | 16.0 | +8.9 |
+| NYG | PHI | 8.5 | 17.0 | +8.5 |
+| JAX | BAL | 8.8 | 17.0 | +8.2 |
+| NYJ | KC | 6.8 | 15.0 | +8.2 |
+| IND | DAL | 7.9 | 16.0 | +8.1 |
 
 ## Factor ledger: which weights moved and why
 
@@ -145,6 +149,6 @@ Season-to-date form blended against each team's own multi-season prior. A team o
 
 | Position | Weeks | MAE | Rank corr | Top-5 hit rate |
 |---|---|---|---|---|
-| DST | 9 | 5.47 | 0.332 | 56% |
-| K | 9 | 3.86 | 0.057 | 44% |
+| DST | 9 | 5.52 | 0.303 | 58% |
+| K | 9 | 3.81 | 0.086 | 40% |
 

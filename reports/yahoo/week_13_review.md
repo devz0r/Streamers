@@ -1,17 +1,21 @@
 # Week 13 review (2026)
 
-_Generated 2026-12-08 19:36 UTC._
+_Historical grades recovered from pregame commits._
+
+Some or all forecasts use Git commit times as evidence of availability. Exact publication times are unknown.
+
+MAE uses the last forecast before each scheduled kickoff. Ranks and top five use one complete slate before the first kickoff. Kicker outcomes combine all kicks by the team, including games without attempts.
 
 ## How the model did
 
 | Position | n | MAE | Vegas-only MAE | Rank corr | Vegas-only rank corr | Top-5 hit rate | Vegas-only top-5 | Top-5 avg pts | Slate avg |
 |---|---|---|---|---|---|---|---|---|---|
-| DST | 28 | 3.38 | 3.48 | 0.435 | 0.422 | 80% | 80% | 7.2 | 6.1 |
-| K | 28 | 3.49 | 3.46 | 0.133 | 0.123 | 60% | 60% | 11.2 | 8.9 |
+| DST | 28 | 3.35 | 3.43 | 0.468 | 0.455 | 80% | 80% | 8.2 | 6.1 |
+| K | 28 | 3.46 | 3.44 | 0.192 | 0.121 | 80% | 60% | 12.6 | 8.9 |
 
 ## D/ST: what it got wrong
 
-Rank correlation 0.435 against a Vegas-only 0.422 -- slightly ahead of ranking on the Vegas number alone. The five recommended units averaged 7.2 points against a slate average of 6.1, and 80% of them finished startable (Vegas-only: 80%).
+Rank correlation 0.468 against a Vegas-only 0.455 -- slightly ahead of ranking on the Vegas number alone. The five recommended units averaged 8.2 points against a slate average of 6.1, and 80% of them finished startable (Vegas-only: 80%).
 
 **Biggest overshoots** (projected high, scored low):
 
@@ -19,9 +23,9 @@ Rank correlation 0.435 against a Vegas-only 0.422 -- slightly ahead of ranking o
 |---|---|---|---|---|
 | DAL | SEA | 4.4 | -3.0 | -7.4 |
 | WAS | TEN | 8.3 | 1.0 | -7.3 |
-| CIN | CLE | 10.5 | 4.0 | -6.5 |
-| JAX | CHI | 7.0 | 1.0 | -6.0 |
-| MIA | DEN | 3.7 | -2.0 | -5.7 |
+| CIN | CLE | 10.6 | 4.0 | -6.6 |
+| JAX | CHI | 7.1 | 1.0 | -6.1 |
+| MIA | DEN | 3.8 | -2.0 | -5.8 |
 
 **Biggest undershoots** (projected low, scored high):
 
@@ -31,31 +35,31 @@ Rank correlation 0.435 against a Vegas-only 0.422 -- slightly ahead of ranking o
 | CLE | CIN | 6.2 | 13.0 | +6.8 |
 | SEA | DAL | 7.4 | 12.0 | +4.6 |
 | DET | ATL | 6.3 | 10.0 | +3.7 |
-| PHI | ARI | 9.1 | 12.0 | +2.9 |
+| PHI | ARI | 9.4 | 12.0 | +2.6 |
 
 ## Kicker: what it got wrong
 
-Rank correlation 0.133 against a Vegas-only 0.123 -- slightly ahead of ranking on the Vegas number alone. The five recommended units averaged 11.2 points against a slate average of 8.9, and 60% of them finished startable (Vegas-only: 60%).
+Rank correlation 0.192 against a Vegas-only 0.121 -- clearly better than ranking on the Vegas number alone. The five recommended units averaged 12.6 points against a slate average of 8.9, and 80% of them finished startable (Vegas-only: 60%).
 
 **Biggest overshoots** (projected high, scored low):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| R.Fitzgerald | MIN | 8.6 | 3.0 | -5.6 |
-| E.McPherson | CLE | 8.8 | 4.0 | -4.8 |
-| C.Little | CHI | 7.7 | 3.0 | -4.7 |
-| B.McManus | KC | 8.6 | 4.0 | -4.6 |
-| K.Fairbairn | PIT | 8.2 | 4.0 | -4.2 |
+| CAR | MIN | 8.6 | 3.0 | -5.6 |
+| JAX | CHI | 8.4 | 3.0 | -5.4 |
+| CIN | CLE | 9.0 | 4.0 | -5.0 |
+| LA | KC | 8.9 | 4.0 | -4.9 |
+| HOU | PIT | 8.3 | 4.0 | -4.3 |
 
 **Biggest undershoots** (projected low, scored high):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| A.Borregales | BUF | 7.5 | 17.0 | +9.5 |
-| T.Smack | NO | 9.4 | 18.0 | +8.6 |
-| C.Ryland | PHI | 7.6 | 16.0 | +8.4 |
-| C.Dicker | TB | 7.3 | 15.0 | +7.7 |
-| W.Lutz | MIA | 9.0 | 14.0 | +5.0 |
+| NE | BUF | 7.5 | 17.0 | +9.5 |
+| GB | NO | 9.3 | 18.0 | +8.7 |
+| ARI | PHI | 7.6 | 16.0 | +8.4 |
+| LAC | TB | 7.3 | 15.0 | +7.7 |
+| DEN | MIA | 9.4 | 14.0 | +4.6 |
 
 ## Factor ledger: which weights moved and why
 
@@ -145,6 +149,6 @@ Season-to-date form blended against each team's own multi-season prior. A team o
 
 | Position | Weeks | MAE | Rank corr | Top-5 hit rate |
 |---|---|---|---|---|
-| DST | 13 | 4.20 | 0.350 | 71% |
-| K | 13 | 3.67 | 0.060 | 52% |
+| DST | 13 | 4.23 | 0.326 | 71% |
+| K | 13 | 3.63 | 0.054 | 51% |
 

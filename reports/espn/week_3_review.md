@@ -1,61 +1,65 @@
 # Week 3 review (2026)
 
-_Generated 2026-09-29 14:07 UTC._
+_Historical grades recovered from pregame commits._
+
+Some or all forecasts use Git commit times as evidence of availability. Exact publication times are unknown.
+
+MAE uses the last forecast before each scheduled kickoff. Ranks and top five use one complete slate before the first kickoff. Kicker outcomes combine all kicks by the team, including games without attempts.
 
 ## How the model did
 
 | Position | n | MAE | Vegas-only MAE | Rank corr | Vegas-only rank corr | Top-5 hit rate | Vegas-only top-5 | Top-5 avg pts | Slate avg |
 |---|---|---|---|---|---|---|---|---|---|
-| DST | 32 | 5.89 | 6.05 | 0.142 | 0.062 | 0% | 0% | 8.1 | 8.6 |
-| K | 32 | 4.33 | 4.26 | -0.299 | -0.236 | 0% | 20% | 4.5 | 8.5 |
+| DST | 32 | 6.02 | 6.07 | 0.054 | -0.009 | 20% | 20% | 6.0 | 7.6 |
+| K | 32 | 4.22 | 4.24 | -0.196 | -0.158 | 0% | 20% | 5.5 | 8.5 |
 
 ## D/ST: what it got wrong
 
-Rank correlation 0.142 against a Vegas-only 0.062 -- clearly better than ranking on the Vegas number alone. The five recommended units averaged 8.1 points against a slate average of 8.6, and 0% of them finished startable (Vegas-only: 0%).
+Rank correlation 0.054 against a Vegas-only -0.009 -- clearly better than ranking on the Vegas number alone. The five recommended units averaged 6.0 points against a slate average of 7.6, and 20% of them finished startable (Vegas-only: 20%).
 
 **Biggest overshoots** (projected high, scored low):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| GB | ATL | 11.4 | -4.5 | -15.9 |
-| PHI | CHI | 11.7 | -1.0 | -12.7 |
-| SF | ARI | 10.9 | 1.0 | -9.9 |
-| CIN | PIT | 11.6 | 2.5 | -9.1 |
-| DAL | BAL | 6.2 | -2.0 | -8.2 |
+| GB | ATL | 11.7 | -4.5 | -16.2 |
+| PHI | CHI | 12.0 | -1.0 | -13.0 |
+| SF | ARI | 11.1 | 0.0 | -11.1 |
+| CIN | PIT | 11.7 | 1.5 | -10.2 |
+| SEA | WAS | 13.6 | 5.0 | -8.6 |
 
 **Biggest undershoots** (projected low, scored high):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| MIN | TB | 11.4 | 29.0 | +17.6 |
-| LAC | BUF | 5.9 | 20.0 | +14.1 |
-| JAX | NE | 11.3 | 19.5 | +8.2 |
-| CHI | PHI | 9.0 | 17.0 | +8.0 |
-| DEN | LA | 10.3 | 18.0 | +7.7 |
+| MIN | TB | 11.1 | 26.0 | +14.9 |
+| LAC | BUF | 5.9 | 18.0 | +12.1 |
+| DEN | LA | 9.0 | 16.0 | +7.0 |
+| CHI | PHI | 9.3 | 16.0 | +6.7 |
+| JAX | NE | 11.5 | 18.0 | +6.5 |
 
 ## Kicker: what it got wrong
 
-Rank correlation -0.299 against a Vegas-only -0.236 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 4.5 points against a slate average of 8.5, and 0% of them finished startable (Vegas-only: 20%).
+Rank correlation -0.196 against a Vegas-only -0.158 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 5.5 points against a slate average of 8.5, and 0% of them finished startable (Vegas-only: 20%).
 
 **Biggest overshoots** (projected high, scored low):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| J.Slye | NYG | 7.6 | 0.0 | -7.6 |
-| J.Elliott | CHI | 8.5 | 1.0 | -7.5 |
-| T.Smack | ATL | 8.4 | 1.0 | -7.4 |
-| W.Lutz | LA | 7.7 | 1.0 | -6.7 |
-| D.Carlson | LV | 8.8 | 2.5 | -6.3 |
+| TEN | NYG | 8.1 | 0.0 | -8.1 |
+| GB | ATL | 8.7 | 1.0 | -7.7 |
+| PHI | CHI | 8.5 | 1.0 | -7.5 |
+| DEN | LA | 8.0 | 1.0 | -7.0 |
+| NO | LV | 9.1 | 2.5 | -6.6 |
 
 **Biggest undershoots** (projected low, scored high):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| S.Shrader | HOU | 8.0 | 17.0 | +9.0 |
-| H.Mevis | DEN | 7.4 | 16.0 | +8.6 |
-| W.Reichard | TB | 7.9 | 16.0 | +8.1 |
-| R.Fitzgerald | CLE | 7.8 | 15.0 | +7.2 |
-| C.Ryland | SF | 7.5 | 14.0 | +6.5 |
+| IND | HOU | 8.0 | 17.0 | +9.0 |
+| LA | DEN | 8.2 | 16.0 | +7.8 |
+| MIN | TB | 8.4 | 16.0 | +7.6 |
+| CAR | CLE | 8.2 | 15.0 | +6.8 |
+| ARI | SF | 7.6 | 14.0 | +6.4 |
 
 ## Factor ledger: which weights moved and why
 
@@ -145,6 +149,6 @@ Season-to-date form blended against each team's own multi-season prior. A team o
 
 | Position | Weeks | MAE | Rank corr | Top-5 hit rate |
 |---|---|---|---|---|
-| DST | 3 | 6.01 | 0.235 | 27% |
-| K | 3 | 3.82 | -0.210 | 27% |
+| DST | 3 | 5.85 | 0.202 | 40% |
+| K | 3 | 3.70 | -0.116 | 13% |
 

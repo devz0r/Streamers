@@ -1,61 +1,65 @@
 # Week 4 review (2026)
 
-_Generated 2026-10-06 14:15 UTC._
+_Historical grades recovered from pregame commits._
+
+Some or all forecasts use Git commit times as evidence of availability. Exact publication times are unknown.
+
+MAE uses the last forecast before each scheduled kickoff. Ranks and top five use one complete slate before the first kickoff. Kicker outcomes combine all kicks by the team, including games without attempts.
 
 ## How the model did
 
 | Position | n | MAE | Vegas-only MAE | Rank corr | Vegas-only rank corr | Top-5 hit rate | Vegas-only top-5 | Top-5 avg pts | Slate avg |
 |---|---|---|---|---|---|---|---|---|---|
-| DST | 32 | 2.58 | 2.67 | 0.512 | 0.603 | 100% | 100% | 8.4 | 5.5 |
-| K | 32 | 3.67 | 3.62 | 0.265 | 0.259 | 40% | 20% | 11.0 | 9.2 |
+| DST | 32 | 2.60 | 2.68 | 0.514 | 0.570 | 100% | 100% | 8.4 | 5.5 |
+| K | 32 | 3.72 | 3.62 | 0.107 | 0.275 | 20% | 20% | 9.0 | 9.2 |
 
 ## D/ST: what it got wrong
 
-Rank correlation 0.512 against a Vegas-only 0.603 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 8.4 points against a slate average of 5.5, and 100% of them finished startable (Vegas-only: 100%).
+Rank correlation 0.514 against a Vegas-only 0.570 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 8.4 points against a slate average of 5.5, and 100% of them finished startable (Vegas-only: 100%).
 
 **Biggest overshoots** (projected high, scored low):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
 | NO | ATL | 6.6 | -3.0 | -9.6 |
-| DET | CAR | 6.5 | 2.0 | -4.5 |
-| DAL | HOU | 5.5 | 1.0 | -4.5 |
-| BUF | NE | 8.1 | 4.0 | -4.1 |
+| DAL | HOU | 5.6 | 1.0 | -4.6 |
+| DET | CAR | 6.6 | 2.0 | -4.6 |
+| BUF | NE | 8.2 | 4.0 | -4.2 |
 | SF | DEN | 6.5 | 3.0 | -3.5 |
 
 **Biggest undershoots** (projected low, scored high):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| NYG | ARI | 6.1 | 15.0 | +8.9 |
-| IND | WAS | 7.3 | 11.0 | +3.7 |
-| JAX | CIN | 5.2 | 8.0 | +2.8 |
+| NYG | ARI | 6.2 | 15.0 | +8.8 |
+| IND | WAS | 7.4 | 11.0 | +3.6 |
+| JAX | CIN | 5.1 | 8.0 | +2.9 |
 | SEA | LAC | 9.7 | 12.0 | +2.3 |
 | CLE | PIT | 7.6 | 9.0 | +1.4 |
 
 ## Kicker: what it got wrong
 
-Rank correlation 0.265 against a Vegas-only 0.259 -- slightly ahead of ranking on the Vegas number alone. The five recommended units averaged 11.0 points against a slate average of 9.2, and 40% of them finished startable (Vegas-only: 20%).
+Rank correlation 0.107 against a Vegas-only 0.275 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 9.0 points against a slate average of 9.2, and 20% of them finished startable (Vegas-only: 20%).
 
 **Biggest overshoots** (projected high, scored low):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| C.McLaughlin | GB | 8.4 | 2.0 | -6.4 |
-| A.Borregales | BUF | 7.8 | 3.0 | -4.8 |
-| E.McPherson | JAX | 9.3 | 5.0 | -4.3 |
-| C.Boswell | CLE | 8.3 | 4.0 | -4.3 |
-| R.Patterson | MIN | 8.1 | 4.0 | -4.1 |
+| TB | GB | 8.2 | 2.0 | -6.2 |
+| PIT | CLE | 8.8 | 4.0 | -4.8 |
+| NE | BUF | 7.8 | 3.0 | -4.8 |
+| MIA | MIN | 8.1 | 4.0 | -4.1 |
+| CIN | JAX | 9.0 | 5.0 | -4.0 |
 
 **Biggest undershoots** (projected low, scored high):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| W.Reichard | MIA | 10.1 | 19.0 | +8.9 |
-| J.Bates | CAR | 9.2 | 18.0 | +8.8 |
-| M.Gay | KC | 8.9 | 16.0 | +7.1 |
-| S.Shrader | WAS | 9.3 | 16.0 | +6.7 |
-| K.Fairbairn | DAL | 9.5 | 16.0 | +6.5 |
+| DET | CAR | 8.8 | 18.0 | +9.2 |
+| MIN | MIA | 10.0 | 19.0 | +9.0 |
+| LV | KC | 8.6 | 16.0 | +7.4 |
+| HOU | DAL | 8.8 | 16.0 | +7.2 |
+| IND | WAS | 9.0 | 16.0 | +7.0 |
 
 ## Factor ledger: which weights moved and why
 
@@ -145,6 +149,6 @@ Season-to-date form blended against each team's own multi-season prior. A team o
 
 | Position | Weeks | MAE | Rank corr | Top-5 hit rate |
 |---|---|---|---|---|
-| DST | 4 | 4.12 | 0.237 | 55% |
-| K | 4 | 3.68 | -0.087 | 30% |
+| DST | 4 | 4.15 | 0.218 | 60% |
+| K | 4 | 3.61 | -0.073 | 20% |
 

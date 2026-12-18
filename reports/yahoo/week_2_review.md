@@ -1,17 +1,21 @@
 # Week 2 review (2026)
 
-_Generated 2026-09-22 15:26 UTC._
+_Historical grades recovered from pregame commits._
+
+Some or all forecasts use Git commit times as evidence of availability. Exact publication times are unknown.
+
+MAE uses the last forecast before each scheduled kickoff. Ranks and top five use one complete slate before the first kickoff. Kicker outcomes combine all kicks by the team, including games without attempts.
 
 ## How the model did
 
 | Position | n | MAE | Vegas-only MAE | Rank corr | Vegas-only rank corr | Top-5 hit rate | Vegas-only top-5 | Top-5 avg pts | Slate avg |
 |---|---|---|---|---|---|---|---|---|---|
-| DST | 32 | 4.80 | 4.67 | 0.222 | 0.253 | 20% | 40% | 4.6 | 6.7 |
-| K | 32 | 3.20 | 3.07 | -0.143 | -0.097 | 20% | 20% | 6.6 | 8.3 |
+| DST | 32 | 4.80 | 4.67 | 0.204 | 0.228 | 40% | 40% | 5.6 | 6.7 |
+| K | 32 | 3.21 | 3.07 | -0.175 | -0.109 | 20% | 20% | 6.6 | 8.3 |
 
 ## D/ST: what it got wrong
 
-Rank correlation 0.222 against a Vegas-only 0.253 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 4.6 points against a slate average of 6.7, and 20% of them finished startable (Vegas-only: 40%).
+Rank correlation 0.204 against a Vegas-only 0.228 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 5.6 points against a slate average of 6.7, and 40% of them finished startable (Vegas-only: 40%).
 
 **Biggest overshoots** (projected high, scored low):
 
@@ -35,27 +39,27 @@ Rank correlation 0.222 against a Vegas-only 0.253 -- behind the Vegas-only ranki
 
 ## Kicker: what it got wrong
 
-Rank correlation -0.143 against a Vegas-only -0.097 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 6.6 points against a slate average of 8.3, and 20% of them finished startable (Vegas-only: 20%).
+Rank correlation -0.175 against a Vegas-only -0.109 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 6.6 points against a slate average of 8.3, and 20% of them finished startable (Vegas-only: 20%).
 
 **Biggest overshoots** (projected high, scored low):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| C.Dicker | LV | 9.8 | 2.0 | -7.8 |
-| C.Ryland | SEA | 8.3 | 1.0 | -7.3 |
-| H.Mevis | NYG | 9.8 | 4.0 | -5.8 |
-| E.Pineiro | MIA | 10.1 | 5.0 | -5.1 |
-| N.Folk | CAR | 8.5 | 4.0 | -4.5 |
+| LAC | LV | 9.8 | 2.0 | -7.8 |
+| ARI | SEA | 8.3 | 1.0 | -7.3 |
+| LA | NYG | 9.8 | 4.0 | -5.8 |
+| SF | MIA | 10.1 | 5.0 | -5.1 |
+| ATL | CAR | 8.5 | 4.0 | -4.5 |
 
 **Biggest undershoots** (projected low, scored high):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| H.Butker | IND | 9.2 | 17.0 | +7.8 |
-| B.Aubrey | WAS | 9.2 | 16.0 | +6.8 |
-| C.McLaughlin | CLE | 9.6 | 16.0 | +6.4 |
-| S.Shrader | KC | 8.1 | 14.0 | +5.9 |
-| D.Carlson | BAL | 7.8 | 13.0 | +5.2 |
+| KC | IND | 9.2 | 17.0 | +7.8 |
+| DAL | WAS | 9.2 | 16.0 | +6.8 |
+| TB | CLE | 9.6 | 16.0 | +6.4 |
+| IND | KC | 8.1 | 14.0 | +5.9 |
+| NO | BAL | 7.8 | 13.0 | +5.2 |
 
 ## Factor ledger: which weights moved and why
 
@@ -145,6 +149,6 @@ Season-to-date form blended against each team's own multi-season prior. A team o
 
 | Position | Weeks | MAE | Rank corr | Top-5 hit rate |
 |---|---|---|---|---|
-| DST | 2 | 4.60 | 0.215 | 40% |
-| K | 2 | 3.41 | -0.156 | 40% |
+| DST | 2 | 4.61 | 0.206 | 50% |
+| K | 2 | 3.35 | -0.095 | 30% |
 

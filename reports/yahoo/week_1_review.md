@@ -1,13 +1,17 @@
 # Week 1 review (2026)
 
-_Generated 2026-09-15 15:27 UTC._
+_Historical grades recovered from pregame commits._
+
+Some or all forecasts use Git commit times as evidence of availability. Exact publication times are unknown.
+
+MAE uses the last forecast before each scheduled kickoff. Ranks and top five use one complete slate before the first kickoff. Kicker outcomes combine all kicks by the team, including games without attempts.
 
 ## How the model did
 
 | Position | n | MAE | Vegas-only MAE | Rank corr | Vegas-only rank corr | Top-5 hit rate | Vegas-only top-5 | Top-5 avg pts | Slate avg |
 |---|---|---|---|---|---|---|---|---|---|
 | DST | 32 | 4.41 | 4.34 | 0.208 | 0.294 | 60% | 60% | 8.4 | 6.6 |
-| K | 22 | 3.72 | 3.55 | -0.168 | 0.001 | 60% | 60% | 5.8 | 8.0 |
+| K | 32 | 3.49 | 3.47 | -0.016 | -0.022 | 40% | 40% | 7.6 | 8.5 |
 
 ## D/ST: what it got wrong
 
@@ -35,27 +39,27 @@ Rank correlation 0.208 against a Vegas-only 0.294 -- behind the Vegas-only ranki
 
 ## Kicker: what it got wrong
 
-Rank correlation -0.168 against a Vegas-only 0.001 -- behind the Vegas-only ranking, which is a bad week. The five recommended units averaged 5.8 points against a slate average of 8.0, and 60% of them finished startable (Vegas-only: 60%).
+Rank correlation -0.016 against a Vegas-only -0.022 -- slightly ahead of ranking on the Vegas number alone. The five recommended units averaged 7.6 points against a slate average of 8.5, and 40% of them finished startable (Vegas-only: 40%).
 
 **Biggest overshoots** (projected high, scored low):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| H.Mevis | SF | 9.3 | 1.0 | -8.3 |
-| C.Dicker | ARI | 10.0 | 2.0 | -8.0 |
-| B.Aubrey | NYG | 8.7 | 2.0 | -6.7 |
-| W.Lutz | KC | 8.0 | 4.0 | -4.0 |
-| J.Slye | NYJ | 8.7 | 5.0 | -3.7 |
+| LA | SF | 9.3 | 1.0 | -8.3 |
+| LAC | ARI | 10.0 | 2.0 | -8.0 |
+| DAL | NYG | 8.7 | 2.0 | -6.7 |
+| NYG | DAL | 8.1 | 4.0 | -4.1 |
+| DEN | KC | 8.0 | 4.0 | -4.0 |
 
 **Biggest undershoots** (projected low, scored high):
 
 | Unit | Opp | Projected | Actual | Miss |
 |---|---|---|---|---|
-| E.McPherson | TB | 8.9 | 19.0 | +10.1 |
-| C.Ryland | LAC | 8.0 | 16.0 | +8.0 |
-| T.Loop | IND | 8.6 | 14.0 | +5.4 |
-| C.Santos | CAR | 8.6 | 12.0 | +3.4 |
-| C.McLaughlin | CIN | 8.0 | 11.0 | +3.0 |
+| CIN | TB | 8.9 | 19.0 | +10.1 |
+| ARI | LAC | 8.0 | 16.0 | +8.0 |
+| NYJ | TEN | 8.2 | 15.0 | +6.8 |
+| BAL | IND | 8.6 | 14.0 | +5.4 |
+| BUF | HOU | 8.4 | 13.0 | +4.6 |
 
 ## Factor ledger: which weights moved and why
 
@@ -146,5 +150,5 @@ Season-to-date form blended against each team's own multi-season prior. A team o
 | Position | Weeks | MAE | Rank corr | Top-5 hit rate |
 |---|---|---|---|---|
 | DST | 1 | 4.41 | 0.208 | 60% |
-| K | 1 | 3.72 | -0.168 | 60% |
+| K | 1 | 3.49 | -0.016 | 40% |
 
