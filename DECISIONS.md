@@ -10331,3 +10331,151 @@ Check one adjustment to the probabilities the primary team sees. Keep production
 - Within each league, fit one intercept shift to the log odds of any rival holding the player. Minimize summed Bernoulli log loss plus twice the squared shift, equivalent to a zero-centered normal prior with standard deviation 0.5. Apply that same shift to both probabilities to preserve ordering and structural zeroes. Refit on expanding, fully closed weeks strictly before each forecast. Require two earlier labeled weeks, ten positives and ten negatives. Use the original probabilities otherwise. The thresholds and shrinkage are design choices.
 - Compare on identical player-weeks. Report natural log loss clipped to [0.000001, 0.999999], Brier, observed and expected counts, and calibration by original risk band (0, 1, 5, 10, 25, 50, 100 percent boundaries). Show all cases including fallback and changed predictions alone. A week with no changed predictions cannot supply a win. Require lower pooled loss and no Brier increase for both targets, improvements in multiple weeks, at most one worse exposed week and at most one worse season. Require at least four exposed weeks and twenty positive outcomes across at least three exposed weeks per target. These are minimum evidence checks for review. There is no automatic promotion to the live engine.
 - Run a separate, retrospective check on the capped Week 8–15 archive using the same all-position pool, the existing October ownership fit and the December phase rule evaluated with archived playoff odds. These are reconstructions on previously examined data. They never enter the prospective training set, determine a coefficient or authorize deployment. Week 15 has no next-window observation in this archive.
+
+### Decision and scope
+
+**Keep the published probabilities and ordering.** The historical candidate failed in both leagues. ESPN improved both pooled log losses, but both Brier scores worsened and the ahead loss rose in two of four weeks with a change. Yahoo improved pooled any-rival loss and Brier but lost in two weeks. For priority it lost in three weeks and had only 17 positive outcomes on changed predictions. Week 13 accounted for most of the gain in any-rival log loss for both profiles. An across-the-board adjustment can move the expected count closer while worsening individual probabilities.
+
+**Live evidence is pending.** At 026b39f1 the ESPN log had 21 rows for seven distinct players across three Thursday refreshes. The five executed rival waiver acquisitions were earlier, on Wednesday. No forecasts pair with those outcomes. Yahoo's sync failed and there are no logged Yahoo forecasts. Neither league has an eligible prospective week yet. Each live primary build now writes [ESPN](results/espn/waiver_calibration.md) and [Yahoo](results/yahoo/waiver_calibration.md) reports. The existing competition report keeps transaction counts and morning observations separate. A later sync with missing or late prices cannot overwrite the last timely decision. A missing next-week sync is unresolved.
+
+For the historical diagnostic, use the two committed wire logs seeded at 57e8300b. Reconstruct the current rule from the public ownership percentage, league order and team playoff probabilities in each corresponding pre-clear commit. Substitute the expected phase rates for simulation means as in the previous competition experiment. This estimates the December formula on older inputs including weeks before the December phase rule existed. The unlogged historical advice subset is unavailable. Do not pool these observations with the prior skill-only study. The old caps and missing Yahoo listings limit generalization. A player can appear in multiple weeks. Observations across weeks can be correlated.
+
+Run these commands at this revision from the repository root with Python 3.11. The first uses logged files alone. The second needs full Git history. Its reconstruction stays in memory.
+
+```sh
+.venv/bin/python scripts/grade_waiver_competition.py
+.venv/bin/python scripts/replay_waiver_calibration.py
+.venv/bin/python -m pytest -q tests/test_waiver_calibration.py tests/test_waiver_log.py
+```
+
+The tables use unrounded values for comparisons. Changes are adjusted minus original. The first adjusted column is an expected count, the next two are scores. Changed counts only cases where probabilities differed. Weeks 8–10 use the fallback because fewer than two earlier outcome windows were closed. Week 15 is pending and excluded from both scores. Risk bands group predictions by the original probability, including the lower endpoint and excluding the upper except at 100%.
+
+### ESPN historical estimates
+
+#### Coverage
+
+| Cycle | Forecasts | Rival | Unowned | Ours | Missing or uncertain | Pending | Shift |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2026 W8 | 300 | 12 | 285 | 3 | 0 | 0 | +0.0000 |
+| 2026 W9 | 300 | 14 | 284 | 2 | 0 | 0 | +0.0000 |
+| 2026 W10 | 300 | 12 | 283 | 4 | 1 | 0 | +0.0000 |
+| 2026 W11 | 300 | 17 | 279 | 4 | 0 | 0 | +0.0077 |
+| 2026 W12 | 300 | 10 | 288 | 2 | 0 | 0 | +0.0225 |
+| 2026 W13 | 300 | 13 | 282 | 5 | 0 | 0 | +0.1598 |
+| 2026 W14 | 300 | 9 | 290 | 1 | 0 | 0 | +0.1462 |
+| 2026 W15 | 300 | 0 | 0 | 0 | 0 | 300 | +0.1947 |
+
+#### Any rival
+
+Fails comparison. 4 weeks with changes, 49 positives in 4 weeks. Weekly improvements 3, regressions 1. Season regressions 0.
+
+| Cycle or group | N | Observed | Expected | Adjusted | Log loss | Adjusted | Change | Brier | Adjusted | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026 W8 | 297 | 12 | 13.08 | 13.08 | 0.117920 | 0.117920 | +0.000000 | 0.030930 | 0.030930 | +0.000000 |
+| 2026 W9 | 298 | 14 | 12.74 | 12.74 | 0.153347 | 0.153347 | +0.000000 | 0.038816 | 0.038816 | +0.000000 |
+| 2026 W10 | 295 | 12 | 11.43 | 11.43 | 0.134492 | 0.134492 | +0.000000 | 0.033580 | 0.033580 | +0.000000 |
+| 2026 W11 | 296 | 17 | 10.67 | 10.73 | 0.194865 | 0.194702 | -0.000163 | 0.046914 | 0.046900 | -0.000014 |
+| 2026 W12 | 298 | 10 | 9.43 | 9.60 | 0.148015 | 0.147979 | -0.000037 | 0.034727 | 0.034818 | +0.000092 |
+| 2026 W13 | 295 | 13 | 8.71 | 10.00 | 0.168328 | 0.166345 | -0.001983 | 0.040468 | 0.040483 | +0.000015 |
+| 2026 W14 | 299 | 9 | 8.67 | 9.84 | 0.140673 | 0.140792 | +0.000119 | 0.030239 | 0.030706 | +0.000467 |
+| 2026 W15 | 0 | — | — | — | — | — | — | — | — | — |
+| Overall | 2078 | 87 | 74.72 | 77.42 | 0.151059 | 0.150766 | -0.000293 | 0.036513 | 0.036594 | +0.000081 |
+| Changed | 1188 | 49 | 37.47 | 40.17 | 0.162884 | 0.162372 | -0.000512 | 0.038060 | 0.038200 | +0.000141 |
+
+| Original probability | N | Mean | Adjusted mean | Observed rate |
+|---|---:|---:|---:|---:|
+| 0%–1% | 442 | 0.92% | 1.02% | 0.23% |
+| 1%–5% | 1337 | 1.64% | 1.70% | 3.29% |
+| 5%–10% | 140 | 6.97% | 7.33% | 7.86% |
+| 10%–25% | 96 | 15.38% | 16.04% | 8.33% |
+| 25%–50% | 53 | 34.72% | 35.40% | 33.96% |
+| 50%–100% | 10 | 57.93% | 58.08% | 50.00% |
+
+#### Rival originally ahead
+
+Fails comparison. 4 weeks with changes, 42 positives in 4 weeks. Weekly improvements 2, regressions 2. Season regressions 0.
+
+| Cycle or group | N | Observed | Expected | Adjusted | Log loss | Adjusted | Change | Brier | Adjusted | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026 W8 | 297 | 2 | 3.23 | 3.23 | 0.047231 | 0.047231 | +0.000000 | 0.007394 | 0.007394 | +0.000000 |
+| 2026 W9 | 298 | 4 | 3.07 | 3.07 | 0.060844 | 0.060844 | +0.000000 | 0.013009 | 0.013009 | +0.000000 |
+| 2026 W10 | 295 | 1 | 1.43 | 1.43 | 0.020628 | 0.020628 | +0.000000 | 0.003479 | 0.003479 | +0.000000 |
+| 2026 W11 | 296 | 13 | 8.41 | 8.46 | 0.159111 | 0.158993 | -0.000118 | 0.038215 | 0.038206 | -0.000009 |
+| 2026 W12 | 298 | 8 | 8.37 | 8.53 | 0.124344 | 0.124379 | +0.000034 | 0.027811 | 0.027891 | +0.000081 |
+| 2026 W13 | 295 | 13 | 7.81 | 8.99 | 0.170190 | 0.167692 | -0.002498 | 0.040506 | 0.040440 | -0.000066 |
+| 2026 W14 | 299 | 8 | 7.78 | 8.84 | 0.132308 | 0.132454 | +0.000146 | 0.027044 | 0.027475 | +0.000431 |
+| 2026 W15 | 0 | — | — | — | — | — | — | — | — | — |
+| Overall | 2078 | 49 | 40.11 | 42.55 | 0.102099 | 0.101753 | -0.000346 | 0.022490 | 0.022553 | +0.000063 |
+| Changed | 1188 | 42 | 32.37 | 34.82 | 0.146395 | 0.145791 | -0.000604 | 0.033363 | 0.033473 | +0.000110 |
+
+| Original probability | N | Mean | Adjusted mean | Observed rate |
+|---|---:|---:|---:|---:|
+| 0%–1% | 1439 | 0.56% | 0.59% | 0.69% |
+| 1%–5% | 462 | 2.01% | 2.14% | 4.98% |
+| 5%–10% | 94 | 6.91% | 7.38% | 7.45% |
+| 10%–25% | 62 | 14.49% | 15.40% | 6.45% |
+| 25%–50% | 18 | 32.17% | 33.92% | 22.22% |
+| 50%–100% | 3 | 51.63% | 51.95% | 33.33% |
+
+### Yahoo historical estimates
+
+#### Coverage
+
+| Cycle | Forecasts | Rival | Unowned | Ours | Missing or uncertain | Pending | Shift |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2026 W8 | 100 | 6 | 78 | 2 | 14 | 0 | +0.0000 |
+| 2026 W9 | 100 | 9 | 70 | 3 | 18 | 0 | +0.0000 |
+| 2026 W10 | 100 | 12 | 65 | 2 | 21 | 0 | +0.0000 |
+| 2026 W11 | 100 | 9 | 83 | 1 | 7 | 0 | -0.0511 |
+| 2026 W12 | 100 | 7 | 74 | 1 | 18 | 0 | +0.1312 |
+| 2026 W13 | 100 | 19 | 70 | 1 | 10 | 0 | +0.1002 |
+| 2026 W14 | 100 | 6 | 90 | 1 | 3 | 0 | +0.1182 |
+| 2026 W15 | 100 | 0 | 0 | 0 | 0 | 100 | +0.3328 |
+
+#### Any rival
+
+Fails comparison. 4 weeks with changes, 41 positives in 4 weeks. Weekly improvements 2, regressions 2. Season regressions 0.
+
+| Cycle or group | N | Observed | Expected | Adjusted | Log loss | Adjusted | Change | Brier | Adjusted | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026 W8 | 84 | 6 | 8.02 | 8.02 | 0.254569 | 0.254569 | +0.000000 | 0.066073 | 0.066073 | +0.000000 |
+| 2026 W9 | 79 | 9 | 7.90 | 7.90 | 0.334676 | 0.334676 | +0.000000 | 0.096731 | 0.096731 | +0.000000 |
+| 2026 W10 | 77 | 12 | 7.64 | 7.64 | 0.426880 | 0.426880 | +0.000000 | 0.129403 | 0.129403 | +0.000000 |
+| 2026 W11 | 92 | 9 | 9.00 | 8.60 | 0.287555 | 0.287667 | +0.000112 | 0.080456 | 0.080722 | +0.000266 |
+| 2026 W12 | 81 | 7 | 5.70 | 6.43 | 0.291701 | 0.290178 | -0.001522 | 0.078545 | 0.078292 | -0.000253 |
+| 2026 W13 | 89 | 19 | 6.93 | 7.58 | 0.579190 | 0.565968 | -0.013222 | 0.181045 | 0.178725 | -0.002319 |
+| 2026 W14 | 96 | 6 | 7.34 | 8.17 | 0.211990 | 0.214142 | +0.002152 | 0.054039 | 0.054050 | +0.000011 |
+| 2026 W15 | 0 | — | — | — | — | — | — | — | — | — |
+| Overall | 598 | 68 | 52.53 | 54.35 | 0.338921 | 0.337109 | -0.001811 | 0.097359 | 0.097022 | -0.000337 |
+| Changed | 358 | 41 | 28.97 | 30.79 | 0.340731 | 0.337705 | -0.003026 | 0.097947 | 0.097384 | -0.000563 |
+
+| Original probability | N | Mean | Adjusted mean | Observed rate |
+|---|---:|---:|---:|---:|
+| 5%–10% | 512 | 7.83% | 8.12% | 7.42% |
+| 10%–25% | 84 | 14.16% | 14.50% | 34.52% |
+| 25%–50% | 2 | 27.90% | 28.89% | 50.00% |
+
+#### Rival originally ahead
+
+Insufficient evidence. 4 weeks with changes, 17 positives in 4 weeks. Weekly improvements 1, regressions 3. Season regressions 1.
+
+| Cycle or group | N | Observed | Expected | Adjusted | Log loss | Adjusted | Change | Brier | Adjusted | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026 W8 | 84 | 0 | 1.29 | 1.29 | 0.015444 | 0.015444 | +0.000000 | 0.000246 | 0.000246 | +0.000000 |
+| 2026 W9 | 79 | 0 | 0.62 | 0.62 | 0.007877 | 0.007877 | +0.000000 | 0.000067 | 0.000067 | +0.000000 |
+| 2026 W10 | 77 | 9 | 6.48 | 6.48 | 0.362383 | 0.362383 | +0.000000 | 0.103907 | 0.103907 | +0.000000 |
+| 2026 W11 | 92 | 8 | 7.75 | 7.39 | 0.261824 | 0.262063 | +0.000239 | 0.072305 | 0.072583 | +0.000278 |
+| 2026 W12 | 81 | 2 | 2.06 | 2.34 | 0.111876 | 0.112190 | +0.000314 | 0.023869 | 0.023863 | -0.000006 |
+| 2026 W13 | 89 | 4 | 1.45 | 1.60 | 0.194672 | 0.191880 | -0.002791 | 0.043495 | 0.043383 | -0.000113 |
+| 2026 W14 | 96 | 3 | 4.57 | 5.10 | 0.133324 | 0.135577 | +0.002253 | 0.029445 | 0.029598 | +0.000153 |
+| 2026 W15 | 0 | — | — | — | — | — | — | — | — | — |
+| Overall | 598 | 26 | 24.20 | 24.82 | 0.155682 | 0.155707 | +0.000026 | 0.038980 | 0.039030 | +0.000050 |
+| Changed | 358 | 17 | 15.82 | 16.43 | 0.176745 | 0.176787 | +0.000043 | 0.042691 | 0.042774 | +0.000083 |
+
+| Original probability | N | Mean | Adjusted mean | Observed rate |
+|---|---:|---:|---:|---:|
+| 0%–1% | 69 | 0.71% | 0.71% | 0.00% |
+| 1%–5% | 340 | 2.32% | 2.55% | 2.35% |
+| 5%–10% | 165 | 7.57% | 7.47% | 6.06% |
+| 10%–25% | 23 | 13.43% | 13.40% | 34.78% |
+| 25%–50% | 1 | 25.50% | 25.50% | 0.00% |

@@ -1,5 +1,21 @@
 # HANDOFF: streamer
 
+## Prospective waiver calibration, 17 December 2026
+
+The live build now grades frozen pre-clear forecasts on next-week ownership.
+Check results/{espn,yahoo}/waiver_calibration.md and run
+`.venv/bin/python scripts/grade_waiver_competition.py` offline. Neither
+league had an eligible pre-clear forecast at 026b39f1. The ESPN pickups
+predate the first Thursday forecasts. Yahoo needs a fresh sign-in (issue 12).
+The first potential pair is Week 16, closing 2 a.m. ET on 30 December
+if the Week 16 decision and Week 17 outcome both arrive. Days with no
+sync and our own acquisitions stay ungraded.
+
+The historical replay in “Prospective waiver calibration” in DECISIONS.md
+failed the comparison. Keep the engine fixed. Continue collecting real
+decisions, including future seasons, before considering either profile.
+The weekly reports never apply the shadow adjustment to a recommendation.
+
 ## Partial waiver wins and observed competition, 17 December 2026
 
 The page now pairs each target with a cut safe even if other claims miss.
