@@ -178,11 +178,22 @@ def top_n_probability(
     cutoff: int,
     draws: int = 4000,
     seed: int = 11,
+    weeks=None,
 ) -> np.ndarray:
-    """P(finishing inside the top ``cutoff``) for each unit on a slate."""
+    """P(finishing inside the top ``cutoff``) for each unit on a slate,
+    ranked within its own week when ``weeks`` is given. The slate holds this
+    week and next; ranked together, each week's probabilities summed to
+    about half the cutoff (ESPN D/ST, 2026 week 15: 6.25 against 12)."""
     preds = np.asarray(predictions, float)
     if len(preds) == 0:
         return preds
+    if weeks is not None:
+        weeks = np.asarray(weeks)
+        out = np.empty(len(preds))
+        for w in np.unique(weeks):
+            m = weeks == w
+            out[m] = top_n_probability(preds[m], bands, cutoff, draws, seed)
+        return out
     rng = np.random.default_rng(seed)
     sims = bands.sample(preds, draws, rng)
     # Rank descending within each simulated week; ties broken by draw order.

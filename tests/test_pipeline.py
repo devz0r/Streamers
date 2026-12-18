@@ -441,3 +441,34 @@ def only_enhancing_scripts(html: str) -> bool:
     import re
 
     return all("data-enhance" in tag or "application/json" in tag for tag in re.findall(r"<script[^>]*>", html))
+
+
+def test_the_starting_kicker_is_the_one_who_kicked_last_by_season_and_week_together():
+    """Latest season and latest week taken separately put a kicker gone since
+    2025 week 18 ahead of this season's week-14 kicker (KC, 2026 week 15)."""
+    import pandas as pd
+
+    from streamer.pipeline import resolve_starting_kickers
+
+    rows = [dict(season=2025, week=w, posteam="KC", kicker_player_id="b", kicker_player_name="H.Butker",
+                 field_goal_attempt=1, extra_point_attempt=0, play_id=w) for w in range(1, 19)]
+    rows += [dict(season=2026, week=w, posteam="KC", kicker_player_id="b", kicker_player_name="H.Butker",
+                  field_goal_attempt=1, extra_point_attempt=0, play_id=100 + w) for w in range(1, 4)]
+    rows += [dict(season=2026, week=w, posteam="KC", kicker_player_id="t", kicker_player_name="J.Tucker",
+                  field_goal_attempt=1, extra_point_attempt=0, play_id=200 + w) for w in range(4, 15)]
+    out = resolve_starting_kickers(pd.DataFrame(rows), ["KC"])
+    assert out.set_index("team").loc["KC", "player_name"] == "J.Tucker"
+
+
+def test_top_12_probabilities_rank_each_week_on_its_own():
+    import numpy as np
+
+    from streamer.models.base import ResidualBands, top_n_probability
+
+    rng = np.random.default_rng(0)
+    preds = np.concatenate([rng.normal(8, 2, 32), rng.normal(8, 2, 32)])
+    bands = ResidualBands.fit(rng.normal(8, 2, 500), rng.normal(8, 4, 500))
+    weeks = np.repeat([15, 16], 32)
+    p = top_n_probability(preds, bands, 12, draws=2000, weeks=weeks)
+    assert abs(p[weeks == 15].sum() - 12) < 1e-6 and abs(p[weeks == 16].sum() - 12) < 1e-6
+    assert abs(top_n_probability(preds, bands, 12, draws=2000).sum() - 12) < 1e-6      # one pool of 64

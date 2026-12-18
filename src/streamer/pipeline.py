@@ -66,12 +66,15 @@ def resolve_starting_kickers(
     ]
     if kicks.empty:
         return pd.DataFrame(columns=["team", "player_id", "player_name"])
-    kicks = kicks.sort_values(["season", "week"])
+    # One time key: the latest season and the latest week taken separately
+    # let a kicker gone since 2025 week 18 outrank this season's week-14
+    # kicker (Baltimore, Kansas City, Miami and the Rams, 2026 week 15).
+    kicks = kicks.assign(_when=kicks["season"].astype(int) * 100 + kicks["week"].astype(int))
     latest = (
         kicks.groupby(["posteam", "kicker_player_id", "kicker_player_name"], dropna=False)
-        .agg(last_season=("season", "max"), last_week=("week", "max"), kicks=("play_id", "count"))
+        .agg(last=("_when", "max"), kicks=("play_id", "count"))
         .reset_index()
-        .sort_values(["posteam", "last_season", "last_week", "kicks"])
+        .sort_values(["posteam", "last", "kicks"])
         .groupby("posteam")
         .tail(1)
     )

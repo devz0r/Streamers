@@ -234,7 +234,8 @@ class KickerModel:
         )
         out["ceiling"] = self.core.bands.quantile(preds, float(cfg.model["ceiling_quantile"]))
         out["p_top12"] = top_n_probability(
-            preds, self.core.bands, cfg.startable_rank, int(cfg.model["sim_draws"])
+            preds, self.core.bands, cfg.startable_rank, int(cfg.model["sim_draws"]),
+            weeks=out["week"].to_numpy() if "week" in out else None,
         )
         return Projection(frame=out, feature_weights=self.core.weights, estimator_kind=self.core.kind)
 
@@ -346,7 +347,8 @@ class DstModel:
         out["floor"] = self.core.bands.quantile(preds, float(cfg.model["floor_quantile"]))
         out["ceiling"] = self.core.bands.quantile(preds, float(cfg.model["ceiling_quantile"]))
         out["p_top12"] = top_n_probability(
-            preds, self.core.bands, cfg.startable_rank, int(cfg.model["sim_draws"])
+            preds, self.core.bands, cfg.startable_rank, int(cfg.model["sim_draws"]),
+            weeks=out["week"].to_numpy() if "week" in out else None,
         )
         return Projection(frame=out, feature_weights=self.core.weights, estimator_kind=self.core.kind)
 

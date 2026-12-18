@@ -10499,3 +10499,9 @@ Insufficient evidence. 4 weeks with changes, 17 positives in 4 weeks. Weekly imp
 | 5%–10% | 165 | 7.57% | 7.47% | 6.06% |
 | 10%–25% | 23 | 13.43% | 13.40% | 34.78% |
 | 25%–50% | 1 | 25.50% | 25.50% | 0.00% |
+
+### D/ST and kicker: top-12 odds by week, and the starting kicker (week 15)
+Two bugs found in review, both fixed:
+- **P(top-12) ranked two weeks together.** The ranking slate holds this week and next (for the two-week hold flag), and `top_n_probability` ranked all 64 units in one pool, so each week's probabilities summed to about half the cutoff (2026 week 15: ESPN D/ST 6.25 against 12, Yahoo 7.25 against 14). It now ranks within each week (`weeks=`); projections, floors and ceilings are unchanged.
+- **The starting kicker took the latest season and the latest week separately** (`pipeline.resolve_starting_kickers`), so a kicker last seen in 2025 week 18 outranked this season's week-14 kicker. Week 15 had four wrong: Baltimore (Loop, now Patterson), Kansas City (Butker, now Tucker), the Rams (Mevis, now McManus), Miami (Patterson, now Carlson). It now uses one season-and-week key.
+Not changed: kicker training drops team-games with no field goal or extra point attempt (35 of 2,718 in 2021-2025, 1.3%), which lifts every kicker's mean by about 0.1 a game and thins the zero tail. Including them is a model change and needs the walk-forward test first.
