@@ -139,6 +139,18 @@ class Seeding:
     n_sims: int
 
 
+@dataclass(frozen=True)
+class PlayoffStakes:
+    """This team's current championship game, separate from regular-season stakes."""
+
+    week: int
+    team_id: str
+    opponent_id: str | None
+    rounds_left: int
+    status: str
+    title_if_win: float | None = None  # losing a knockout game is always terminal
+
+
 @dataclass
 class Stakes:
     """What each remaining game is worth to one team."""
@@ -148,6 +160,7 @@ class Stakes:
     p_playoffs: float
     exp_wins: float
     n_sims: int
+    playoff: PlayoffStakes | None = None
 
     def must_win(self, share: float = 1.25) -> list[GameStakes]:
         """Games whose swing stands out: at least ``share`` times the
@@ -1057,9 +1070,12 @@ class SeasonModel:
                 wins += wk > med[None, :]
         return wins, points, results
 
-    def _playoffs(self, scores: np.ndarray, wins: np.ndarray, points: np.ndarray):
+    def _playoffs(self, scores: np.ndarray, wins: np.ndarray, points: np.ndarray,
+                  *, advance: int | None = None):
         """Seeds by record then points, then the bracket: who made it, who
-        had a bye, and the champion per simulation."""
+        had a bye, and the champion per simulation. For the weekly stakes,
+        force one team through its open game on the same draws. The rest
+        of the bracket, including any subsequent reseeding, plays out normally."""
         n_t = len(self.teams)
         post = getattr(self, "postseason", None)
         p_teams = min(self.playoff_teams, n_t)
@@ -1095,6 +1111,11 @@ class SeasonModel:
                     nxt.append(a if b is None else b)
                     nxt_seed.append(sa if b is None else sb)
                     continue
+                if advance is not None and post and r == first and advance in (a[0], b[0]):
+                    # The verified current opponents are fixed across all draws.
+                    nxt.append(a if a[0] == advance else b)
+                    nxt_seed.append(sa if a[0] == advance else sb)
+                    continue
                 ra = sum(scores[a, np.arange(self.n), k] for k in ks)
                 rb = sum(scores[b, np.arange(self.n), k] for k in ks)
                 if post and r == first and self.round_weeks > 1:
@@ -1112,6 +1133,34 @@ class SeasonModel:
         return made, byes, champ
 
     # -- what each game is worth ---------------------------------------
+    def _playoff_stakes(self, i, scores, wins, points) -> PlayoffStakes | None:
+        post = self.postseason
+        if post is None:
+            return None
+        tid = self.teams[i].team_id
+        opp = post.opponents.get(tid)
+        left = self.rounds - post.round_index
+        live = {post.seeds[seed - 1] for seed in post.bracket if seed is not None}
+        value = None
+        if i not in live:
+            status = "eliminated"
+        elif len(live) == 1:
+            status = "champion"
+        elif tid in post.bye_ids:
+            status = "bye"
+        elif self.team_index[opp] not in live:
+            status = "advanced"
+        elif self.round_weeks != 1:
+            # This week's P(win) cannot stand in for winning on aggregate.
+            status = "multiweek"
+        else:
+            status = "active"
+            # Forcing advancement also works when the team loses every
+            # baseline draw. Filtering to observed wins would bias later rounds.
+            champ = self._playoffs(scores, wins, points, advance=i)[2]
+            value = float(np.mean(champ == i))
+        return PlayoffStakes(int(self.snapshot.week), tid, opp, left, status, value)
+
     def stakes(self, team_id: str, override: dict[str, np.ndarray] | None = None) -> Stakes:
         """For each of the team's remaining regular-season games: P(playoffs)
         and P(title) if he wins it and if he loses it, everything else in
@@ -1119,7 +1168,8 @@ class SeasonModel:
         teams' records, so a game against a rival for the same playoff spot
         swings more than one against a team out of reach.
 
-        Also the playoff odds by final win total -- what record gets in."""
+        Also the playoff odds by final win total and the value of the
+        current knockout game once the bracket is known."""
         scores = self._scores(override)
         i = self.team_index[team_id]
         wins, points, results = self._regular_season(scores)
@@ -1146,7 +1196,8 @@ class SeasonModel:
         by_wins = {int(k): (float(made0[i][final == k].mean()), int((final == k).sum()))
                    for k in np.unique(final)}
         return Stakes(games=games, by_wins=by_wins, p_playoffs=float(made0[i].mean()),
-                      exp_wins=float(wins[i].mean()), n_sims=self.n)
+                      exp_wins=float(wins[i].mean()), n_sims=self.n,
+                      playoff=self._playoff_stakes(i, scores, wins, points))
 
     def week_values(self, team_id: str, points: float = 5.0,
                     override: dict[str, np.ndarray] | None = None) -> dict[int, float]:

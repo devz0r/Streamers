@@ -8,7 +8,9 @@ Season moves are already priced in title odds. A move that only changes
 this week -- a lineup swap, a streamed defence or kicker -- moves P(win the
 week), and a win this week is worth a measured amount of title odds (the
 must-win calculation: this week's game forced to a win and to a loss in
-every simulated season). Their product is the move's title-odds value.
+every simulated season). In a knockout game the swing is the title
+chance with advancement forced, since a loss ends the season. Their
+product is the estimated title gain from this week's change alone.
 
 A trade adds its gain only if the other manager says yes, so it is ranked
 by the expected gain (gain x chance of a yes), with the gain if accepted
@@ -23,6 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .title_moves import BLOCK_NOTE, move_text
+from .unit_drift import stream_edge
 
 KINDS = ("Lineup", "Stream", "Pickup", "Waiver", "Stash", "Block", "Plan", "Trade")
 
@@ -46,11 +49,20 @@ class HubAction:
 
 
 def week_title_value(report) -> float | None:
-    """Title odds a win this week is worth, from the must-win calculation."""
+    """Title swing for the same game the weekly lineup was scored against."""
     st = getattr(report, "stakes", None)
     if st is None:
         return None
     week = int(report.snapshot.week)
+    playoff = getattr(st, "playoff", None)
+    if playoff is not None:
+        match = report.snapshot.matchup
+        if (playoff.status != "active" or playoff.week != week or match is None or match.week != week
+                or match.my_team_id != playoff.team_id or match.opponent_team_id != playoff.opponent_id
+                or report.snapshot.my_team.team_id != playoff.team_id
+                or report.optimisation.opponent is None):
+            return None
+        return playoff.title_if_win
     game = next((g for g in st.games if g.week == week), None)
     return None if game is None else max(game.title_win - game.title_loss, 0.0)
 
@@ -72,31 +84,46 @@ def _second_opinion(report, cfg):
 def actions(report, cfg=None) -> list[HubAction]:
     """Every priced move, best first."""
     out: list[HubAction] = []
+    playoff = getattr(getattr(report, "stakes", None), "playoff", None)
+    if playoff and playoff.status in ("champion", "eliminated"):
+        return []
     second = _second_opinion(report, cfg)
     per_win = week_title_value(report)
     opt = report.optimisation
 
     # -- this week ------------------------------------------------------
+    def fixed(player):
+        return player is not None and (player.locked or player.actual_points is not None)
+
     cur = report.current_win_probability
-    if per_win is not None and cur is not None and opt.changes:
+    if per_win is not None and cur is not None and opt.changes and not any(
+            fixed(b) or fixed(s) or s.is_out for _, b, s in opt.changes):
         dp = report.win_probability - cur
         if dp > 0:
             swaps = "; ".join(f"start {s.name}" + (f" over {b.name}" if b is not None else "")
                               for _slot, b, s in opt.changes)
             out.append(HubAction("Lineup", "Set the recommended lineup", swaps, dp * per_win,
-                                 f"P(win this week) {cur:.0%} to {report.win_probability:.0%}", "lineup"))
+                                 f"P(win this week) {cur:.1%} to {report.win_probability:.1%}", "lineup"))
     if per_win is not None:
         for pos, label in (("DST", "defence"), ("K", "kicker")):
             opts = report.streams.get(pos) or []
             mine = next((o for o in opts if o.current), None)
-            best = next((o for o in opts if not o.current), None)
-            if mine is None or best is None or best.win_probability <= mine.win_probability:
+            if mine is None or fixed(mine.player):
+                continue
+            best = next((o for o in opts if not o.current and not fixed(o.player) and not o.player.is_out), None)
+            if best is None or best.win_probability <= mine.win_probability:
                 continue
             dp = best.win_probability - mine.win_probability
+            if playoff and not any(stream_edge(best, mine)):
+                continue
             over = (f"your {label} slot is empty" if mine.player.player_id.startswith("__empty_")
                     else f"{label} for this week, over {mine.player.name}")
-            out.append(HubAction("Stream", f"Stream {best.player.name}", over, dp * per_win,
-                                 f"P(win this week) +{dp * 100:.1f}", "streams"))
+            note = f"P(win this week) +{dp * 100:.1f}"
+            if playoff:
+                note += " with the recommended lineup"
+                if best.player.on_waivers:
+                    note += " if the claim clears before kickoff"
+            out.append(HubAction("Stream", f"Stream {best.player.name}", over, dp * per_win, note, "streams"))
 
     # A free agent for this week: priced as the whole move where the season
     # engine could (this week and the rest of the season, the drop

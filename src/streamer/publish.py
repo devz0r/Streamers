@@ -1376,10 +1376,17 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
                 except Exception as exc:  # noqa: BLE001 - a log must never block the page
                     log.warning("odds log for %s skipped: %s", name, exc)
             report.objective = getattr(engine, "objective", "title")
+            # Use the same playoff draws for every team, including game-day
+            # views which rebuild the lineup without their own title engine.
+            if primary and shared is not None and engine.model.postseason is not None:
+                shared["playoff_stakes"] = {t.team_id: engine.model.stakes(t.team_id) for t in snap.teams}
+                active = sum(s.playoff.status == "active" for s in shared["playoff_stakes"].values())
+                log.info("%s playoff Hub week %d: %d teams with open knockout games", name, snap.week, active)
+            report.stakes = ((shared or {}).get("playoff_stakes", {}).get(snap.my_team.team_id)
+                             or engine.model.stakes(snap.my_team.team_id))
             report.title_moves = engine.moves(5)
             report.passed = engine.passed
             report.waiver_rank = engine.rank
-            report.stakes = engine.model.stakes(snap.my_team.team_id)
             try:
                 from .roster import unit_drift as _ud
 
@@ -1664,6 +1671,7 @@ def _team_views(snap, bound: Config, rankings, projected, shared: dict | None = 
                 report.light = not is_full
                 if odds is not None and tid in odds.team_ids:
                     report.season = dataclasses.replace(odds, mine=odds.team_ids.index(tid))
+                report.stakes = shared.get("playoff_stakes", {}).get(tid)
                 panel = team_sections(view, report, [], cfg)
                 tabs = dict(prev.get("tabs") or {})
                 tabs.update({k: panel[k] for k in ("hub", "lineup", "kpis") if panel.get(k)})

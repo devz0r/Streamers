@@ -682,38 +682,61 @@ def kpi_tiles(snapshot: LeagueSnapshot, report: MatchupReport) -> str:
 def _hub(report: MatchupReport, uid: str, cfg: Config | None = None) -> str:
     """Every move you can make -- lineup, streams, waivers, blocks, plans,
     trades -- ranked by what it does to your title odds."""
-    from .hub import actions
+    from .hub import actions, week_title_value
 
     o = report.season
     if o is None or o.mine is None:
         return ""
     m = o.mine
     st = report.stakes
-    need = st.wins_needed(0.5) if st is not None else None
-    pace = (f" &middot; about {need} wins get you in; on pace for {st.exp_wins:.1f}"
-            if need is not None else "")
+    post = getattr(st, "playoff", None)
+    value = week_title_value(report) if post else None
+    if post:
+        stage = "Semifinal" if post.rounds_left == 2 else "Playoff game"
+        statuses = {"bye": "Playoff bye · Plan for the next round",
+                    "eliminated": "Out of title contention",
+                    "champion": "League champion",
+                    "advanced": "Advanced to the next round",
+                    "multiweek": "Multiweek round · Weekly win odds alone cannot price advancement"}
+        if value is None:
+            context = statuses.get(post.status, "Waiting for a verified playoff matchup")
+        elif post.rounds_left == 1:
+            context = "Championship final · Winning this game wins the title"
+        else:
+            context = f"{stage} · Win this game and your estimated title chance is {value:.1%}"
+    else:
+        need = st.wins_needed(0.5) if st is not None else None
+        pace = (f" &middot; about {need} wins get you in; on pace for {st.exp_wins:.1f}"
+                if need is not None else "")
+        context = f"{o.p_playoffs[m]:.0%} to make the playoffs{pace}"
+    meta = "Points of title probability" if post else "every move, ranked by what it adds"
     head = (
         '<div class="card hub"><div class="row"><div class="rank">&#127942;</div>'
         '<div><span class="name">Championship hub</span> '
-        f'<span class="opp">{o.p_playoffs[m]:.0%} to make the playoffs{pace}</span></div>'
+        f'<span class="opp">{context}</span></div>'
         f'<div class="pts">{o.p_title[m]:.1%}</div></div>'
-        '<div class="meta"><span>P(title)</span><span>every move, ranked by what it adds</span></div></div>'
+        f'<div class="meta"><span>P(title)</span><span>{meta}</span></div></div>'
     )
+    if post and post.status in ("champion", "eliminated"):
+        return head
     acts = actions(report, cfg)
+    if not acts and post and value is None:
+        return head
     if not acts:
         return head + '<p class="sub">Nothing on offer raises your title odds right now.</p>'
 
     def row(i, a):
         link = tab_link(uid, _TAB_OF.get(a.section, a.section))
+        gain = "&lt;0.1" if 0 < a.gain < 0.0005 else f"{a.gain * 100:+.1f}"
         return (f'<tr><td>{i}</td><td class="unit"><span class="kind kind-{a.kind.lower()}">{a.kind}</span> '
                 f"<b>{_e(a.headline)}</b><div class='why'>{_e(a.detail)}; {_e(a.note)} &middot; {link}</div></td>"
                 f'<td class="{"pos" if a.firm else ""}"><span class="delta{"" if a.firm else " soft"}">'
-                f"{a.gain * 100:+.1f}</span>"
+                f"{gain}</span>"
                 + (f'<div class="po" title="what it adds times the chance he says yes">expected: '
                    f"{a.if_yes * 100:+.1f} &times; {a.accept:.0%}</div>"
                    if getattr(a, "if_yes", None) is not None else "")
                 + (f'<div class="po" title="change in your chance to make the playoffs">'
-                   f"playoffs {a.playoffs * 100:+.1f}</div>" if a.playoffs is not None else "")
+                   f"playoffs {a.playoffs * 100:+.1f}</div>" if not post and a.playoffs is not None else "")
                 + "</td></tr>")
 
     rows = "".join(row(i + 1, a) for i, a in enumerate(acts[:_HUB_SHOWN]))
@@ -722,13 +745,18 @@ def _hub(report: MatchupReport, uid: str, cfg: Config | None = None) -> str:
         extra = "".join(row(i + 1, a) for i, a in enumerate(acts) if i >= _HUB_SHOWN)
         more = (f"<details><summary>{len(acts) - _HUB_SHOWN} more</summary><div class='scroll'>"
                 f"<table class='hub-table'><tbody>{extra}</tbody></table></div></details>")
+    explanation = (
+        "Gains are percentage points of title probability. Lineup and stream estimates use this week's "
+        "win improvement times your title chance after advancing. Streams assume you can start the player "
+        "and exclude any drop or waiver cost. Compare moves separately and refresh after each change."
+        if post else
+        "Each gain is in percentage points of title probability. Playoff gains appear underneath. "
+        "Make one move and refresh. Lineup and stream gains use the value of winning this week. "
+        "Trades are weighted by the chance of acceptance.")
     return (head + "<div class='scroll'><table class='hub-table'><thead><tr><th>#</th>"
             "<th class='unit'>Move</th><th>+Title</th></tr></thead>"
             f"<tbody>{rows}</tbody></table></div>{more}"
-            '<p class="sub">Points of title odds (and, under it, of playoff odds) each move adds on its own, against your roster as it '
-            "stands -- they do not add up; make the top one and refresh. This week's lineup and "
-            "streams are priced through what a win this week is worth to your title odds. A trade needs "
-            "a yes, so it is ranked by what it adds times the chance he accepts.</p>"
+            f'<p class="sub">{explanation}</p>'
             + ('<p class="sub">Consensus notes are analysis based on data from '
                '<a href="https://www.fantasypros.com">FantasyPros</a>.</p>'
                if any("FantasyPros" in a.detail for a in acts) else ""))
@@ -1815,8 +1843,8 @@ def _streams(report: MatchupReport) -> str:
             win_gap = (o.win_probability - mine.win_probability) * 100 if mine else 0.0
             # Also worth it when the win chance (what the lineup simulation maximises, with its correlations) is
             # ahead by more than half a point and twice its noise, even if the projection is not.
-            real_win = win_gap >= 0.5 and win_gap >= 2.0 * o.noise * 100
-            move = ("&ndash;" if o.current else f"+{gap:.1f}: worth it" if gap >= unit_drift.MOVE_POINTS
+            by_points, real_win = unit_drift.stream_edge(o, mine) if mine else (False, False)
+            move = ("&ndash;" if o.current else f"+{gap:.1f}: worth it" if by_points
                     else f"+{win_gap:.1f} win chance: worth it" if real_win else "same tier")
             moved = unit_drift.note((getattr(report, "unit_drift", None) or {}).get(
                 f"{pos}:{normalize_team(o.player.team or '')}"), pos)

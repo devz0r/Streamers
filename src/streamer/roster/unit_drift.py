@@ -30,6 +30,13 @@ SHOW_IMPLIED = 0.5
 _IMPLIED = re.compile(r"implied ([0-9]+(?:\.[0-9]+)?)")
 
 
+def stream_edge(option, current) -> tuple[bool, bool]:
+    """The streaming table and playoff Hub use the same swap thresholds."""
+    gap = float(option.player.projection or 0) - float(current.player.projection or 0)
+    delta = option.win_probability - current.win_probability
+    return gap >= MOVE_POINTS, delta >= max(0.005, 2 * option.noise)
+
+
 def _path(cfg: Config):
     return cfg.results_dir / FILE
 
