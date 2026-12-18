@@ -51,6 +51,23 @@ def _no_byes(monkeypatch):
     monkeypatch.setattr(season_mod, "nfl_byes", lambda *a, **k: {})
 
 
+def test_replacement_draws_are_independent_and_reproducible(cfg):
+    model = SeasonModel(_league([1.0] * 6), cfg, n_sims=3000, seed=41)
+    model._wire_level = lambda *args: 8.0
+    model._fill_cache.clear()
+    a, _ = model._fill('RB', 0, True, None, 0)
+    b, _ = model._fill('RB', 1, True, None, 0)
+    c, _ = model._fill('RB', 0, True, None, 1)
+    assert np.std(a - b) > 3
+    assert np.std(a - c) > 3
+    subset = np.array([7, 3, 11])
+    sampled, _ = model._fill('RB', 0, True, subset, 0)
+    np.testing.assert_array_equal(sampled.reshape(len(subset), -1), a.reshape(model.n, -1)[subset])
+    model._fill_cache.clear()
+    again, _ = model._fill('RB', 0, True, None, 0)
+    np.testing.assert_array_equal(a, again)
+
+
 def test_odds_add_up_and_the_strongest_team_is_the_favourite(cfg):
     snap = _league([1.0, 1.3, 0.9, 0.8, 1.0, 0.95])
     odds = SeasonModel(snap, cfg, n_sims=1500).odds()

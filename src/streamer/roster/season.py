@@ -408,8 +408,8 @@ class SeasonModel:
         # real manager does and what stops a frozen roster from overvaluing
         # bench depth.
         self.replacement = replacement_levels(snapshot, simulated=True)
-        noise_rng = np.random.default_rng(seed + 7)
-        self.rep_noise = {slot: noise_rng.standard_normal((n_sims, len(self.weeks))) for slot, _c in self.slots}
+        self.rep_seed = seed + 7
+        self.rep_noise = {}
         # The wire, week by week (``roster.wire_thinning``): a free agent on
         # bye fills nothing that week, and when several teams need the same
         # fill-in, the ones ahead of you in waiver order take the best. Each
@@ -574,8 +574,8 @@ class SeasonModel:
         now_k = self.lag if no_wire_now and self.lag < n_w else None
         now_flat = (np.tile(np.arange(n_w), n) == now_k) if now_k is not None else None
 
-        def fill(slot):
-            rep, low = self._fill(slot, team, _compete, _sims)
+        def fill(slot, position=0):
+            rep, low = self._fill(slot, team, _compete, _sims, position)
             if now_flat is None:
                 return rep, low
             return (np.where(now_flat, 0.0, np.broadcast_to(rep, now_flat.shape)),
@@ -601,8 +601,8 @@ class SeasonModel:
         for i, (slot, count) in enumerate(self.slots):
             idx = eligible[i]
             if idx.size == 0:
-                rep_score, _floor = fill(slot)
-                for _ in range(count):
+                for position in range(count):
+                    rep_score, _floor = fill(slot, position)
                     total += rep_score
                     if _holes is not None:
                         _holes[slot] = _holes.get(slot, 0) + np.ones((n, n_w), np.int16)
@@ -619,7 +619,7 @@ class SeasonModel:
                         for at, j in enumerate(idx):
                             state[int(j)] = hit[1][at]
                     continue
-            rep_score, floor = fill(slot)
+            _rep_score, floor = fill(slot)
             # The slot's eligible players, each as he stands now.
             sub = self._lv_p[cols[idx]] if _sims is None else self._lv_p[np.ix_(cols[idx], m)]
             for at, j in enumerate(idx):
@@ -630,7 +630,8 @@ class SeasonModel:
                     for mask in masks.get(j, ()):
                         sub[at] = np.where(mask, sub[at], -1.0)
             parts = []
-            for _ in range(count):
+            for position in range(count):
+                rep_score, _floor = fill(slot, position)
                 # Each pick takes the best eligible player not yet used, week
                 # by week; a used player is marked -2. Ties fall to the first.
                 if self._lv_plain:
@@ -652,16 +653,22 @@ class SeasonModel:
                 self._remember(key, parts, sub)
         return total.reshape(n, n_w)
 
-    def _fill(self, slot: str, team: int | None, compete: bool, sims: np.ndarray | None):
+    def _fill(self, slot: str, team: int | None, compete: bool, sims: np.ndarray | None, position: int = 0):
         """What ``slot`` scores filled from the wire, and the level a rostered
         player must reach to be started over it (each flat over the
         simulations asked for, or one number). Worked out once per slot and
         team on every simulation, then read for the ones wanted."""
-        key = (slot, team, compete)
+        key = (slot, team, compete, position)
         full = self._fill_cache.get(key) if self._wire_ready else None
         if full is None:
             rep = self._wire_level(slot, team, compete)
-            noise = self.rep_noise[slot]
+            noise_key = (slot, team, position)
+            if noise_key not in self.rep_noise:
+                import hashlib
+                digest = hashlib.sha256(repr((self.rep_seed, noise_key)).encode()).digest()
+                rng = np.random.default_rng(int.from_bytes(digest[:8], 'big'))
+                self.rep_noise[noise_key] = rng.standard_normal((self.n, len(self.weeks)))
+            noise = self.rep_noise[noise_key]
             if np.ndim(rep):
                 rep_score = np.where(rep > 0, np.maximum(rep + REPLACEMENT_SD * noise, 0.0), 0.0)
                 floor = np.maximum(rep, 0.0) + 1e-6
