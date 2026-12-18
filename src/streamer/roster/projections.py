@@ -851,7 +851,8 @@ def fit_platform_weight(cfg: Config, history: pd.DataFrame) -> tuple[float, int]
     path = cfg.results_dir / "skill_log.parquet"
     if not path.exists() or history is None or history.empty:
         return prior, 0
-    log_ = pd.read_parquet(path)
+    from . import deadlines
+    log_ = deadlines.read(path, cfg)
     if not {"model_projection", "platform_projection", "nfl_id"} <= set(log_.columns):
         return prior, 0
     log_ = log_[(log_["status"].fillna("") == "") & log_["platform_projection"].notna()

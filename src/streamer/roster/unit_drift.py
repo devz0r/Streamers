@@ -43,7 +43,11 @@ def _read(cfg: Config) -> dict:
 
 def record(cfg: Config, snapshot, rankings, now: datetime | None = None) -> int:
     """Note each ranked unit's reading now; the first of the week stands."""
-    stamp = (now or datetime.now(UTC)).isoformat()
+    from . import deadlines
+
+    now = deadlines.utc(now if now is not None else datetime.now(UTC))
+    stamp = now.isoformat()
+    games, _ = deadlines.calendar(cfg, snapshot.season)
     season, week = int(snapshot.season), int(snapshot.week)
     data = _read(cfg)
     if data.get("week") != [season, week]:
@@ -54,6 +58,9 @@ def record(cfg: Config, snapshot, rankings, now: datetime | None = None) -> int:
             continue
         for r in frame.itertuples():
             team = normalize_team(r.team)
+            game = games.get((week, team))
+            if not game or game[3] or not now < game[0]:
+                continue
             m = _IMPLIED.search(str(getattr(r, "rationale", "") or ""))
             now_ = {"exp": round(float(r.expected_points), 2), "imp": float(m.group(1)) if m else None,
                     "opp": normalize_team(getattr(r, "opponent", "") or "")}

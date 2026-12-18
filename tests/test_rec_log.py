@@ -65,7 +65,8 @@ def test_the_stated_chance_reads_the_simulated_weeks_ahead():
     assert rec_log.p_hit(m, _p("1"), _p("9"), 5) == (None, 0)            # a player the simulation lacks
 
 
-def test_a_team_rerun_the_same_day_replaces_its_rows(tmp_cfg):
+def test_same_day_refreshes_preserve_earlier_runs(forecast_cfg):
+    tmp_cfg = forecast_cfg
     snap, rep = _snap(), _report([_move(_p("1"), _p("2"))])
     t1 = datetime(2026, 10, 6, 15, tzinfo=UTC)
     rec_log.record(tmp_cfg, snap, rep, now=t1)
@@ -73,7 +74,7 @@ def test_a_team_rerun_the_same_day_replaces_its_rows(tmp_cfg):
     rec_log.record(tmp_cfg, _snap(team_id="1"), rep, now=t1, mine=False)
     rec_log.record(tmp_cfg, snap, rep, now=t1.replace(day=7))
     df = pd.read_parquet(rec_log.path(tmp_cfg))
-    assert len(df) == 3 and sorted(df["logged_at"].str[:13]) == ["2026-10-06T15", "2026-10-06T20", "2026-10-07T15"]
+    assert len(df) == 4 and df.logged_at.nunique() == 3
 
 
 def test_grading_reads_the_last_run_before_kickoff():

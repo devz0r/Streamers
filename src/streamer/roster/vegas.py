@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from . import deadlines
 from ..config import Config, get_config
 from ..league.model import LeagueSnapshot, PlayerRow
 from .players import normalize_name
@@ -423,7 +424,7 @@ def fit_week_weights(cfg: Config, history=None) -> WeekWeights:
     for d in sorted({cfg.results_dir.parent / name for name in ("espn", "yahoo")} | {cfg.results_dir}):
         path = d / "skill_log.parquet"
         if path.exists():
-            frames.append(pd.read_parquet(path))
+            frames.append(deadlines.read(path, cfg))
     if not frames:
         return prior
     log_ = pd.concat(frames).dropna(subset=["projection", "nfl_id"])
@@ -440,7 +441,7 @@ def fit_week_weights(cfg: Config, history=None) -> WeekWeights:
     log_.loc[old_build, "vegas_points"] = np.nan
     cpath = fp.log_path(cfg)
     if cpath.exists():
-        c = pd.read_parquet(cpath)
+        c = deadlines.auxiliary(pd.read_parquet(cpath), cfg)
         if "fp_projection" in c:
             c = c.dropna(subset=["fp_projection"]).drop_duplicates(["season", "week", "nfl_id"])
             log_ = log_.merge(c[["season", "week", "nfl_id", "fp_projection"]],
@@ -502,7 +503,7 @@ def fit_platform_catch_up(cfg: Config, history: pd.DataFrame | None) -> tuple[fl
     path = cfg.results_dir / "skill_log.parquet"
     if history is None or history.empty or not path.exists():
         return prior, 0
-    log_ = pd.read_parquet(path)
+    log_ = deadlines.read(path, cfg)
     if not {"blended_projection", "platform_projection", "nfl_id"} <= set(log_.columns):
         return prior, 0
     base = log_["blended_projection"]
@@ -674,7 +675,7 @@ def disagreements(
     return gaps[:n]
 
 
-def log_projections(snapshot: LeagueSnapshot, cfg: Config) -> int:
+def log_projections(snapshot: LeagueSnapshot, cfg: Config, now=None) -> int:
     """Record ours, the platform's and the market's number for every skill
     player the market priced (plus everyone rostered), before kickoff.
 
@@ -688,9 +689,13 @@ def log_projections(snapshot: LeagueSnapshot, cfg: Config) -> int:
 
     rostered = {p.player_id for t in snapshot.teams for p in t.roster}
     rows = []
-    stamp = pd.Timestamp.now(tz="UTC").isoformat()
+
+    now = deadlines.utc(now) if now is not None else pd.Timestamp.now(tz="UTC")
+    limits = deadlines.capture(snapshot, cfg, now, individual=True)
+    stamp = now.isoformat()
     for p in snapshot.all_players():
-        if p.position not in ("QB", "RB", "WR", "TE") or p.locked or p.projection is None:
+        game = limits.get(p.player_id)
+        if not game or p.position not in ("QB", "RB", "WR", "TE") or p.projection is None:
             continue
         # Every rostered player, every free agent with props, and the rest of the
         # wire that is on a team and not out for the season: the waiver
@@ -713,6 +718,7 @@ def log_projections(snapshot: LeagueSnapshot, cfg: Config) -> int:
             "model_projection": p.model_projection,
             "platform_projection": p.platform_projection, "vegas_points": p.vegas_points,
             "vegas_books": p.vegas_books, "logged_at": stamp,
+            "game_id": game[2], "deadline": game[0].isoformat(),
             # Which conversion built the Vegas number, and the line behind it:
             # 2 = measured shape and unposted markets filled (DECISIONS.md,
             # "Turning a prop line into a mean"); earlier rows are not used to
@@ -722,23 +728,11 @@ def log_projections(snapshot: LeagueSnapshot, cfg: Config) -> int:
             "vegas_stats": json.dumps(p.vegas_stats or {}, sort_keys=True) if p.vegas_points is not None else "",
             "stat_projection": json.dumps(p.stat_projection, sort_keys=True) if p.stat_projection else "",
         })
-    if not rows:
-        return 0
-    path = cfg.results_dir / "skill_log.parquet"
-    new = pd.DataFrame(rows)
-    if path.exists():
-        old = pd.read_parquet(path)
-        key = ["season", "week", "player_id"]
-        # Keep rows for players now locked (their pre-kickoff numbers stand).
-        old = old.merge(new[key], on=key, how="left", indicator=True)
-        old = old[old["_merge"] == "left_only"].drop(columns="_merge")
-        new = pd.concat([old, new], ignore_index=True)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    new.to_parquet(path, index=False)
-    return len(rows)
+    snapshot._skill_stamp = stamp
+    return deadlines.save(cfg.results_dir / "skill_log.parquet", pd.DataFrame(rows), deadlines.SKILL, cfg, now)
 
 
-def log_season_values(snapshot: LeagueSnapshot, cfg: Config) -> int:
+def log_season_values(snapshot: LeagueSnapshot, cfg: Config, now=None) -> int:
     """Add each logged player's final season value (``ros_value``, after the
     consensus blend: the number the season simulation runs on) to this week's
     rows of the projection log, so production's own season values can be
@@ -749,12 +743,22 @@ def log_season_values(snapshot: LeagueSnapshot, cfg: Config) -> int:
     if not path.exists():
         return 0
     log_ = pd.read_parquet(path)
-    ros = {p.player_id: float(p.ros_value) for p in snapshot.all_players() if p.ros_value is not None}
-    here = (log_["season"] == snapshot.season) & (log_["week"] == snapshot.week) & log_["player_id"].isin(ros)
+
+    now = deadlines.utc(now) if now is not None else pd.Timestamp.now(tz="UTC")
+    limits = deadlines.capture(snapshot, cfg, now, individual=True)
+    stamp = getattr(snapshot, "_skill_stamp", None)
+    if not stamp or not deadlines.utc(stamp) <= now or "deadline" not in log_:
+        return 0
+    ros = {p.player_id: float(p.ros_value) for p in snapshot.all_players()
+           if p.ros_value is not None and p.player_id in limits}
+    here = ((log_.season == snapshot.season) & (log_.week == snapshot.week)
+            & log_.logged_at.eq(stamp) & log_.player_id.isin(ros)
+            & (pd.to_datetime(log_.deadline, utc=True, errors="coerce", format="mixed") > now))
     if not here.any():
         return 0
     if "ros_value" not in log_:
         log_["ros_value"] = np.nan
     log_.loc[here, "ros_value"] = log_.loc[here, "player_id"].map(ros)
+    log_.loc[here, "ros_logged_at"] = now.isoformat()
     log_.to_parquet(path, index=False)
     return int(here.sum())

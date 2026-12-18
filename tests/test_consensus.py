@@ -77,7 +77,8 @@ def test_start_sit_accuracy_counts_only_same_position_pairs():
     assert (right, total) == (1, 2)                          # WR pair right, RB pair wrong
 
 
-def test_the_scorecard_grades_each_source_beside_ours(cfg, tmp_path, monkeypatch):
+def test_the_scorecard_grades_each_source_beside_ours(forecast_cfg, tmp_path, monkeypatch):
+    cfg = forecast_cfg
     monkeypatch.setattr(type(cfg), "results_dir", property(lambda self: tmp_path))
     rng = np.random.default_rng(0)
     n = 60
@@ -87,7 +88,7 @@ def test_the_scorecard_grades_each_source_beside_ours(cfg, tmp_path, monkeypatch
         "position": ["WR", "RB"] * (n // 2), "blended_projection": actual + rng.normal(0, 3, n),
         "model_projection": actual + rng.normal(0, 4, n), "platform_projection": actual + rng.normal(0, 3.5, n),
         "vegas_points": np.nan, "logged_at": "2026-09-27T16:00:00Z"})
-    log.to_parquet(tmp_path / "skill_log.parquet")
+    log.assign(team="KC").to_parquet(tmp_path / "skill_log.parquet")
     history = pd.DataFrame({"player_id": log.nfl_id, "season": 2026, "week": 3, "fantasy_points_ppr": actual})
     card = scorecard.build(cfg, history, "ESPN")
     names = [g.source for g in card.grades]
@@ -131,7 +132,8 @@ def _season_log(tmp_cfg, n, consensus_knows):
                          "fantasy_points_ppr": talent + rng.normal(0, 6, n)})
 
 
-def test_the_consensus_earns_its_share_of_season_values(tmp_cfg):
+def test_the_consensus_earns_its_share_of_season_values(forecast_cfg):
+    tmp_cfg = forecast_cfg
     prior = float(fp.conf(tmp_cfg)["season_weight_prior"])
     assert consensus.season_weight(tmp_cfg, pd.DataFrame()) == (prior, 0)           # no log yet
     history = _season_log(tmp_cfg, 100, consensus_knows=True)
@@ -173,7 +175,8 @@ def test_a_feed_that_ranks_no_injured_player_marks_nobody():
     assert consensus.season_over(snap) == 0 and done.ros_value == 17.0
 
 
-def test_the_scorecard_also_counts_projected_players_who_did_not_play_and_the_likely_starters(cfg, tmp_path, monkeypatch):
+def test_the_scorecard_also_counts_projected_players_who_did_not_play_and_the_likely_starters(forecast_cfg, tmp_path, monkeypatch):
+    cfg = forecast_cfg
     monkeypatch.setattr(type(cfg), "results_dir", property(lambda self: tmp_path))
     rng = np.random.default_rng(0)
     n = 80
@@ -184,7 +187,7 @@ def test_the_scorecard_also_counts_projected_players_who_did_not_play_and_the_li
                                                               rng.uniform(4, 9, 10)]),
         "model_projection": actual, "platform_projection": actual, "vegas_points": np.nan,
         "logged_at": "2026-09-27T16:00:00Z"})
-    log.to_parquet(tmp_path / "skill_log.parquet")
+    log.assign(team="KC").to_parquet(tmp_path / "skill_log.parquet")
     # The last ten have no box score in week 3; week 4 exists, so week 3 is over.
     box = pd.DataFrame({"player_id": log.nfl_id[:70], "season": 2026, "week": 3, "fantasy_points_ppr": actual[:70]})
     later = pd.DataFrame({"player_id": ["n0"], "season": 2026, "week": 4, "fantasy_points_ppr": [5.0]})
@@ -207,7 +210,8 @@ def test_each_league_keeps_its_own_consensus_log(tmp_cfg):
     assert fp.log_path(espn).name == "log_espn.parquet" and fp.log_path(yahoo).name == "log_yahoo.parquet"
 
 
-def test_a_league_log_starts_from_the_shared_one_and_drops_it_after_two_weeks_of_its_own(tmp_cfg):
+def test_a_league_log_starts_from_the_shared_one_and_drops_it_after_two_weeks_of_its_own(forecast_cfg):
+    tmp_cfg = forecast_cfg
     import pandas as pd
 
     from streamer.league.model import PlayerRow

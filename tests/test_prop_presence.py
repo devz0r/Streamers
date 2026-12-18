@@ -46,15 +46,16 @@ def test_a_game_that_was_not_pulled_says_nothing():
     assert pp.attach(snap, None) == 0
 
 
-def test_no_say_below_the_cases_and_a_step_that_follows_the_record_above_them(cfg, monkeypatch, tmp_path):
-    monkeypatch.setattr(type(cfg), "path", lambda self, name: tmp_path)
+def test_no_say_below_the_cases_and_a_step_that_follows_the_record_above_them(forecast_cfg, monkeypatch, tmp_path):
+    cfg = forecast_cfg
+    monkeypatch.setattr(pp, "log_path", lambda c: tmp_path / pp.LOG)
     cfg.raw.setdefault("roster", {})["prop_presence"] = {"prior_cases": 40, "min_cases": 30}
     rows = []
     for i in range(60):
         rows.append({"season": 2026, "week": 3 + i % 6, "nfl_id": f"h{i}", "name": "x", "position": "WR", "status": "Q",
-                     "practice": "", "ours": 0.6, "lines": 3, "at": "2026-10-01"})           # has lines: plays 90%
+                     "practice": "", "ours": 0.6, "lines": 3, "at": "2026-10-01T00:00:00Z"})           # has lines: plays 90%
         rows.append({"season": 2026, "week": 3 + i % 6, "nfl_id": f"n{i}", "name": "x", "position": "WR", "status": "Q",
-                     "practice": "", "ours": 0.6, "lines": 0, "at": "2026-10-01"})           # none: plays 20%
+                     "practice": "", "ours": 0.6, "lines": 0, "at": "2026-10-01T00:00:00Z"})           # none: plays 20%
     pd.DataFrame(rows[:20]).to_parquet(tmp_path / pp.LOG)
     hist = pd.DataFrame([{"season": 2026, "week": w, "player_id": f"{k}{i}"} for w in range(3, 9) for k in "hn"
                          for i in range(60) if (k == "h" and i % 10) or (k == "n" and i % 5 == 0)])

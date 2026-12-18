@@ -24,7 +24,8 @@ def _snap(week, wins):
                           rules={"regular_season_weeks": 4, "playoff_teams": 2})
 
 
-def test_odds_are_logged_and_graded_against_the_final_field(tmp_cfg):
+def test_odds_are_logged_and_graded_against_the_final_field(forecast_cfg):
+    tmp_cfg = forecast_cfg
     cfg = tmp_cfg
     odds_log.record(cfg, _snap(2, [1, 1, 1, 1]), _odds([0.9, 0.6, 0.3, 0.2]))
     odds_log.record(cfg, _snap(2, [1, 1, 1, 1]), _odds([0.9, 0.6, 0.3, 0.2]))      # same week: replaced
@@ -36,7 +37,8 @@ def test_odds_are_logged_and_graded_against_the_final_field(tmp_cfg):
     assert sum(b["n"] for b in g["buckets"]) == 4
 
 
-def test_expected_points_are_logged_and_graded_against_what_teams_scored(tmp_cfg):
+def test_expected_points_are_logged_and_graded_against_what_teams_scored(forecast_cfg):
+    tmp_cfg = forecast_cfg
     cfg = tmp_cfg
     o = _odds([0.9, 0.6, 0.3, 0.2])
     o.exp_points = np.array([130.0, 120.0, 110.0, 100.0])         # the rest of the regular season
@@ -52,7 +54,8 @@ def test_expected_points_are_logged_and_graded_against_what_teams_scored(tmp_cfg
     assert g["by_week"][0]["strength_slope"] == __import__("pytest").approx(0.5)
 
 
-def test_each_weeks_scores_and_each_games_chance_are_logged_from_the_simulation(tmp_cfg):
+def test_each_weeks_scores_and_each_games_chance_are_logged_from_the_simulation(forecast_cfg):
+    tmp_cfg = forecast_cfg
     import pandas as pd
 
     class M:
@@ -83,7 +86,8 @@ def test_each_weeks_scores_and_each_games_chance_are_logged_from_the_simulation(
     assert 0.88 < strong.p_a_wins < 0.95 and abs(strong.mean_margin - 20) < 1.5 and strong.for_week == 3
 
 
-def test_week_scores_and_forecast_grade(tmp_cfg):
+def test_week_scores_and_forecast_grade(forecast_cfg):
+    tmp_cfg = forecast_cfg
     import pandas as pd
 
     pts = {3: {"0": 100.0, "1": 90.0}, 4: {"0": 220.0, "1": 180.0}, 5: {"0": 300.0, "1": 290.0}}
@@ -106,7 +110,8 @@ def test_week_scores_and_forecast_grade(tmp_cfg):
     assert games[0]["favourite_won"] == 1.0 and games[1]["favourite_won"] == 0.0   # a lost week 4
 
 
-def test_a_week_is_graded_on_the_last_forecast_before_its_first_kickoff(tmp_cfg):
+def test_a_week_is_graded_on_the_last_forecast_before_its_first_kickoff(forecast_cfg):
+    tmp_cfg = forecast_cfg
     import pandas as pd
     from datetime import UTC, datetime
 
@@ -120,10 +125,11 @@ def test_a_week_is_graded_on_the_last_forecast_before_its_first_kickoff(tmp_cfg)
     kick = {12: datetime(2026, 11, 26, 21, 15, tzinfo=UTC)}
     g = odds_log.grade_weeks(cfg, {12: {"0": 100.0}}, 2026, kick)
     assert len(g["teams"]) == 1 and g["teams"][0]["n"] == 1 and g["teams"][0]["bias"] == 10.0
-    assert odds_log.grade_weeks(cfg, {12: {"0": 100.0}}, 2026)["teams"][0]["bias"] == -10.0      # no cut: the last run
+    assert odds_log.grade_weeks(cfg, {12: {"0": 100.0}}, 2026, {}) is None
 
 
-def test_first_kickoffs_read_the_schedule_in_eastern_time(tmp_cfg):
+def test_first_kickoffs_read_the_schedule_in_eastern_time(forecast_cfg):
+    tmp_cfg = forecast_cfg
     import pandas as pd
 
     tmp_cfg.raw_dir.mkdir(parents=True, exist_ok=True)

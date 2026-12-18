@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from . import deadlines
 from ..config import Config
 
 #: (column, label) of every point source in the projection log.
@@ -114,13 +115,13 @@ def graded_log(cfg: Config, history: pd.DataFrame, include_inactive: bool = Fals
     path = cfg.results_dir / "skill_log.parquet"
     if not path.exists():
         return pd.DataFrame()
-    d = pd.read_parquet(path).dropna(subset=["nfl_id"])
+    d = deadlines.read(path, cfg).dropna(subset=["nfl_id"])
     d = d.sort_values("logged_at").drop_duplicates(["season", "week", "nfl_id"], keep="last")
     from ..data import fantasypros as fp
 
     fplog = fp.log_path(cfg)
     if fplog.exists():
-        c = pd.read_parquet(fplog).drop_duplicates(["season", "week", "nfl_id"], keep="last")
+        c = deadlines.auxiliary(pd.read_parquet(fplog), cfg)
         d = d.merge(c[["season", "week", "nfl_id", "fp_projection", "ecr_week_pos_rank"]],
                     on=["season", "week", "nfl_id"], how="left")
     d = d.merge(_actuals(history), on=["nfl_id", "season", "week"], how="left")
@@ -202,11 +203,11 @@ def ros_benchmark(cfg: Config, history: pd.DataFrame) -> list[dict]:
     path = fp.log_path(cfg)
     if not path.exists():
         return []
-    c = pd.read_parquet(path).dropna(subset=["ecr_ros_pos_rank", "our_ros"])
+    c = deadlines.auxiliary(pd.read_parquet(path), cfg).dropna(subset=["ecr_ros_pos_rank", "our_ros"])
     used = None
     sk = cfg.results_dir / "skill_log.parquet"
     if sk.exists():
-        u = pd.read_parquet(sk)
+        u = deadlines.read(sk, cfg)
         if {"ros_value", "nfl_id"} <= set(u.columns):
             used = (u.dropna(subset=["nfl_id", "ros_value"]).sort_values("logged_at")
                     .drop_duplicates(["season", "week", "nfl_id"], keep="last")[["season", "week", "nfl_id", "ros_value"]]

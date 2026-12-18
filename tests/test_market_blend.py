@@ -32,13 +32,15 @@ def test_blend_respects_injury_tags_and_locks(cfg):
     assert done.projection == 10.0 and done.market_weight == 0.0
 
 
-def test_weight_is_the_prior_until_enough_games(tmp_cfg):
+def test_weight_is_the_prior_until_enough_games(forecast_cfg):
+    tmp_cfg = forecast_cfg
     w, n = fit_market_weight(tmp_cfg, history=pd.DataFrame(columns=["player_id", "season", "week",
                                                                      "fantasy_points_ppr"]))
     assert w == 0.4 and n == 0
 
 
-def test_weight_is_fitted_and_shrunk_once_the_log_fills(tmp_cfg):
+def test_weight_is_fitted_and_shrunk_once_the_log_fills(forecast_cfg):
+    tmp_cfg = forecast_cfg
     rng = np.random.default_rng(0)
     n = 900
     truth = rng.uniform(4, 20, n)
@@ -50,7 +52,7 @@ def test_weight_is_fitted_and_shrunk_once_the_log_fills(tmp_cfg):
     })
     path = tmp_cfg.results_dir / "skill_log.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
-    log_.to_parquet(path)
+    log_.assign(team="KC", logged_at="2026-09-01T00:00:00Z").to_parquet(path)
     hist = pd.DataFrame({"player_id": log_["nfl_id"], "season": 2026, "week": log_["week"],
                          "fantasy_points_ppr": truth + rng.normal(0, 0.5, n)})
     w, used = fit_market_weight(tmp_cfg, history=hist)
@@ -86,7 +88,8 @@ def test_the_consensus_projection_is_blended_beside_the_market(cfg):
     assert hurt.projection == round(0.75 * (10.0 + 0.25 * 2.0), 2)            # on the if-he-plays number
 
 
-def test_both_weights_are_fitted_together_from_the_logs(tmp_cfg):
+def test_both_weights_are_fitted_together_from_the_logs(forecast_cfg):
+    tmp_cfg = forecast_cfg
     from streamer.data import fantasypros as fp
     from streamer.roster.vegas import fit_week_weights
 
@@ -102,9 +105,9 @@ def test_both_weights_are_fitted_together_from_the_logs(tmp_cfg):
                          "vegas_version": 2})
     path = tmp_cfg.results_dir / "skill_log.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
-    log_.to_parquet(path)
+    log_.assign(team="KC", logged_at="2026-09-01T00:00:00Z").to_parquet(path)
     pd.DataFrame({"season": 2026, "week": week, "nfl_id": ids,
-                  "fp_projection": truth + rng.normal(0, 1, n)}).to_parquet(fp.log_path(tmp_cfg))
+                  "logged_at": "2026-09-01T00:00:00Z", "fp_projection": truth + rng.normal(0, 1, n)}).to_parquet(fp.log_path(tmp_cfg))
     hist = pd.DataFrame({"player_id": ids, "season": 2026, "week": week,
                          "fantasy_points_ppr": truth + rng.normal(0, 0.5, n)})
     w = fit_week_weights(tmp_cfg, history=hist)
@@ -132,7 +135,8 @@ def test_the_lineup_says_where_its_numbers_come_from_and_what_is_missing(cfg):
 
 
 
-def test_vegas_numbers_built_the_old_way_do_not_set_the_markets_weight(tmp_cfg):
+def test_vegas_numbers_built_the_old_way_do_not_set_the_markets_weight(forecast_cfg):
+    tmp_cfg = forecast_cfg
     """Built before the shape and fill fix they ran about 1.5 a game low:
     the prior stands until enough rows built the new way are graded."""
     import numpy as np
@@ -149,7 +153,7 @@ def test_vegas_numbers_built_the_old_way_do_not_set_the_markets_weight(tmp_cfg):
                          "vegas_points": truth + rng.normal(0, 1, n)})
     path = tmp_cfg.results_dir / "skill_log.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
-    log_.to_parquet(path)
+    log_.assign(team="KC", logged_at="2026-09-01T00:00:00Z").to_parquet(path)
     hist = pd.DataFrame({"player_id": log_["nfl_id"], "season": 2026, "week": log_["week"], "fantasy_points_ppr": truth})
     w = fit_week_weights(tmp_cfg, history=hist)
     assert w.market_games == 0 and w.market == pytest.approx(0.4)
@@ -209,7 +213,8 @@ def test_no_platform_step_without_its_weight_or_the_platforms_number(cfg):
     assert a.projection == 16.0 and b.projection == 11.0 and b.platform_catch_up == 0.0
 
 
-def test_the_platform_step_is_fitted_on_the_number_before_it(tmp_cfg):
+def test_the_platform_step_is_fitted_on_the_number_before_it(forecast_cfg):
+    tmp_cfg = forecast_cfg
     from streamer.roster.vegas import fit_platform_catch_up
 
     rng = np.random.default_rng(1)
@@ -225,7 +230,7 @@ def test_the_platform_step_is_fitted_on_the_number_before_it(tmp_cfg):
     yahoo = tmp_cfg.for_profile("yahoo")
     path = yahoo.results_dir / "skill_log.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
-    log_.to_parquet(path)
+    log_.assign(team="KC", logged_at="2026-09-01T00:00:00Z").to_parquet(path)
     hist = pd.DataFrame({"player_id": log_["nfl_id"], "season": 2026, "week": log_["week"],
                          "fantasy_points_ppr": truth + rng.normal(0, 0.5, n)})
     w, used = fit_platform_catch_up(yahoo, hist)
@@ -268,7 +273,8 @@ def test_an_unpriced_quarterback_in_a_priced_game_is_a_backup(cfg):
     assert other.projection == 13.68
 
 
-def test_quarterback_evidence_is_frozen_at_the_discount_and_survives_refresh(tmp_cfg):
+def test_quarterback_evidence_is_frozen_at_the_discount_and_survives_refresh(forecast_cfg):
+    tmp_cfg = forecast_cfg
     from streamer.roster.vegas import log_projections
 
     for profile in ("espn", "yahoo"):
@@ -326,7 +332,8 @@ def test_quarterback_evidence_is_frozen_at_the_discount_and_survives_refresh(tmp
         assert not again.loc["first"].qb_team_priced
 
 
-def test_missing_quarterback_rule_evidence_stays_unknown(tmp_cfg):
+def test_missing_quarterback_rule_evidence_stays_unknown(forecast_cfg):
+    tmp_cfg = forecast_cfg
     from streamer.roster.vegas import log_projections
 
     snap = snapshot()

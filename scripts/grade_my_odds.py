@@ -2,7 +2,7 @@
 
     python scripts/grade_my_odds.py [espn yahoo]
 
-For every logged week (``results/<profile>/odds_log.parquet``, the last run of each week), P(playoffs) for every
+For every logged week (``results/<profile>/odds_log.parquet``, the last pregame run of each week), P(playoffs) for every
 team against the final field (the last snapshot after the regular season), beside a baseline that knows only the
 standings that week: every remaining game a coin flip, ties on points broken by points so far plus a draw for the
 games left (``data/leagues/<profile>/week_N.json`` for the standings and schedule). Brier score and log loss, by
@@ -72,8 +72,13 @@ def main(argv: list[str]) -> int:
             print(f"{prof}: no log or regular season not finished")
             continue
         made, last = ff
-        log = pd.read_parquet(path)
-        log = log[log["season"] == log["season"].max()]
+        from streamer.config import get_config
+        from streamer.roster import deadlines
+        log = deadlines.read(path, get_config().for_profile(prof), deadlines.SEASON)
+        log = log[log.season == log.season.max()]
+        if log.empty:
+            print(f"{prof}: no verified pregame checkpoints")
+            continue
         rows = []
         for wk, g in log.groupby("week"):
             s = snapshot(prof, int(wk))

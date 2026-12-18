@@ -206,3 +206,13 @@ def _offline_nflverse(monkeypatch):
     nflverse.cached_games_frame.cache_clear()
     yield
     nflverse.cached_games_frame.cache_clear()
+
+
+@pytest.fixture
+def forecast_cfg(tmp_cfg):
+    """Known future kickoff times for logging and synthetic fit tests."""
+    pd.DataFrame([dict(season=2026, week=w, home_team=h, away_team=a, game_type="REG",
+                       game_id=f"{w}_{h}_{a}", gameday="2099-11-01", gametime="13:00")
+                  for w in range(1, 19) for h, a in [("KC", "DEN"), ("LA", "SEA"), ("MIN", "BUF")]
+                  ]).to_parquet(tmp_cfg.raw_dir / "schedules.parquet")
+    return tmp_cfg

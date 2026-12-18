@@ -124,30 +124,16 @@ def _league_int(snapshot: LeagueSnapshot) -> float | None:
 def log_week(snapshot: LeagueSnapshot, cfg: Config, rankings, now=None) -> int:
     """Write this week's rows to ``unit_log.parquet``, replacing earlier rows
     for the same unit and week unless his game has started (those stand)."""
-    new = pd.DataFrame(rows(snapshot, rankings))
-    if new.empty:
-        return 0
-    new["logged_at"] = pd.Timestamp.now(tz="UTC").isoformat() if now is None else str(now)
-    path = cfg.results_dir / "unit_log.parquet"
-    key = ["season", "week", "position", "team"]
-    if path.exists():
-        old = pd.read_parquet(path)
-        started = _started(snapshot)
-        old_keys = set(map(tuple, old[key].to_numpy().tolist()))
-        new_keys = set(map(tuple, new[key].to_numpy().tolist()))
-        # A unit whose game has started keeps the line logged before it.
-        new = new[[not (k in old_keys and k[3] in started) for k in map(tuple, new[key].to_numpy().tolist())]]
-        replaced = {k for k in map(tuple, new[key].to_numpy().tolist())} & new_keys
-        old = old[[k not in replaced for k in map(tuple, old[key].to_numpy().tolist())]]
-        new = pd.concat([old, new], ignore_index=True)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    new.to_parquet(path, index=False)
-    return len(new)
+    from . import deadlines
 
-
-def _started(snapshot: LeagueSnapshot) -> set[str]:
-    """Teams whose game this week has kicked off (their logged lines stand)."""
-    return {normalize_team(p.team) for p in snapshot.all_players() if p.team and (p.locked or p.actual_points is not None)}
+    now = deadlines.utc(now) if now is not None else pd.Timestamp.now(tz="UTC")
+    limits = deadlines.capture(snapshot, cfg, now)
+    new = []
+    for r in rows(snapshot, rankings):
+        game = limits.get(r["team"])
+        if game and game[1] == r["opponent"] and game[1] in limits:
+            new.append(dict(r, logged_at=now.isoformat(), deadline=min(game[0], limits[game[1]][0]).isoformat(), game_id=game[2]))
+    return deadlines.save(cfg.results_dir / "unit_log.parquet", pd.DataFrame(new), deadlines.UNIT, cfg, now)
 
 
 # ---------------------------------------------------------------------------
@@ -159,7 +145,9 @@ def graded(cfg: Config) -> pd.DataFrame:
     hist = cfg.results_dir / "history.parquet"
     if not path.exists() or not hist.exists():
         return pd.DataFrame()
-    lg = pd.read_parquet(path)
+    from . import deadlines
+
+    lg = deadlines.read(path, cfg, deadlines.UNIT)
     lg["team"] = lg["team"].map(normalize_team)
     h = pd.read_parquet(hist)[["season", "week", "position", "team", "actual_points"]].dropna()
     h["team"] = h["team"].map(normalize_team)

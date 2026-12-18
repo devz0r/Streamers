@@ -18,7 +18,8 @@ def _ranks(exp, imp, opp="PIT"):
     return NS(dst=dst, kicker=None)
 
 
-def test_the_first_reading_stands_and_the_note_says_what_moved(tmp_cfg):
+def test_the_first_reading_stands_and_the_note_says_what_moved(forecast_cfg):
+    tmp_cfg = forecast_cfg
     snap = NS(season=2026, week=12)
     unit_drift.record(tmp_cfg, snap, _ranks(9.1, 17.8), now=datetime(2026, 11, 24, 6, 37, tzinfo=UTC))
     unit_drift.record(tmp_cfg, snap, _ranks(9.7, 16.5), now=datetime(2026, 11, 25, 9, 0, tzinfo=UTC))

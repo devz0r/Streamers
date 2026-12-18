@@ -21,6 +21,7 @@ import pandas as pd
 
 from ..config import Config
 from ..league.model import LeagueSnapshot
+from . import deadlines
 from .season import SeasonOdds
 
 log = logging.getLogger(__name__)
@@ -35,21 +36,21 @@ GAMES_LOG = "game_odds_log.parquet"
 
 def record(cfg: Config, snapshot: LeagueSnapshot, odds: SeasonOdds, now: datetime | None = None) -> int:
     """Append this run's odds; the last run of a (season, week) replaces earlier ones."""
-    now = (now or datetime.now(UTC)).isoformat()
+    stamp = deadlines.utc(now if now is not None else datetime.now(UTC))
+    opened = open_weeks(cfg, snapshot.season, stamp)
+    if snapshot.week not in opened:
+        return 0
+    now = stamp.isoformat()
     points = {str(t.team_id): float(t.points_for) for t in snapshot.teams}
     rows = [{"season": int(snapshot.season), "week": int(snapshot.week), "team_id": str(tid), "logged_at": now,
+             "deadline": opened[snapshot.week],
              "p_playoffs": float(odds.p_playoffs[i]), "p_title": float(odds.p_title[i]),
              "exp_wins": float(odds.exp_wins[i]), "mine": odds.mine == i,
              "exp_points": float(odds.exp_points[i]) if odds.exp_points is not None else np.nan,
              "points_for": float(points.get(str(tid), np.nan))}
             for i, tid in enumerate(odds.team_ids)]
     path = cfg.results_dir / LOG
-    old = pd.read_parquet(path) if path.exists() else pd.DataFrame()
-    out = pd.concat([old, pd.DataFrame(rows)], ignore_index=True)
-    out = out.sort_values("logged_at").drop_duplicates(["season", "week", "team_id"], keep="last")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    out.to_parquet(path, index=False)
-    return len(rows)
+    return deadlines.save(path, pd.DataFrame(rows), deadlines.SEASON, cfg, stamp)
 
 
 def record_weeks(cfg: Config, snapshot: LeagueSnapshot, model, now: datetime | None = None) -> tuple[int, int]:
@@ -60,32 +61,36 @@ def record_weeks(cfg: Config, snapshot: LeagueSnapshot, model, now: datetime | N
     (a week is graded on the last forecast made before its first kickoff,
     :func:`grade_weeks`, and only the runs themselves know which that was);
     weeks already past are not logged. Returns (team-week rows, game rows)."""
-    stamp = (now or datetime.now(UTC)).isoformat()
+    now = deadlines.utc(now if now is not None else datetime.now(UTC))
+    opened = open_weeks(cfg, snapshot.season, now)
+    stamp = now.isoformat()
     scores = model._scores(None)                           # teams x sims x weeks, as the odds read them
     teams = [str(t.team_id) for t in model.teams]
     season, week = int(snapshot.season), int(snapshot.week)
     t_rows, g_rows = [], []
     for k, w in enumerate(model.weeks):
-        if w < week:
+        if w < week or w not in opened:
             continue                  # a week already begun has nothing left to forecast
         for i, tid in enumerate(teams):
             col = scores[i, :, k]
-            t_rows.append({"season": season, "week": week, "for_week": int(w), "team_id": tid, "logged_at": stamp,
+            t_rows.append({"season": season, "week": week, "for_week": int(w), "deadline": opened[w], "team_id": tid, "logged_at": stamp,
                            "mean": float(col.mean()), "sd": float(col.std()), "mine": bool(model.teams[i].is_mine)})
     for w, a, b in model.schedule:
-        if a not in model.team_index or b not in model.team_index or w not in model.weeks or w < week:
+        if a not in model.team_index or b not in model.team_index or w not in model.weeks or w < week or w not in opened:
             continue
         k = model.weeks.index(w)
         sa, sb = scores[model.team_index[a], :, k], scores[model.team_index[b], :, k]
-        g_rows.append({"season": season, "week": week, "for_week": int(w), "a": a, "b": b, "logged_at": stamp,
+        g_rows.append({"season": season, "week": week, "for_week": int(w), "deadline": opened[w], "a": a, "b": b, "logged_at": stamp,
                        "p_a_wins": float((sa > sb).mean() + 0.5 * (sa == sb).mean()),
                        "mean_margin": float((sa - sb).mean()), "sd_margin": float((sa - sb).std())})
     for name, rows, key in ((WEEKS_LOG, t_rows, ["season", "week", "for_week", "team_id"]),
                             (GAMES_LOG, g_rows, ["season", "week", "for_week", "a", "b"])):
+        if not rows:
+            continue
         path = cfg.results_dir / name
         old = pd.read_parquet(path) if path.exists() else pd.DataFrame()
         out = pd.concat([old, pd.DataFrame(rows)], ignore_index=True)
-        out = out.sort_values("logged_at").drop_duplicates([*key, "logged_at"], keep="last")
+        out = out.sort_values("logged_at").drop_duplicates([*key, "logged_at"], keep="first")
         path.parent.mkdir(parents=True, exist_ok=True)
         out.to_parquet(path, index=False)
     return len(t_rows), len(g_rows)
@@ -129,8 +134,8 @@ def grade(cfg: Config, snapshot: LeagueSnapshot) -> dict | None:
     if final is None or not path.exists():
         return None
     made, wins = final
-    log_ = pd.read_parquet(path)
-    log_ = log_[log_["season"] == int(snapshot.season)]
+    log_ = deadlines.read(path, cfg, deadlines.SEASON)
+    log_ = checkpoints(cfg, log_, int(snapshot.season))
     if log_.empty:
         return None
     final_points = {str(t.team_id): float(t.points_for) for t in snapshot.teams}
@@ -172,38 +177,22 @@ def week_scores(points_by_snapshot: dict[int, dict[str, float]]) -> dict[int, di
 
 def first_kickoffs(cfg: Config, season: int) -> dict[int, datetime]:
     """Each NFL week's first kickoff (UTC), from the schedule (kickoff times are Eastern)."""
-    from zoneinfo import ZoneInfo
+    return {w: t for w, (t, _) in deadlines.calendar(cfg, season)[1].items()}
 
-    path = cfg.raw_dir / "schedules.parquet"
-    if not path.exists():
-        return {}
-    sch = pd.read_parquet(path)
-    sch = sch[(sch["season"] == season) & sch["gameday"].notna()]
-    et = ZoneInfo("America/New_York")
-    out: dict[int, datetime] = {}
-    for w, g in sch.groupby("week"):
-        times = []
-        for day, clock in zip(g["gameday"], g.get("gametime", pd.Series([None] * len(g), index=g.index))):
-            try:
-                hh, mm = (str(clock) if clock else "13:00").split(":")[:2]
-                d = datetime.fromisoformat(str(day)[:10]).replace(hour=int(hh), minute=int(mm), tzinfo=et)
-                times.append(d.astimezone(UTC))
-            except (ValueError, TypeError):
-                continue
-        if times:
-            out[int(w)] = min(times)
-    return out
+
+def open_weeks(cfg, season, now):
+    return {w: t.isoformat() for w, (t, scored) in deadlines.calendar(cfg, season)[1].items()
+            if not scored and now < t}
+
+
+def checkpoints(cfg, rows, season):
+    rows = rows[rows.season.eq(season)]
+    return deadlines.latest(rows, rows.week.map(first_kickoffs(cfg, season)), ["week", "team_id"])
 
 
 def before_kickoff(df: pd.DataFrame, kickoffs: dict[int, datetime], key: list[str]) -> pd.DataFrame:
-    """The last forecast of each ``key`` made before its week's first kickoff;
-    a week with no known kickoff keeps its last forecast."""
-    if df.empty:
-        return df
-    stamp = pd.to_datetime(df["logged_at"], utc=True)
-    cut = df["for_week"].map(lambda w: kickoffs.get(int(w)))
-    ok = pd.Series([c is None or t < pd.Timestamp(c) for t, c in zip(stamp, cut)], index=df.index)
-    return df[ok].assign(_t=stamp[ok]).sort_values("_t").drop_duplicates(key, keep="last").drop(columns="_t")
+    """Select the last eligible run per key. Unknown deadlines never qualify."""
+    return deadlines.latest(df, df.for_week.map(kickoffs), key)
 
 
 def grade_weeks(cfg: Config, scores: dict[int, dict[str, float]], season: int,
@@ -217,6 +206,8 @@ def grade_weeks(cfg: Config, scores: dict[int, dict[str, float]], season: int,
     last forecast made before each week's first kickoff counts, so a forecast
     made after games were played is never graded. None when nothing logged has
     been played."""
+    if kickoffs is None:
+        kickoffs = first_kickoffs(cfg, season)
     wpath, gpath = cfg.results_dir / WEEKS_LOG, cfg.results_dir / GAMES_LOG
     out: dict = {"season": season, "teams": [], "games": [], "buckets": []}
     if wpath.exists():

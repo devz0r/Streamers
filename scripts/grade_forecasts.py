@@ -44,7 +44,7 @@ def main() -> int:
                 pts[w] = {str(t.team_id): float(t.points_for) for t in s.teams}
         kick = odds_log.first_kickoffs(cfg, int(season))
         if not kick:
-            # Without kickoff times every week would be graded on its last forecast, made after the games.
+            # Without kickoff times no forecast can be verified.
             print(f"{prof}: no schedule at {cfg.raw_dir / 'schedules.parquet'} (a rebuilt container loses it): "
                   "run `streamer update` or any page build to refetch it, then grade again")
             rc = 1

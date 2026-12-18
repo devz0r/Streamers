@@ -19,6 +19,7 @@ import logging
 import numpy as np
 import pandas as pd
 
+from . import deadlines
 from ..config import Config
 from ..data import fantasypros as fp
 from ..league.model import OUT_STATUSES, LeagueSnapshot, PlayerRow
@@ -215,7 +216,7 @@ def season_weight(cfg: Config, history: pd.DataFrame | None = None) -> tuple[flo
     path = fp.log_path(cfg)
     if not path.exists():
         return prior, 0
-    c = pd.read_parquet(path).dropna(subset=["ecr_ros_pos_rank", "our_ros"])
+    c = deadlines.auxiliary(pd.read_parquet(path), cfg).dropna(subset=["ecr_ros_pos_rank", "our_ros"])
     c = c[c.our_ros > 0]
     if "clean" in c:
         c = c[c["clean"].fillna(True).astype(bool)]
@@ -263,17 +264,23 @@ def blend_season(snapshot: LeagueSnapshot, weight: float) -> int:
     return moved
 
 
-def log_week(snapshot: LeagueSnapshot, cfg: Config) -> int:
+def log_week(snapshot: LeagueSnapshot, cfg: Config, now=None) -> int:
     """Record the consensus beside our numbers, before kickoff, for grading.
     Runner-only: this file holds FantasyPros' numbers and is never committed."""
     rows = []
-    stamp = pd.Timestamp.now(tz="UTC").isoformat()
+    now = deadlines.utc(now) if now is not None else pd.Timestamp.now(tz="UTC")
+    stamp = now.isoformat()
+    limits = deadlines.capture(snapshot, cfg, now, individual=True)
     for p in snapshot.all_players():
+        if p.player_id not in limits:
+            continue
+        kick, _, gid = limits[p.player_id]
         if p.position not in SKILL or p.locked or not p.nfl_id:
             continue
         if p.fp_projection is None and not p.ecr_week_pos_rank and not p.ecr_ros_pos_rank:
             continue
-        rows.append({"season": int(snapshot.season), "week": int(snapshot.week), "nfl_id": p.nfl_id,
+        rows.append({"team": p.team, "deadline": kick.isoformat(), "game_id": gid,
+                     "season": int(snapshot.season), "week": int(snapshot.week), "nfl_id": p.nfl_id,
                      "position": p.position, "fp_projection": p.fp_projection,
                      "ecr_week_pos_rank": p.ecr_week_pos_rank, "ecr_ros_pos_rank": p.ecr_ros_pos_rank,
                      "our_ros": _ros(p), "clean": _clean(p), "logged_at": stamp})

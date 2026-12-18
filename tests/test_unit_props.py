@@ -65,22 +65,24 @@ def test_cards_show_the_line_and_projections_do_not_move():
     assert k.projection is None and d.projection is None
 
 
-def test_the_log_is_replaced_until_kickoff(tmp_cfg):
+def test_the_log_is_replaced_until_kickoff(forecast_cfg):
+    tmp_cfg = forecast_cfg
     snap = _snap()
-    unit_props.log_week(snap, tmp_cfg, _rankings(), now="t1")
+    unit_props.log_week(snap, tmp_cfg, _rankings(), now="2026-10-17T01:00:00Z")
     snap.all_players()[0].vegas_stats = {"kicking_points": 9.1}
-    unit_props.log_week(snap, tmp_cfg, _rankings(), now="t2")
+    unit_props.log_week(snap, tmp_cfg, _rankings(), now="2026-10-17T02:00:00Z")
     lg = pd.read_parquet(tmp_cfg.results_dir / "unit_log.parquet")
     assert len(lg) == 2 and lg[lg.position == "K"].kicking_points.tolist() == [9.1]
     # His game kicks off: the last pre-game line stands.
     snap.all_players()[0].locked = True
     snap.all_players()[0].vegas_stats = {"kicking_points": 4.0}
-    unit_props.log_week(snap, tmp_cfg, _rankings(), now="t3")
+    unit_props.log_week(snap, tmp_cfg, _rankings(), now="2026-10-17T03:00:00Z")
     lg = pd.read_parquet(tmp_cfg.results_dir / "unit_log.parquet")
     assert lg[lg.position == "K"].kicking_points.tolist() == [9.1]
 
 
-def test_grade_waits_for_data_then_keeps_a_line_that_helps(tmp_cfg):
+def test_grade_waits_for_data_then_keeps_a_line_that_helps(forecast_cfg):
+    tmp_cfg = forecast_cfg
     assert unit_props.grade(tmp_cfg)["K"]["verdict"].startswith("waiting")
     rng = np.random.default_rng(0)
     rows, hist = [], []
@@ -94,7 +96,12 @@ def test_grade_waits_for_data_then_keeps_a_line_that_helps(tmp_cfg):
                          "kicking_points": line, "opp_qb_int": None})
             hist.append({"season": 2026, "week": week, "position": "K", "team": team,
                          "actual_points": truth + rng.normal(0, 1.0)})
-    pd.DataFrame(rows).to_parquet(tmp_cfg.results_dir / "unit_log.parquet", index=False)
+    pd.DataFrame([dict(season=2026, week=w, home_team=h, away_team=a,
+                       gameday="2026-11-01", gametime="13:00")
+                  for w in range(1, 7) for h, a in zip(TEAMS[::2], TEAMS[1::2])]
+                 ).to_parquet(tmp_cfg.raw_dir / "schedules.parquet")
+    pd.DataFrame(rows).assign(logged_at="2026-09-01T10:00:00Z").to_parquet(
+        tmp_cfg.results_dir / "unit_log.parquet", index=False)
     pd.DataFrame(hist).to_parquet(tmp_cfg.results_dir / "history.parquet", index=False)
     res = unit_props.grade(tmp_cfg)["K"]
     assert res["verdict"] == "KEEP" and res["mae_with_line"] < res["mae_ours"]

@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 
-def test_the_whole_wire_is_logged_but_not_players_who_cannot_play(tmp_cfg):
+def test_the_whole_wire_is_logged_but_not_players_who_cannot_play(forecast_cfg):
+    tmp_cfg = forecast_cfg
     import pandas as pd
 
     from streamer.league.model import LeagueSnapshot, PlayerRow, TeamRow
@@ -64,7 +65,8 @@ def test_position_weights_switch_on_only_when_they_beat_the_pooled_pair():
     assert _position_weights(j, dm, dc, (0.45, 0.0), k=100, need=50)[0] == {}
 
 
-def test_blend_market_uses_a_positions_own_weight_when_given(tmp_cfg):
+def test_blend_market_uses_a_positions_own_weight_when_given(forecast_cfg):
+    tmp_cfg = forecast_cfg
     from streamer.league.model import LeagueSnapshot, PlayerRow, TeamRow
     from streamer.roster.vegas import blend_market
 
@@ -102,7 +104,8 @@ def test_an_unposted_market_is_filled_from_his_own_games_not_counted_as_zero(cfg
     assert back.vegas_points == pytest.approx(70 * 0.1 + 0.6 * 6 + 3 * 1 + 22 * 0.1)
 
 
-def test_the_number_before_the_platform_step_is_logged(tmp_cfg):
+def test_the_number_before_the_platform_step_is_logged(forecast_cfg):
+    tmp_cfg = forecast_cfg
     import pandas as pd
 
     from streamer.league.model import LeagueSnapshot, PlayerRow, TeamRow

@@ -623,7 +623,8 @@ def test_practice_reports_read_only_the_final_report(cfg, tmp_path, monkeypatch)
     assert practice_reports(2026, 6, c, allow_network=False) == {"a": "Limited"}
 
 
-def test_the_platform_weight_learns_from_the_log_and_leans_on_the_prior(cfg, tmp_path, monkeypatch):
+def test_the_platform_weight_learns_from_the_log_and_leans_on_the_prior(forecast_cfg, tmp_path, monkeypatch):
+    cfg = forecast_cfg
     from dataclasses import replace
 
     from streamer.roster.projections import fit_platform_weight
@@ -636,6 +637,7 @@ def test_the_platform_weight_learns_from_the_log_and_leans_on_the_prior(cfg, tmp
     model = truth + rng.normal(0, 3, n)              # ours: noisier
     plat = truth + rng.normal(0, 1.5, n)             # the platform's: better here
     pd.DataFrame({"season": 2026, "week": 3, "nfl_id": [f"p{i}" for i in range(n)], "status": "",
+                  "team": "KC", "logged_at": "2026-09-01T00:00:00Z", "player_id": range(n),
                   "model_projection": model, "platform_projection": plat}).to_parquet(tmp_path / "skill_log.parquet")
     hist = pd.DataFrame({"player_id": [f"p{i}" for i in range(n)], "season": 2026, "week": 3,
                          "fantasy_points_ppr": truth + rng.normal(0, 1, n)})

@@ -34,6 +34,8 @@ import numpy as np
 import pandas as pd
 
 from ..config import Config
+from ..teams import normalize_team
+from . import deadlines
 
 log = logging.getLogger(__name__)
 
@@ -63,7 +65,10 @@ def _side(prefix: str, p) -> dict:
 
 def _kickoff(*players) -> str | None:
     ts = [str(p.kickoff) for p in players if p is not None and getattr(p, "kickoff", None)]
-    return min(ts) if ts else None
+    limits = list(map(deadlines.utc, ts))
+    if any(pd.isna(t) for t in limits):
+        return "invalid"
+    return min(limits).isoformat() if limits else None
 
 
 def p_hit(model, add, drop, week: int, weeks: int = P_WEEKS) -> tuple[float | None, int]:
@@ -94,6 +99,8 @@ def rows(snapshot, report, model=None, light: bool = False, mine: bool = True,
     out: list[dict] = []
 
     def add_row(kind: str, add, drop, **kw) -> None:
+        if any(p is not None and (p.locked or p.actual_points is not None) for p in (add, drop)):
+            return
         p, n = p_hit(model, add, drop, week, 1 if kind in ("stream", "lineup", "pickup") else P_WEEKS)
         out.append({**base, "kind": kind, **_side("add", add), **_side("drop", drop),
                     "kickoff": _kickoff(add, drop), "p_hit": p, "p_weeks": n, "verdict": "", "gain": None,
@@ -127,20 +134,20 @@ def rows(snapshot, report, model=None, light: bool = False, mine: bool = True,
 
 def record(cfg: Config, snapshot, report, model=None, light: bool = False, mine: bool = True,
            now: datetime | None = None) -> int:
-    """Append one team's recommendations. A team's earlier run on the same
-    day is replaced (the page is rebuilt many times a day; the last one
-    before each kickoff is what :func:`grade` reads)."""
+    """Keep earlier runs through same-day refreshes across staggered kickoffs."""
     new = pd.DataFrame(rows(snapshot, report, model, light, mine, now))
-    p = path(cfg)
-    old = pd.read_parquet(p) if p.exists() else pd.DataFrame()
     if new.empty:
         return 0
-    if not old.empty:
-        day = str(new["logged_at"].iloc[0])[:10]
-        same = ((old["season"] == new["season"].iloc[0]) & (old["week"] == new["week"].iloc[0])
-                & (old["team_id"] == new["team_id"].iloc[0]) & (old["logged_at"].astype(str).str[:10] == day))
-        old = old[~same]
-    out = pd.concat([old, new], ignore_index=True) if not old.empty else new
+    games, weeks = deadlines.calendar(cfg, snapshot.season)
+    new = _cutoffs(new, {w: k for w, (k, _) in weeks.items()}, games, writing=True)
+    if new.empty:
+        return 0
+    new["kickoff"] = new["_d"].map(lambda t: t.isoformat())
+    new = new.drop(columns=["_d", "_t"])
+    p = path(cfg)
+    old = pd.read_parquet(p) if p.exists() else pd.DataFrame()
+    out = pd.concat([old, new], ignore_index=True).drop_duplicates(
+        ["season", "week", "team_id", "kind", "add_id", "drop_id", "logged_at"])
     p.parent.mkdir(parents=True, exist_ok=True)
     out.to_parquet(p, index=False)
     return len(new)
@@ -148,24 +155,40 @@ def record(cfg: Config, snapshot, report, model=None, light: bool = False, mine:
 
 # -- grading ---------------------------------------------------------------
 
-def final_rows(df: pd.DataFrame, kickoffs: dict[int, datetime]) -> pd.DataFrame:
-    """For each team, week and kind, the rows of the last run before each
-    row's deadline (the earlier kickoff of its two players, else the week's
-    first kickoff): what the page said when it could still be acted on."""
+def _cutoffs(df, kickoffs, games, writing=False):
+    df = df.copy()
+    df["_t"] = pd.to_datetime(df.logged_at.map(deadlines.utc), utc=True)
+    limits = []
+    for row in df.itertuples():
+        cuts = [deadlines.utc(row.kickoff)] if pd.notna(row.kickoff) else []
+        if games is not None:
+            for side in ("add", "drop"):
+                if pd.isna(getattr(row, side + "_id")):
+                    continue
+                team = normalize_team(getattr(row, side + "_team"))
+                game = games.get((row.week, team))
+                if game:
+                    cuts.append(pd.NaT if writing and game[3] else game[0])
+                else:
+                    cuts.append(kickoffs.get(row.week))
+        if not cuts:
+            cuts.append(kickoffs.get(row.week))
+        limits.append(min(cuts) if all(pd.notna(t) for t in cuts) else pd.NaT)
+    df["_d"] = pd.to_datetime(limits, utc=True)
+    return df[df._t < df._d].copy()
+
+
+def final_rows(df: pd.DataFrame, kickoffs: dict[int, datetime], games=None) -> pd.DataFrame:
+    """Grade the last actionable run before both players' deadlines."""
     if df.empty:
         return df
-    df = df.copy()
-    df["_t"] = pd.to_datetime(df["logged_at"], utc=True)
-    first = df["week"].map(lambda w: kickoffs.get(int(w)))
-    own = pd.to_datetime(df["kickoff"], utc=True, errors="coerce")
-    fallback = pd.to_datetime(first, utc=True, errors="coerce")
-    df["_d"] = own.where(own.notna(), fallback)
+    df = _cutoffs(df, kickoffs, games)
     keep = []
     for _k, g in df.groupby(["season", "week", "team_id", "kind"]):
         runs = np.sort(g["_t"].unique())
         for i, r in g.iterrows():
             d = r["_d"]
-            ok = runs if pd.isna(d) else runs[runs < d]
+            ok = runs[runs < d]
             if len(ok) and r["_t"] == ok[-1]:
                 keep.append(i)
     return df.loc[keep].drop(columns=["_t", "_d"]).reset_index(drop=True)
@@ -259,7 +282,6 @@ def grade(cfg: Config, history: pd.DataFrame | None = None) -> dict:
     df = pd.read_parquet(p)
     if df.empty:
         return {}
-    from .odds_log import first_kickoffs
     from .projections import load_history
 
     season = int(df["season"].max())
@@ -271,7 +293,8 @@ def grade(cfg: Config, history: pd.DataFrame | None = None) -> dict:
     units = pd.read_parquet(upath) if upath.exists() else None
     if units is not None:
         units = units[units["season"] == season]
-    final = final_rows(df, first_kickoffs(cfg, season))
+    games, weeks = deadlines.calendar(cfg, season)
+    final = final_rows(df, {w: t for w, (t, _) in weeks.items()}, games)
     graded = outcomes(final, hist, units, _id_map(cfg), last_week)
     out = {"season": season, "through_week": last_week, "rows": int(len(graded)), "by": {}, "calibration": {}}
     for (kind, mine), g in graded.groupby(["kind", "mine"]):

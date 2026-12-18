@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 import numpy as np
 import pandas as pd
 
+from . import deadlines
 from ..config import Config
 from ..league.model import LeagueSnapshot
 
@@ -96,13 +97,18 @@ def record(snapshot: LeagueSnapshot, cfg: Config, now: datetime | None = None) -
     still to come (the last read before kickoff is the one graded)."""
     from .projections import tag_probability
 
-    now = now or datetime.now(UTC)
+    now = deadlines.utc(now if now is not None else datetime.now(UTC))
     rows = []
+    limits = deadlines.capture(snapshot, cfg, now, individual=True)
     for p in snapshot.all_players():
+        if p.player_id not in limits:
+            continue
+        kick, _, gid = limits[p.player_id]
         if getattr(p, "prop_lines", None) is None or p.locked or p.actual_points is not None \
                 or not getattr(p, "nfl_id", None):
             continue
-        rows.append({"season": int(snapshot.season), "week": int(snapshot.week), "nfl_id": str(p.nfl_id),
+        rows.append({"team": p.team, "deadline": kick.isoformat(), "game_id": gid,
+                     "season": int(snapshot.season), "week": int(snapshot.week), "nfl_id": str(p.nfl_id),
                      "name": p.name, "position": p.position, "status": p.status, "practice": p.practice or "",
                      "ours": tag_probability(p, cfg), "lines": int(p.prop_lines), "at": now.isoformat()})
     if not rows:
@@ -122,7 +128,7 @@ def graded(cfg: Config, history: pd.DataFrame) -> pd.DataFrame:
     path = log_path(cfg)
     if not path.exists() or history is None or history.empty:
         return pd.DataFrame()
-    log_ = pd.read_parquet(path).sort_values("at").drop_duplicates(["season", "week", "nfl_id"], keep="last")
+    log_ = deadlines.auxiliary(pd.read_parquet(path), cfg)
     weeks = history[["season", "week"]].drop_duplicates()
     done = log_.merge(weeks, on=["season", "week"], how="inner")
     box = set(zip(history["season"], history["week"], history["player_id"].astype(str)))
