@@ -367,6 +367,52 @@ def _initial_absence(p: PlayerRow, n: int, rng: np.random.Generator, conf: dict,
     return np.zeros(n, int)
 
 
+
+def _initial_games_out(p, weeks, byes, current, n, rng, conf):
+    """Initial absence in team games, including known return dates and reports."""
+    first = weeks[min(current, len(weeks) - 1)] if weeks else None
+    ahead = [w for w in weeks[current:] if not _signing_bye(p, w, byes)]
+    out = _initial_absence(p, n, rng, conf, first, ahead)
+    if p.signing_odds is not None or not weeks:
+        return out
+    playable = [w not in byes.get(p.team, set()) for w in weeks]
+    if p.return_week is not None:
+        return np.full(n, sum(w < int(p.return_week) and play for w, play in zip(weeks, playable)))
+    if not p.reported_back:
+        return out
+    lo, hi = map(int, p.reported_back)
+    games_before = np.concatenate([[0], np.cumsum(playable, dtype=int)])
+    back = rng.integers(lo, hi + 1, size=n)
+    k = np.searchsorted(weeks, back, side="left")
+    out = np.where(back > weeks[-1], GONE, games_before[k])
+    if p.return_chance is not None:
+        miss = rng.random(n) >= float(p.return_chance)
+        pos = p.position if p.position in SKILL else "WR"
+        extra = _durations(pos, n, rng, conf, int(p.games_missed or 0))
+        out = np.where(miss & (out < GONE), out + extra, out)
+    return out
+
+
+def wire_availability(p: PlayerRow, weeks: list[int], byes: dict[str, set[int]],
+                      current: int, n: int, seed: int) -> np.ndarray:
+    """Which weeks a currently unowned player can fill, by simulation.
+
+    Model absences known at the snapshot. Future injuries and role changes
+    are left to the existing generic wire approximation.
+    """
+    playable = np.array([not _signing_bye(p, w, byes) for w in weeks], dtype=bool)
+    # Today's news cannot make a new pickup available in a settled week.
+    playable[:current] = False
+    if current < len(weeks) and p.on_bye and p.signing_odds is None:
+        playable[current] = False
+    out = _initial_games_out(p, weeks[current:], byes, 0, n, _streams(seed, p.player_id)["absence"], _params())
+    games_before = np.cumsum(playable) - playable
+    available = playable & (games_before >= out[:, None])
+    if current < len(weeks) and (p.locked or p.actual_points is not None):
+        available[:, current] = False
+    return available
+
+
 def _by_level(table: dict | None, positions: list[str], base: np.ndarray) -> np.ndarray:
     """Per player: the table's value for his position at his level (0 where
     the table has none)."""
@@ -603,39 +649,8 @@ def simulate(
     vis_share = np.array([float((conf.get("visibility") or {}).get(p.position, 1.0)) for p in players])[:, None]
     anchor = start.copy()[:, None]
     shade = np.zeros((n_p, n_sims))
-    first = weeks[min(current, len(weeks) - 1)] if weeks else None
-    out_left = np.stack([_initial_absence(p, n_sims, rs[j]["absence"], conf, first,
-                                          [w for w in weeks[current:] if not _signing_bye(p, w, byes)])
-                         for j, p in enumerate(players)], axis=0) \
-        if players else np.zeros((0, n_sims), int)
-    # A return already confirmed (a suspension ending): he sits the weeks
-    # before it, byes not counted, and nothing longer.
-    for j, p in enumerate(players):
-        back = getattr(p, "return_week", None)
-        if back is not None and p.signing_odds is None:
-            out_left[j] = sum(1 for w in weeks if w < int(back)
-                                 and not (p.team and w in byes.get(p.team, set())))
-    # A reported timeline ("expected to miss 6-10 weeks", ``reported_back``):
-    # he is back in a week drawn evenly from the range, or not at all for a
-    # season-ending injury. Replaces the generic draw and the reserve-list
-    # table, which know nothing of the report; a confirmed return wins.
-    for j, p in enumerate(players):
-        rb = getattr(p, "reported_back", None)
-        if p.signing_odds is not None or not rb or getattr(p, "return_week", None) is not None:
-            continue
-        lo, hi = int(rb[0]), int(rb[1])
-        playable = np.array([not (p.team and w in byes.get(p.team, set())) for w in weeks])
-        games_before = np.concatenate([[0], np.cumsum(playable)])          # games before the k-th week
-        back = rs[j]["absence"].integers(lo, hi + 1, size=n_sims)
-        k = np.searchsorted(np.asarray(weeks), back, side="left")        # weeks before his return week
-        out_left[j] = np.where(back > weeks[-1], GONE, games_before[np.minimum(k, len(weeks))])
-        ch = getattr(p, "return_chance", None)
-        if ch is not None:
-            # Set by hand with a chance: short of it, he misses more games, drawn as any absence is.
-            miss = rs[j]["absence"].random(n_sims) >= float(ch)
-            pos = p.position if p.position in SKILL else "WR"
-            extra = _durations(pos, n_sims, rs[j]["absence"], conf)
-            out_left[j] = np.where(miss & (out_left[j] < GONE), out_left[j] + extra, out_left[j])
+    out_left = np.stack([_initial_games_out(p, weeks, byes, current, n_sims, r["absence"], conf)
+                         for p, r in zip(players, rs)], axis=0) if players else np.zeros((0, n_sims), int)
     # A role that holds: in each simulated season a player keeps a lasting
     # tilt toward playing or sitting (``role_spread`` by position, a
     # mean-one lognormal on his absence hazard), tied by ``role_corr`` to how

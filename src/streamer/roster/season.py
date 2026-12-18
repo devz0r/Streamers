@@ -434,7 +434,10 @@ class SeasonModel:
         self._demand: dict[str, np.ndarray] = {}
         self._ahead_share = np.full(len(self.teams), 0.5)
         if self.thinning:
-            self._rep_table = self._wire_by_week(snapshot, byes)
+            if roster_conf.get("wire_availability", False):
+                self._rep_table = self._available_wire(snapshot, byes, seed)
+            else:
+                self._rep_table = self._wire_by_week(snapshot, byes)
             n_t = len(self.teams)
             ranks = [t.waiver_rank for t in self.teams]
             if n_t > 1 and any(ranks):
@@ -511,6 +514,57 @@ class SeasonModel:
                     vals += [vals[-1]] * (self.WIRE_DEPTH - len(vals))
                     table[k] = vals
             out[slot] = table
+        return out
+
+    def _available_wire(self, snapshot: LeagueSnapshot, byes: dict[str, set[int]],
+                        seed: int) -> dict[str, np.ndarray]:
+        """The replacement ladder in each simulation, after known absences."""
+        shape = (self.n, len(self.weeks))
+        pool: dict[str, list[tuple[float, PlayerRow]]] = {}
+        seen = {p.player_id for team in snapshot.teams for p in team.roster}
+        for p in snapshot.free_agents:
+            if p.player_id in seen:
+                continue
+            seen.add(p.player_id)
+            if p.unsigned and not (p.signing_team and p.signing_odds):
+                continue
+            value = level_calibration.season_level(p)
+            if value > 0:
+                pool.setdefault(p.position, []).append((value, p))
+
+        by_position = {}
+        for pos, players in pool.items():
+            rank = np.zeros((*shape, self.WIRE_DEPTH + 1), dtype=np.float32)
+            count = np.zeros(shape, dtype=np.intp)
+            for value, player in sorted(players, key=lambda row: -row[0]):
+                available = fut.wire_availability(player, self.weeks, byes, self.lag, self.n, seed)
+                sim, week = np.nonzero(available & (count < rank.shape[-1]))
+                rank[sim, week, count[sim, week]] = value
+                count[sim, week] += 1
+                if (count == rank.shape[-1]).all():
+                    break
+            if pos in STREAM_PREMIUM:
+                rank[..., 0] *= STREAM_PREMIUM[pos]
+                by_position[pos] = rank[..., :-1]
+            else:
+                # Preserve the existing second-best rule and its one-player fallback.
+                rank[..., 1] = np.where(count == 1, rank[..., 0], rank[..., 1])
+                by_position[pos] = rank[..., 1:]
+
+        out = {}
+        empty = np.zeros((*shape, self.WIRE_DEPTH), dtype=np.float32)
+        for slot, _count in self.slots:
+            ladders = [by_position[pos] for pos in SLOT_ELIGIBILITY.get(slot, (slot,)) if pos in by_position]
+            if not ladders:
+                out[slot] = empty
+                continue
+            if len(ladders) == 1:
+                ladder = ladders[0]
+            else:
+                ladder = np.sort(np.concatenate(ladders, axis=-1), axis=-1)[..., -self.WIRE_DEPTH:][..., ::-1]
+            # Keep the incumbent's tail convention for competition deeper than the list.
+            last = np.where(ladder > 0, ladder, np.inf).min(axis=-1, keepdims=True)
+            out[slot] = np.where(ladder > 0, ladder, np.where(np.isfinite(last), last, 0))
         return out
 
     # -- lineups ---------------------------------------------------------
@@ -738,6 +792,8 @@ class SeasonModel:
         if table is None:
             return self.slot_replacement(slot)
         if not compete or not self._demand or slot not in self._compete_slots:
+            if table.ndim == 3:
+                return table[..., 0]
             return np.broadcast_to(table[:, 0], (self.n, len(self.weeks)))
         # Fixed once the simulation is built (the holes and the order are),
         # and asked for on every lineup: kept, read-only.
@@ -753,8 +809,11 @@ class SeasonModel:
         else:
             n_t = max(len(self.teams), 1)
             others = demand * (n_t - 1) / n_t
-        ahead = np.clip(np.rint(np.maximum(others, 0.0) * share[None, :]).astype(np.intp), 0, table.shape[1] - 1)
-        level = table[np.arange(len(self.weeks))[None, :], ahead]
+        ahead = np.clip(np.rint(np.maximum(others, 0.0) * share[None, :]).astype(np.intp), 0, table.shape[-1] - 1)
+        if table.ndim == 3:
+            level = np.take_along_axis(table, ahead[..., None], axis=-1)[..., 0]
+        else:
+            level = table[np.arange(len(self.weeks))[None, :], ahead]
         if self._wire_ready:
             level.setflags(write=False)
             self._wire_cache[key] = level

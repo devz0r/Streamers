@@ -220,6 +220,50 @@ def _fa(pid, pos, value, team):
                      eligible_slots=[pos, "FLEX"] if pos != "QB" else ["QB"])
 
 
+def test_available_wire_filters_na_locked_and_owned_and_respects_returns(cfg, monkeypatch):
+    from streamer.roster import level_calibration
+
+    monkeypatch.setitem(cfg.raw["roster"], "wire_availability", True)
+    monkeypatch.setattr(season_mod, "nfl_byes", lambda *a: {"BUF": {4}})
+    snap = _league([1.0] * 4)
+    na = _fa("na", "RB", 90.0, "BUF")
+    na.status = "NA"
+    locked = _fa("locked", "RB", 15.0, "KC")
+    locked.locked = True
+    reserve = _fa("reserve", "RB", 12.0, "BUF")
+    reserve.status, reserve.return_week = "IR", 4
+    owned = _fa(snap.teams[0].roster[0].player_id, "RB", 80.0, "KC")
+    snap.free_agents = [na, locked, reserve, owned, _fa("r1", "RB", 8.0, "KC"), _fa("r2", "RB", 6.0, "KC")]
+    m = SeasonModel(snap, cfg, n_sims=100)
+    ladder = m._wire_level("RB", 0, compete=False)
+    for week, expected in [(3, 6.0), (4, 8.0), (5, 12.0)]:
+        np.testing.assert_allclose(ladder[:, m.weeks.index(week)], level_calibration.season("RB", expected))
+    assert np.all(m._wire_level("RB", 0) <= ladder)
+
+
+def test_available_wire_shares_the_signing_draw_between_positions(cfg, monkeypatch):
+    from streamer.roster import level_calibration
+
+    monkeypatch.setitem(cfg.raw["roster"], "wire_availability", True)
+    snap = _league([1.0] * 4)
+    signing = _fa("signing", "RB", 10.0, None)
+    signing.signing_team = "SEA"
+    signing.signing_games = [3, 5]
+    signing.signing_odds = 0.35
+    signing.signing_pmf = [1.0]
+    snap.free_agents = [signing, _fa("higher", "RB", 20.0, "KC"), _fa("lower", "RB", 2.0, "KC")]
+    m = SeasonModel(snap, cfg, n_sims=1000)
+    rb = m._wire_level("RB", 0, compete=False)
+    flex = m._wire_level("FLEX", 1, compete=False)
+    np.testing.assert_array_equal(rb, flex)
+    week_five = m.weeks.index(5)
+    higher = level_calibration.season("RB", 10.0)
+    lower = level_calibration.season("RB", 2.0)
+    np.testing.assert_allclose(rb[:, :week_five], lower)
+    assert np.isclose(rb[:, week_five], higher).mean() == pytest.approx(0.35, abs=0.05)
+    np.testing.assert_allclose(rb[:, week_five+1:], lower)
+
+
 def test_a_free_agent_on_bye_fills_nothing_that_week(cfg, monkeypatch):
     snap = _league([1.0, 1.0, 1.0, 1.0])
     snap.free_agents = [_fa("te1", "TE", 9.0, "BUF"), _fa("te2", "TE", 8.0, "BUF"), _fa("te3", "TE", 4.0, "MIA")]

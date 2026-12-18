@@ -229,6 +229,7 @@ def main() -> int:
                          "--weekly and --units caches must have been built for it")
     ap.add_argument("--out", help="a directory for the graded games and odds (parquet)")
     ap.add_argument("--sims", type=int, default=2000)
+    ap.add_argument("--wire-availability", action="store_true", help="test the availability-aware wire")
     ap.add_argument("--no-upgrades", action="store_true", help="managers only fill holes (no upgrade claims)")
     ap.add_argument("--write-baseline", help="save this run's Brier scores as the baseline (json)")
     ap.add_argument("--check", help="fail (exit 1) if the Brier scores are worse than this baseline (json)")
@@ -242,9 +243,11 @@ def main() -> int:
     from streamer.roster.projections import load_history
 
     cfg = get_config().for_profile(args.profile)
-    from streamer.roster.lineup import use_profile
+    from streamer.roster import level_calibration, lineup
 
-    use_profile(cfg)                     # the league's own P(win) calibration, as production prices it
+    cfg.raw.setdefault("roster", {})["wire_availability"] = args.wire_availability
+    level_calibration.use_profile(cfg)
+    lineup.use_profile(cfg)                     # the league's own P(win) calibration, as production prices it
     fmt = lr.FORMATS[args.profile]
     weekly = weekly_projections(cfg, args.weekly)
     unit_frame = None if args.no_units else unit_projections(cfg, args.units)
