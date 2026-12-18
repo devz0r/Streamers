@@ -138,7 +138,7 @@ def build_report(snapshot: LeagueSnapshot, cfg: Config | None = None) -> Matchup
     me = snapshot.my_team
     opp = snapshot.opponent
     notes: list[str] = []
-    if opp is None:
+    if opp is None and me.team_id not in getattr(snapshot, "_playoff_byes", set()):
         notes.append("no matchup found in the snapshot; optimising for expected points only")
     wire = late_wire(snapshot, cfg)
     result = optimise(

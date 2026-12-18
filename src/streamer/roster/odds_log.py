@@ -107,7 +107,10 @@ def final_field(snapshot: LeagueSnapshot) -> tuple[set[str], dict[str, float]] |
     if any((t.wins + t.losses + t.ties) < reg * per_week for t in snapshot.teams):
         return None                      # the platform has not counted the last week yet
     ranked = sorted(snapshot.teams, key=lambda t: (t.wins + 0.5 * t.ties, t.points_for), reverse=True)
-    return {t.team_id for t in ranked[:n]}, {t.team_id: t.wins + 0.5 * t.ties for t in snapshot.teams}
+    field = set(rules.get("playoff_seeds", [t.team_id for t in ranked[:n]]))
+    if len(field) != n or not field.issubset(t.team_id for t in snapshot.teams):
+        return None
+    return field, {t.team_id: t.wins + 0.5 * t.ties for t in snapshot.teams}
 
 
 def strength_slope(g: pd.DataFrame, final_points: dict[str, float]) -> float | None:

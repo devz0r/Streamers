@@ -632,7 +632,7 @@ class TitleEngine:
         ``week_idx`` (per simulation), for the next week's games: index
         ``lag - 1`` is a claim on this week's waivers."""
         n = self.model.n
-        if not self._live:
+        if not self._live or not self.model.weeks:
             return np.ones((n, self.n_teams))
         weeks = self.model.weeks
         k = np.broadcast_to(np.asarray(week_idx), (n,))
@@ -704,7 +704,8 @@ class TitleEngine:
         rules = snapshot.rules or {}
         reg = int(rules.get("regular_season_weeks") or 14)
         rounds = max(int(np.ceil(np.log2(max(int(rules.get("playoff_teams") or 4), 2)))), 1)
-        return list(range(reg + 1, reg + 1 + rounds * max(int(rules.get("playoff_round_weeks") or 1), 1)))
+        end = reg + rounds * max(int(rules.get("playoff_round_weeks") or 1), 1)
+        return list(range(max(reg + 1, int(snapshot.week)), end + 1))
 
     @staticmethod
     def _level(p: PlayerRow, week: int) -> float:
@@ -726,6 +727,8 @@ class TitleEngine:
         single week (one that is only good in week 17 is a week-17 stream).
         ``_rank_units`` trims them once the weeks' values are known."""
         weeks = TitleEngine._playoff_weeks(snapshot)
+        if not weeks:
+            return []
         out: list[PlayerRow] = []
         for pos, n in UNITS_EACH.items():
             pool = [p for p in snapshot.free_agents if p.position == pos and p.team and p.ros_value is not None
@@ -1416,6 +1419,8 @@ class TitleEngine:
         #: he was priced) -- so a name on every waiver list is seen to have
         #: been considered, with what he is worth to this roster.
         self.passed: list[tuple[PlayerRow, float, str]] = []
+        if not self.model.weeks:
+            return []
         worth = self.worth_mean()
         for x in self.candidates:
             best: TitleMove | None = None

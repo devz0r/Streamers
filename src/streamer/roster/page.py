@@ -27,7 +27,7 @@ def _live_card(snapshot, opt, cfg, opponent_name: str, report=None) -> str:
     """Live scores and P(win) while the games are on (static/live.js fills
     it in the browser; hidden until a game has started), and what the game
     does to your playoff and title odds."""
-    if cfg is None:
+    if cfg is None or _playoff_bye(snapshot):
         return ""
     from .live import block, season_stakes
 
@@ -204,6 +204,10 @@ def team_sections(
         f"<span>{tab_link(uid, 'lineup', 'lineup')}</span></div>"
         "</div>"
     )
+    if _playoff_bye(snapshot):
+        matchup = '<div class="card"><b>Playoff bye</b> &middot; No lineup needed this week.</div>'
+    if getattr(snapshot, "_playoff_warning", ""):
+        head += f'<p class="card">Title odds unavailable. {_e(snapshot._playoff_warning)}</p>'
     out["hub"] = head + _hub(report, uid, cfg) + matchup + _news(snapshot)
     out["kpis"] = kpi_tiles(snapshot, report)
 
@@ -372,6 +376,7 @@ def _lineup_core(snapshot: LeagueSnapshot, report: MatchupReport, has_vegas: boo
         )
     vegas_head = "<th>Vegas</th>" if has_vegas else ""
     lineup = [
+        '<p class="sub">Playoff bye. No lineup needed this week.</p>' if _playoff_bye(snapshot) else
         f'<p class="sub">vs {_e(report.opponent_name or "?")}: P(win) <b>{_pct(report.win_probability)}</b>'
         f"{_e(gain)}</p>",
         _head_to_head(report),
@@ -631,6 +636,10 @@ def _scorecard(report: MatchupReport) -> str:
 _HUB_SHOWN = 8
 
 
+def _playoff_bye(snapshot: LeagueSnapshot) -> bool:
+    return snapshot.my_team.team_id in getattr(snapshot, "_playoff_byes", set())
+
+
 def kpi_tiles(snapshot: LeagueSnapshot, report: MatchupReport) -> str:
     """The four numbers that matter, above the tabs: this week's P(win), the
     title and playoff odds, and the record. Each opens the tab that explains
@@ -649,7 +658,9 @@ def kpi_tiles(snapshot: LeagueSnapshot, report: MatchupReport) -> str:
                 f'{f"<small>{_e(sub)}</small>" if sub else ""}{bar}</label>')
 
     tiles = []
-    if report.win_probability is not None:
+    if _playoff_bye(snapshot):
+        tiles.append(tile("Bye", "Playoff bye", "season", sub="No matchup this week"))
+    elif report.win_probability is not None:
         tiles.append(tile(_pct(report.win_probability), "Win this week", "lineup", report.win_probability,
                           f"vs {report.opponent_name}" if report.opponent_name else "", win=True))
     if m is not None:

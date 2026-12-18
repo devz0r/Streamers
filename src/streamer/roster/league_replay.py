@@ -40,7 +40,7 @@ import pandas as pd
 from ..config import Config
 from ..league.model import LONG_TERM_OUT_STATUSES, OUT_STATUSES, LeagueSnapshot, PlayerRow, TeamRow
 from . import lineup
-from .season import SeasonModel, bracket_order
+from .season import SeasonModel, bracket_order, playoff_state
 
 SLOTS = {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1}
 #: Streamed every week from the free units, in waiver order, when the replay
@@ -335,6 +335,7 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
     wins, losses, pts = np.zeros(fmt.n_teams), np.zeros(fmt.n_teams), np.zeros(fmt.n_teams)
     waiver = list(range(fmt.n_teams))[::-1]
     playoff_scores = np.zeros((fmt.n_teams, LAST_WEEK - fmt.reg_weeks))
+    playoff_results = []
     weekly_scores: dict[int, np.ndarray] = {}
     for week in range(1, LAST_WEEK + 1):
         here = rows[week]
@@ -351,8 +352,15 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
         free = [p for pid, p in here.items() if pid not in owned and p.position in NEEDS]
 
         def snap(t: int, week=week, row=row) -> LeagueSnapshot:
-            return snapshot(season, week, [[row(pid) for pid in r] for r in held], list(free), wins, losses, pts,
+            view = snapshot(season, week, [[row(pid) for pid in r] for r in held], list(free), wins, losses, pts,
                             waiver, schedule, slots=slots, fmt=fmt, mine=t)
+            if week > fmt.reg_weeks:
+                # Replay wins include half a win per tie. Losses exclude ties.
+                for j, team in enumerate(view.teams):
+                    team.ties = int(2 * (fmt.reg_weeks - wins[j] - losses[j]))
+                    team.wins = int(wins[j] - team.ties / 2)
+                view.rules["playoff_results"] = list(playoff_results)
+            return view
 
         if trader and week in trade_weeks:
             for t, f in trader.items():
@@ -499,6 +507,12 @@ def play(season: int, seed: int, weekly: dict[int, list[PlayerRow]], points: dic
             pts += scored
         else:
             playoff_scores[:, week - fmt.reg_weeks - 1] = scored
+            if mover or trader:
+                state = playoff_state(snap(0), cfg)
+                for a, b in state.opponents.items():
+                    if a < b:
+                        playoff_results.append(dict(week=week, teams=[a, b],
+                                                    scores={a: float(scored[int(a)]), b: float(scored[int(b)])}))
         if log:
             log(f"{season} league {seed} week {week}")
     made, champ = realized_bracket(wins, pts, playoff_scores, fmt.playoff_teams, fmt.reseed)

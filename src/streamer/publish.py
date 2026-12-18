@@ -1025,8 +1025,13 @@ def team_panels_for(
         prop_presence.STEP.update({"has": 0.0, "none": 0.0})
         log.warning("prop-presence steps skipped: %s", exc)
     from .roster.lineup import use_profile
+    from .roster.season import attach_playoffs
 
     for name, bound, snap, status, rankings in loaded:
+        if rankings.week > int(snap.rules.get("regular_season_weeks") or 14) and rankings.week != snap.week:
+            snap._playoff_warning = "Waiting for this week’s playoff bracket."
+        else:
+            attach_playoffs(snap, bound)
         use_profile(bound)                # each league's P(win) calibration, for everything built for it
         try:
             if allow_network:
@@ -1310,7 +1315,11 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
         except Exception as exc:  # noqa: BLE001 - grading is a bonus section
             log.warning("scorecard for %s skipped: %s", name, exc)
     engine = None
-    if (snap.rules or {}).get("schedule"):
+    rules = snap.rules or {}
+    in_playoffs = rules.get("playoff_teams") and snap.week > int(rules.get("regular_season_weeks") or 14)
+    if getattr(snap, "_playoff_warning", ""):
+        log.warning("%s championship simulation withheld: %s", name, snap._playoff_warning)
+    elif rules.get("schedule") or in_playoffs:
         if seen is None:
             try:
                 from .roster import perception
@@ -1345,6 +1354,9 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
                 # Every team's odds off your simulation, so the views agree.
                 report.season = dataclasses.replace(odds, mine=odds.team_ids.index(snap.my_team.team_id))
             if primary:
+                log.info("%s championship simulation week %d: %d teams with title odds, total %.6f, %d byes",
+                         name, snap.week, int((report.season.p_title > 0).sum()), report.season.p_title.sum(),
+                         int(report.season.p_bye.sum()))
                 snap._season_odds = report.season
                 try:
                     from .roster import weekly

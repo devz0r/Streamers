@@ -324,6 +324,168 @@ def division_seeds(key: np.ndarray, divisions: list[str], p_teams: int) -> np.nd
     return np.vstack([w, rest])[:p_teams]
 
 
+class PlayoffUnavailable(ValueError):
+    """A completed championship game cannot safely be resolved."""
+
+
+@dataclass
+class PlayoffState:
+    seeds: list[int]                 # team indices, original seed order
+    round_index: int
+    bracket: list[int | None]        # seed numbers, in current matchup order
+    banked: np.ndarray               # completed legs of the ongoing round
+    opponents: dict[str, str]
+    bye_ids: set[str]
+    completed_leg: bool = False
+
+
+def _settled_seed(snapshot, seeds, sa, sb, start, end, banked) -> int | None:
+    """Return the winning seed, or bank any completed legs and leave the matchup open."""
+    rules, now, teams = snapshot.rules, int(snapshot.week), snapshot.teams
+    results = rules.get("playoff_results", [])
+    complete = rules.get("playoff_week_complete") == now
+    ia, ib = seeds[sa - 1], seeds[sb - 1]
+    a, b = teams[ia].team_id, teams[ib].team_id
+    # An official round winner also settles any earlier legs.
+    decided = any(g["week"] == end <= now and g.get("winner") is not None
+                  and set(g["teams"]) == {a, b} for g in results)
+    for w in range(end if decided else start, min(now, end) + 1):
+        pairs = [{str(x), str(y)} for wk, x, y in rules.get("schedule", [])
+                 if int(wk) == w and {a, b}.intersection((str(x), str(y)))]
+        if any(pair != {a, b} for pair in pairs):
+            raise PlayoffUnavailable(f"Week {w} pairings disagree with the championship bracket.")
+        rows = [g for g in results if g["week"] == w and {a, b}.intersection(g["teams"])]
+        if not rows and w == now and not complete:
+            break
+        if len(rows) != 1 or set(rows[0]["teams"]) != {a, b}:
+            raise PlayoffUnavailable(f"Week {w} playoff results are missing or inconsistent.")
+        game = rows[0]
+        if w == now and not complete and game.get("winner") is None:
+            break  # a live score cannot settle a game
+        if game.get("winner") is not None:
+            if w != end or game["winner"] not in (a, b):
+                raise PlayoffUnavailable(f"Week {w} has an invalid playoff winner.")
+            return sa if game["winner"] == a else sb
+        scores = game.get("scores", {})
+        if not all(isinstance(scores.get(t), (float, int)) and math.isfinite(scores[t]) for t in (a, b)):
+            raise PlayoffUnavailable(f"Week {w} playoff scores are incomplete.")
+        banked[ia] += scores[a]
+        banked[ib] += scores[b]
+        if w == end:
+            # Compare the summed legs at fantasy scoring precision.
+            def rank(j, seed):
+                tie = teams[j].points_for if rules.get("playoff_tiebreak") == "points" else 0
+                return round(banked[j], 6), tie, -seed
+            return sa if rank(ia, sa) > rank(ib, sb) else sb
+    return None
+
+
+def playoff_state(snapshot: LeagueSnapshot, cfg: Config) -> PlayoffState | None:
+    """Resolve the known prefix once, before simulating any roster changes.
+
+    Keep seeds fixed even after an upset. Only games on the championship
+    path count. Never infer a winner from a missing score or a live lead.
+    """
+    rules = snapshot.rules or {}
+    reg = int(rules.get("regular_season_weeks") or 14)
+    now = int(snapshot.week)
+    teams = snapshot.teams
+    if now <= reg or not teams:
+        return None
+    count = int(rules.get("playoff_teams") or 4)
+    if len(teams) < count or count < 2:
+        raise PlayoffUnavailable("The playoff field is incomplete.")
+    rounds = max(math.ceil(math.log2(max(count, 2))), 1)
+    length = max(int(rules.get("playoff_round_weeks") or 1), 1)
+    played = [t.wins + t.losses + t.ties for t in teams]
+    if min(played) < reg * (2 if rules.get("median_game") else 1):
+        if now == reg + 1 and not rules.get("playoff_results") and not rules.get("playoff_week_complete"):
+            return None  # the regular-season standings themselves are lagging
+        raise PlayoffUnavailable("The final regular-season standings are incomplete.")
+    ids = {t.team_id: i for i, t in enumerate(teams)}
+    official = rules.get("playoff_seeds")
+    key = np.array([(t.wins + 0.5 * t.ties) * 1e6 + t.points_for for t in teams])
+    divisions = _divisions(snapshot, cfg)
+    if official is not None:
+        if len(official) != count or len(set(official)) != count or not set(official) <= ids.keys():
+            raise PlayoffUnavailable("The playoff seeds are incomplete.")
+        seeds = [ids[t] for t in official]
+    elif divisions is not None:
+        seeds = division_seeds(key[:, None], divisions, count)[:, 0].tolist()
+    else:
+        seeds = np.argsort(-key, kind="stable")[:count].tolist()
+    bracket = [s if s <= count else None for s in bracket_order(2 ** rounds)]
+    complete = rules.get("playoff_week_complete") == now
+    for r in range(rounds):
+        start = reg + 1 + r * length
+        end = start + length - 1
+        if r and rules.get("reseed"):
+            left = sorted(bracket)
+            bracket = [s for i in range(len(left) // 2) for s in (left[i], left[-1 - i])]
+        opponents, byes = {}, set()
+        banked = np.zeros(len(teams))
+        advancing = []
+        for i in range(0, len(bracket), 2):
+            sa, sb = bracket[i:i + 2]
+            if sa is None or sb is None:
+                bye = sa or sb
+                byes.add(teams[seeds[bye - 1]].team_id)
+                advancing.append(bye)
+                continue
+            ia, ib = seeds[sa - 1], seeds[sb - 1]
+            a, b = teams[ia].team_id, teams[ib].team_id
+            opponents[a], opponents[b] = b, a
+            winner = _settled_seed(snapshot, seeds, sa, sb, start, end, banked)
+            if winner is not None:
+                advancing.append(winner)
+                bracket[i if winner == sb else i + 1] = None
+        if now <= end:
+            if any(int(w) == now and {str(a), str(b)} & byes for w, a, b in rules.get("schedule", [])):
+                raise PlayoffUnavailable(f"Week {now} matchups conflict with the playoff byes.")
+            return PlayoffState(seeds, r, bracket, banked, opponents, byes, complete and now < end)
+        bracket = advancing
+    return PlayoffState(seeds, rounds, bracket, np.zeros(len(teams)), {}, set())
+
+
+def attach_playoffs(snapshot: LeagueSnapshot, cfg: Config) -> None:
+    """Supply the current championship opponents to all team views.
+    Preserve platform matchups outside the championship bracket.
+    """
+    from ..league.model import Matchup
+
+    rules = snapshot.rules or {}
+    if not rules.get("playoff_teams"):
+        return
+    try:
+        state = playoff_state(snapshot, cfg)
+    except PlayoffUnavailable as exc:
+        snapshot._playoff_warning = str(exc)
+        return
+    if state is None:
+        return
+    snapshot._playoff_byes = state.bye_ids
+    mine = snapshot.my_team.team_id
+    if snapshot.matchup:
+        # A prior matchup must never override a finalist in the team picker.
+        other = snapshot.matchup.opponent_team_id
+        if (snapshot.matchup.week != snapshot.week or mine in state.bye_ids or other in state.bye_ids
+                or (other in state.opponents and state.opponents[other] != mine)):
+            snapshot.matchup = None
+    if mine in state.opponents:
+        opp = state.opponents[mine]
+        if not snapshot.matchup or snapshot.matchup.opponent_team_id != opp:
+            snapshot.matchup = Matchup(week=snapshot.week, my_team_id=mine, opponent_team_id=opp)
+    pairs = [[snapshot.week, a, b] for a, b in state.opponents.items() if a < b]
+    rules["schedule"] = [row for row in rules.get("schedule", [])
+                         if row[0] != snapshot.week or not (set(row[1:]) & state.opponents.keys())] + pairs
+
+
+def _divisions(snapshot, cfg):
+    league_conf = ((cfg.profiles.get(cfg.profile) or {}).get("league") or {}) if cfg.profile else {}
+    divs = [t.division for t in snapshot.teams]
+    return divs if league_conf.get("division_byes") and all(divs) and len(set(divs)) > 1 else None
+
+
 class SeasonModel:
     """Simulated futures for a league, and the machinery to score rosters."""
 
@@ -341,10 +503,8 @@ class SeasonModel:
         self.playoff_points_tiebreak = rules.get("playoff_tiebreak") == "points"
         # Division winners seeded first (and so given the byes), where the
         # league says so and every team has a division.
-        league_conf = ((cfg.profiles.get(cfg.profile) or {}).get("league") or {}) if cfg.profile else {}
-        divs = [t.division for t in snapshot.teams]
-        self.divisions = (divs if league_conf.get("division_byes") and all(divs) and len(set(divs)) > 1
-                          else None)
+        self.divisions = _divisions(snapshot, cfg)
+        self.postseason = playoff_state(snapshot, cfg)
         self.rounds = max(math.ceil(math.log2(max(self.playoff_teams, 2))), 1)
         start = int(snapshot.week)
         # The platform can be a week behind the calendar: Monday night's game
@@ -353,7 +513,8 @@ class SeasonModel:
         # is played out here instead (with today's rosters).
         per_week = 2 if self.median else 1
         counted = min((t.wins + t.losses + t.ties for t in snapshot.teams), default=0) // per_week
-        self.lag = max(0, min(start - 1 - counted, 2)) if snapshot.teams else 0
+        due = min(start - 1, self.reg_weeks)
+        self.lag = max(0, min(due - counted, 2)) if snapshot.teams else 0
         first = start - self.lag
         self.last_week = self.reg_weeks + self.rounds * self.round_weeks
         self.weeks = list(range(first, self.last_week + 1))
@@ -364,6 +525,9 @@ class SeasonModel:
         if rules.get("settled_week") and not self.lag:
             self.notes.append(f"Week {rules['settled_week']} is counted from the final scores on the platform's "
                               "scoreboard: its standings have not caught up yet.")
+        if self.postseason is not None:
+            self.notes.append(f"Playoff rounds completed before this week: {self.postseason.round_index}. "
+                              "Settled results are fixed in every simulation.")
         self.teams = snapshot.teams
         self.team_index = {t.team_id: i for i, t in enumerate(self.teams)}
         pool: dict[str, PlayerRow] = {}
@@ -374,7 +538,7 @@ class SeasonModel:
             pool.setdefault(p.player_id, p)
         self.players = [p for p in pool.values() if p.projection is not None or p.ros_value is not None]
         self.pid = {p.player_id: i for i, p in enumerate(self.players)}
-        byes = nfl_byes(snapshot, self.weeks, cfg)
+        byes = nfl_byes(snapshot, self.weeks, cfg) if self.weeks else {}
         everyone = snapshot.all_players()
         roster_conf = cfg.raw.get("roster", {})
         # Teammates and opponents drawn together each week (season_correlation).
@@ -392,8 +556,9 @@ class SeasonModel:
         # Players by (sims * weeks): a player's seasons in one contiguous row,
         # which is how the lineups read them (one slot's players at a time).
         n_all = len(self.players)
-        self._lv_p = np.ascontiguousarray(self.futures.levels.transpose(1, 0, 2), dtype=np.float32).reshape(n_all, -1)
-        self._sc_p = np.ascontiguousarray(self.futures.scores.transpose(1, 0, 2), dtype=np.float32).reshape(n_all, -1)
+        flat_shape = (n_all, n_sims * len(self.weeks))
+        self._lv_p = np.ascontiguousarray(self.futures.levels.transpose(1, 0, 2), dtype=np.float32).reshape(flat_shape)
+        self._sc_p = np.ascontiguousarray(self.futures.scores.transpose(1, 0, 2), dtype=np.float32).reshape(flat_shape)
         self._flat = np.arange(n_sims * len(self.weeks), dtype=np.intp)
         self._lv_plain = not bool(np.isnan(self._lv_p).any())     # no NaN: the quick pick is argmax
         self._fill_cache: dict[tuple, tuple] = {}
@@ -540,7 +705,7 @@ class SeasonModel:
         ids = [i for i in roster_ids if i in self.pid]
         n = self.n if _sims is None else len(_sims)
         n_w = len(self.weeks)
-        if not ids:
+        if not ids or not n_w:
             return np.zeros((n, n_w))
         cols = np.array([self.pid[i] for i in ids], dtype=np.intp)
         players = [self.players[c] for c in cols]
@@ -896,12 +1061,14 @@ class SeasonModel:
         """Seeds by record then points, then the bracket: who made it, who
         had a bye, and the champion per simulation."""
         n_t = len(self.teams)
-        key = wins * 1e6 + points
-        order = np.argsort(-key, axis=0)                                       # (teams, n)
+        post = getattr(self, "postseason", None)
         p_teams = min(self.playoff_teams, n_t)
-        seeds = order[:p_teams]                                                # seeds[s-1] = team idx
-        if self.divisions is not None:
-            seeds = division_seeds(key, self.divisions, p_teams)
+        if post is not None:
+            seeds = np.broadcast_to(np.array(post.seeds)[:, None], (p_teams, self.n))
+        else:
+            key = wins * 1e6 + points
+            seeds = (division_seeds(key, self.divisions, p_teams) if self.divisions is not None
+                     else np.argsort(-key, axis=0)[:p_teams])
         made = np.zeros((n_t, self.n), bool)
         np.put_along_axis(made, seeds, True, axis=0)
         slots = 2 ** self.rounds
@@ -910,17 +1077,17 @@ class SeasonModel:
         if p_teams < slots:
             np.put_along_axis(byes, seeds[: slots - p_teams], True, axis=0)
         # Walk the bracket: entries are (seed number) -> team index per sim.
-        alive = [seeds[s - 1] if s <= p_teams else None for s in bracket]
-        seed_of = [s for s in bracket]
-        first_playoff = self.weeks.index(self.reg_weeks + 1) if (self.reg_weeks + 1) in self.weeks else None
-        for r in range(self.rounds):
+        first = post.round_index if post else 0
+        seed_of = post.bracket if post else [s if s <= p_teams else None for s in bracket]
+        alive = [seeds[s - 1] if s is not None else None for s in seed_of]
+        for r in range(first, self.rounds):
             nxt, nxt_seed = [], []
-            if first_playoff is None:
-                break
-            if self.reseed and r > 0 and len(alive) > 2:
+            if self.reseed and r > first and len(alive) > 2:
                 alive, seed_of = self._reseeded(alive, seed_of)
-            ks = [first_playoff + r * self.round_weeks + i for i in range(self.round_weeks)]
-            ks = [k for k in ks if k < len(self.weeks)]
+            start = self.reg_weeks + 1 + r * self.round_weeks
+            ks = [k for k, w in enumerate(self.weeks) if start <= w < start + self.round_weeks]
+            if post and r == first and post.completed_leg:
+                ks = ks[1:]  # that leg is already in the bank
             for i in range(0, len(alive), 2):
                 a, b = alive[i], alive[i + 1]
                 sa, sb = seed_of[i], seed_of[i + 1]
@@ -930,6 +1097,9 @@ class SeasonModel:
                     continue
                 ra = sum(scores[a, np.arange(self.n), k] for k in ks)
                 rb = sum(scores[b, np.arange(self.n), k] for k in ks)
+                if post and r == first and self.round_weeks > 1:
+                    ra = np.round(ra + post.banked[a], 6)
+                    rb = np.round(rb + post.banked[b], 6)
                 if self.playoff_points_tiebreak:
                     pa, pb = points[a, np.arange(self.n)], points[b, np.arange(self.n)]
                     a_wins = (ra > rb) | ((ra == rb) & ((pa > pb) | ((pa == pb) & (sa < sb))))
@@ -1128,6 +1298,11 @@ def season_odds(snapshot: LeagueSnapshot, cfg: Config, n_sims: int = 2000) -> Se
     """P(playoffs) and P(title) for every team, or None if the league's
     structure (schedule, playoff format) has not been read."""
     rules = snapshot.rules or {}
-    if not rules.get("schedule") or not rules.get("playoff_teams"):
+    regular = snapshot.week <= int(rules.get("regular_season_weeks") or 14)
+    if not rules.get("playoff_teams") or (not rules.get("schedule") and regular):
         return None
-    return SeasonModel(snapshot, cfg, n_sims=n_sims).odds()
+    try:
+        return SeasonModel(snapshot, cfg, n_sims=n_sims).odds()
+    except PlayoffUnavailable as exc:
+        log.warning("Season odds withheld: %s", exc)
+        return None

@@ -543,6 +543,9 @@ def simulate(
     scores = np.zeros((n_w, n_p, n_sims))
     levels = np.zeros((n_w, n_p, n_sims))
     played = np.zeros((n_w, n_p, n_sims), bool)
+    if not n_w:
+        return Futures([p.player_id for p in players], [], scores.transpose(2, 1, 0),
+                       levels.transpose(2, 1, 0), played.transpose(2, 1, 0))
     c = float(conf.get("persistent_error", 1.5))
     step_sd = conf.get("step", {})
 
