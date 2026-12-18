@@ -1488,6 +1488,13 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
             log.info("%s waiver forecasts: %d new players", name, count)
         except Exception as exc:
             log.warning("%s waiver forecasts unavailable (%s)", name, type(exc).__name__)
+    if log_waivers and primary:
+        try:
+            from .roster import waiver_calibration
+
+            waiver_calibration.save(bound)
+        except Exception as exc:
+            log.warning("%s waiver evaluation unavailable (%s)", name, type(exc).__name__)
     report.notes.extend(n for n in projected.notes if "not playing" in n)
     report.notes.extend(projected.lock_notes)
     moves = recommend(snap, min_gain=float(bound.raw["roster"]["waiver_min_gain"]))

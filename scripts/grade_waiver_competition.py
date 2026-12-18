@@ -1,6 +1,6 @@
 """Report anonymous, prospective waiver evidence for both profiles offline."""
 from streamer.config import get_config
-from streamer.roster import waiver_log as wl
+from streamer.roster import waiver_calibration, waiver_log as wl
 
 
 def report(cfg):
@@ -47,4 +47,6 @@ def report(cfg):
 
 if __name__ == "__main__":
     for profile in ("espn", "yahoo"):
-        report(get_config().for_profile(profile))
+        cfg = get_config(profile)
+        report(cfg)
+        print(waiver_calibration.report(cfg))

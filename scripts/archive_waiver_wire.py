@@ -12,7 +12,7 @@ ET = ZoneInfo("America/New_York")
 REV = "57e8300b"
 
 
-def archived(profile, week):
+def revisions(profile, week):
     wed = datetime(2026, 9, 9, tzinfo=ET) + timedelta(weeks=week - 1)
     tue, cutoff, morning, end = (wed + timedelta(hours=h) for h in (-24, 2, 4, 17))
     path = f"data/leagues/{profile}/week_{week}.json"
@@ -28,10 +28,14 @@ def archived(profile, week):
         if raw["season"] != 2026 or raw["week"] != week or synced > built:
             continue
         if tue <= synced <= built < cutoff:
-            pre[synced] = raw
+            pre[synced] = sha, raw
         if morning <= synced < end:
-            post[synced] = raw
-    for data in (pre[max(pre)], post[min(post)]):
+            post[synced] = sha, raw
+    return pre[max(pre)], post[min(post)]
+
+
+def archived(profile, week):
+    for _, data in revisions(profile, week):
         yield LeagueSnapshot.from_dict(data)
 
 

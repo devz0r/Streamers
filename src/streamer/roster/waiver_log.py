@@ -126,12 +126,14 @@ def forecast(cfg, snap, report, engine, now=None):
     return _append(cfg, ODDS, rows, KEY)
 
 
-def windows(wire, forecasts, events):
+def windows(wire, forecasts, events, *, forecast_only=False):
     """Pair a pre-clear forecast with observed holdings and separate events.
 
     Last Tuesday through Wednesday before 2 am ET, first Wednesday 4 am
     through before 5 pm ET, last pre-clear sync the following week.
     One forecast batch per cycle. Missing players and windows stay unknown.
+    For calibration, select the last timely forecast batch even if a later
+    sync did not finish pricing before cutoff. Never mix batches.
     """
     if wire.empty:
         return pd.DataFrame()
@@ -143,27 +145,38 @@ def windows(wire, forecasts, events):
         post = pool[(local.dt.weekday == 2) & local.dt.hour.between(4, 16)]
 
         for week, cycle in pre.groupby("week"):
-            start = cycle.synced_at.max()
-            # Use only this sync. A later publish of older data cannot fill a gap.
-            tue = start.tz_convert(et).normalize() - pd.Timedelta(days=start.tz_convert(et).weekday() - 1)
+            # Never let a repeated week number after the season's end
+            # move a closed cohort's decision time into a different week.
+            first = cycle.synced_at.min().tz_convert(et)
+            tue = first.normalize() - pd.Timedelta(days=first.weekday() - 1)
             cutoff = tue + pd.Timedelta(hours=26)
+            closes = cutoff + pd.DateOffset(weeks=1)
+            cycle = cycle[cycle.synced_at < cutoff]
+            eligible = forecasts
+            if not forecasts.empty:
+                eligible = forecasts[(forecasts.league == league) & (forecasts.season == year)
+                                     & (forecasts.week == week) & forecasts.synced_at.isin(cycle.synced_at)
+                                     & (forecasts.logged_at >= forecasts.synced_at)
+                                     & (forecasts.logged_at < forecasts.synced_at + pd.Timedelta(hours=1))
+                                     & (forecasts.logged_at < cutoff)]
+            if forecast_only and eligible.empty:
+                continue
+            start = eligible.synced_at.max() if forecast_only else cycle.synced_at.max()
             batch = cycle[(cycle.synced_at == start) & (cycle.state == "waiver")].copy()
             if batch.empty:
                 continue
-            # Preserve ownership evidence even where no forecast was saved.
             cols = ["advised", "p_rival", "p_ahead", "logged_at"]
             if forecasts.empty:
                 for col in cols:
                     batch[col] = None
                 since = start
             else:
-                eligible = forecasts[(forecasts.synced_at == start) & (forecasts.logged_at < cutoff)]
                 batch = batch.merge(eligible[KEY + cols], on=KEY, how="left", validate="1:1")
                 since = batch.logged_at.max() if batch.logged_at.notna().any() else start
             morning = post[(post.week == week) & (post.synced_at > cutoff)
                            & (post.synced_at < tue + pd.Timedelta(days=2))].synced_at.min()
-            following = pre[(pre.week == week + 1) & (pre.synced_at > tue + pd.Timedelta(days=6))
-                            & (pre.synced_at < tue + pd.Timedelta(days=9))].synced_at.max()
+            following = pre[(pre.week == week + 1) & (pre.synced_at >= tue + pd.DateOffset(weeks=1))
+                            & (pre.synced_at < closes)].synced_at.max()
             for horizon, end in (("morning", morning), ("next", following)):
                 seen = pool[pool.synced_at == end].set_index("player_id")
                 pickups = {}
@@ -190,6 +203,8 @@ def windows(wire, forecasts, events):
                         won_ahead = any(order[slot] < f.rank for kind, ours, slot in recorded
                                         if kind == "WAIVER" and not ours)
                     out.append(dict(season=year, week=week, horizon=horizon, player_id=pid, advised=f.advised,
+                                    league=league, synced_at=start, logged_at=f.logged_at, rank=f.rank,
+                                    closes_at=closes if horizon == "next" else None,
                                     observed_at=end, state=state, ahead=ahead, p_rival=f.p_rival, p_ahead=f.p_ahead,
                                     winner_ahead=won_ahead,
                                     rival_waiver=True if ("WAIVER", False) in adds else None,
