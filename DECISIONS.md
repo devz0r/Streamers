@@ -10947,3 +10947,45 @@ of them. Both profiles share the same games.
 | matchup | 20%–30% | 1060 | 25.314% | 24.151% |
 | matchup | 30%–40% | 858 | 35.019% | 33.100% |
 | matchup | 40%–100% | 512 | 46.449% | 45.898% |
+
+### Pregame bust odds on kicker cards, 18 December 2026
+
+Apply the preceding results to the display only. Refit the passing logistic
+regressions on 3,742 earlier-week predictions for 2019–25, including the
+two warmup seasons. No 2026 outcomes enter these fits. Rebuild after
+seeding the public cache as above.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python scripts/fit_kicker_bust.py > /tmp/kicker_bust.json
+diff -u src/streamer/kicker_bust.json /tmp/kicker_bust.json
+.venv/bin/python -m pytest -q tests/test_kicker_bust.py tests/test_grade_kicker_zero.py tests/test_roster_projections.py
+```
+
+The coefficient file uses original units and an intercept. The fitter checks
+agreement with the standardized regressions. Both profiles use the unrounded
+streaming points forecast. ESPN adds the team's implied points, spread
+(positive for favorites) and indoor flag when available. Without complete
+matchup inputs it falls back to the validated mean-only fit. Yahoo always
+uses the mean-only fit. The event is at most five combined kicking points,
+including no attempts and negative scores. The pregame card reflects team
+opportunity, even if duties change. No adjustment to projections, ranks,
+lineup simulations, win or title estimates. The new figures do not use
+the live season's labels for fitting.
+
+The rank command stores timestamped forecasts in each profile's
+results directory unless storage is disabled. Keep public game, kicker
+and market fields, the card probability, the mean-only comparison and the
+contemporaneous residual-band comparison in kicker_bust.parquet.
+Skip games already started, missing kickoff times and completed games.
+The grade uses one forecast per team-game, the latest strictly before both
+the logged and current scheduled kickoffs. Scheduled time is a proxy for
+actual kickoff. Refreshed lines can differ from historical closing inputs.
+
+Rank and update recalculate kicker_bust.md and, with verified outcomes,
+kicker_bust_scored.parquet from cached public schedules and play-by-play.
+Wait for both final scores, possession by both teams, an end record, score
+agreement and attributable attempts. Include changed or split kickers and
+verified zero attempts. Report Brier and log loss (clipped at 1e-6) against
+both references on identical cases. Historical gains still need prospective
+confirmation. The two profiles share games, and forecasts for already
+started games cannot be reconstructed retrospectively.

@@ -1,5 +1,18 @@
 # HANDOFF: streamer
 
+## Pregame kicker bust odds, 18 December 2026
+
+The display and prospective tracker now implement the follow-up below.
+See “Pregame bust odds on kicker cards” in DECISIONS.md for the frozen fits.
+ESPN uses matchup inputs when available. Yahoo uses the projected mean.
+The chance of five or fewer combined kicking points is display-only.
+Check results/{espn,yahoo}/kicker_bust.md after rank or update. Forecasts
+are in kicker_bust.parquet and verified outcomes in kicker_bust_scored.parquet
+once available. The first eligible games are Week 15 after Thursday.
+Compare the last pregame forecast against both references and check for
+starter changes, splits and missing feeds before drawing conclusions.
+Keep the historical fits fixed during prospective grading.
+
 ## Kicker no-attempt games and bust probability, 18 December 2026
 
 Research only. See “Kicker zero attempts and conditional bust odds” in

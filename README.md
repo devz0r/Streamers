@@ -102,6 +102,11 @@ Kicker lines and the opposing quarterback's interception line are logged beside
 our projection every week and graded once there are enough games; neither moves
 a projection until the grade says it helps.
 
+**Bust (≤5)** on a kicker card estimates the chance that the team's kickers
+score five fantasy points or fewer combined. It includes games with no kicks.
+The estimate appears on pregame builds and leaves the rankings unchanged.
+See each profile's `results` directory for the prospective `kicker_bust.md` report.
+
 **It learns every week.** `streamer update` scores what it predicted, re-fits
 with the current season weighted 2x and rewrites a factor-correlation ledger
 across three windows (full history, season to date, last four weeks). Next
