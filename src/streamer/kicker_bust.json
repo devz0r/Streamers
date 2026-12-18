@@ -1,0 +1,21 @@
+{
+  "espn": {
+    "mean": {
+      "intercept": 3.4658427202654343,
+      "expected_points": -0.5370020414180671
+    },
+    "matchup": {
+      "intercept": 0.7939486439868103,
+      "expected_points": -0.12201402890234811,
+      "team_implied_total": -0.022653303108513694,
+      "team_spread": -0.04344895853110102,
+      "is_dome": -0.1596541825750302
+    }
+  },
+  "yahoo": {
+    "mean": {
+      "intercept": 3.880933040357749,
+      "expected_points": -0.5790051960628619
+    }
+  }
+}

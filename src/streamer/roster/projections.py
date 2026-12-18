@@ -1878,6 +1878,10 @@ def project_snapshot(
 
         elif p.position == "K" and p.team in k_rows:
             r = k_rows[p.team]
+            risk = getattr(r, "p_bust", None)
+            if (pd.notna(risk) and not p.locked and not p.is_out and not p.on_bye
+                    and not p.is_long_term_out):
+                p.signals.append(f"{risk:.0%} chance {p.team} kickers score 5 points or fewer")
             mean = float(r.expected_points)
             sd = max((float(r.ceiling) - float(r.floor)) / 2.07, 1.0)
             ros = unit_level.level("K", p.team, float(getattr(r, "baseline_points", mean) or mean), unit_pts, unit_conf)

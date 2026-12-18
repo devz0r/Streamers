@@ -74,6 +74,10 @@ def rank_week(
     dst = flag_two_week(dst, dst_next, "team", cfg)
     kicker = flag_two_week(kicker, kicker_next, "team", cfg)
 
+    from .kicker_bust import attach
+
+    kicker = attach(kicker, context.games, cfg.profile)
+
     return Rankings(
         season=season, week=week, dst=dst, kicker=kicker,
         dst_next=dst_next, kicker_next=kicker_next,
@@ -108,6 +112,11 @@ def _project(
     model = model_cls.fit(train, cfg, **kwargs)
     projection = model.predict(slate, pool) if position == "K" else model.predict(slate)
     frame = projection.frame.copy()
+    if position == "K":
+        # Matched comparator for prospective evaluation, before rounding.
+        frame["p_bust_bands"] = [
+            np.mean(m + model.core.bands._bucket(m) <= 5) for m in frame.expected_points
+        ]
     baseline = VegasBaseline.fit(train, BASELINE_COLUMN[position])
     frame["baseline_points"] = baseline.predict(slate)
     frame["position"] = position

@@ -919,3 +919,32 @@ def test_signing_card_uses_first_roster_week_and_does_not_change_prices(tmp_cfg,
         assert "active roster" not in text
         assert ("reported role: depth" in text) == (week == 15)
         assert (_ros(p), p.ros_value, p.projection, p.signing_odds, p.signing_share) == before
+
+
+@pytest.mark.parametrize("profile", ["espn", "yahoo"])
+def test_kicker_bust_signal_does_not_change_player_values(profile, tmp_cfg, monkeypatch):
+    from streamer.rankings import Rankings
+    from streamer.roster import projections
+
+    monkeypatch.setattr(projections, "_implied_scale", lambda *a, **k: ({}, "stub"))
+    cfg = tmp_cfg.for_profile(profile)
+
+    def project(risk):
+        starter = PlayerRow(player_id="starter", name="Sam Kicker", team="KC", position="K")
+        other = PlayerRow(player_id="backup", name="Ben Backup", team="KC", position="K")
+        team = TeamRow(team_id="1", name="team", roster=[starter, other], is_mine=True)
+        snap = LeagueSnapshot(platform=profile, profile=profile, league_id="1", league_name="test",
+                              season=2026, week=15, slots={"K": 1}, bench_size=1, teams=[team],
+                              free_agents=[], matchup=None, synced_at="")
+        rows = pd.DataFrame([dict(team="KC", player_name="S.Kicker", expected_points=8.,
+                                  floor=2., ceiling=14., p_bust=risk)])
+        rankings = Rankings(2026, 15, pd.DataFrame(), rows)
+        projections.project_snapshot(snap, cfg, rankings, allow_network=False, history=_history())
+        assert not any("5 points" in s for s in other.signals)
+        return starter
+
+    before, after = project(np.nan), project(.31)
+    assert "31% chance KC kickers score 5 points or fewer" in after.signals
+    assert not any("5 points" in s for s in before.signals)
+    for name in ("projection", "projection_sd", "ros_value", "model_projection", "play_probability"):
+        assert getattr(before, name) == getattr(after, name)

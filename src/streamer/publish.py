@@ -486,6 +486,9 @@ def _ranking_section(
     if frame is None or frame.empty:
         return f"<h2>{_e(title)}</h2><p class='sub'>No projections available.</p>"
     out = [f"<h2>{_e(title)}</h2>"]
+    if position == "K" and "p_bust" in frame and frame.head(top_n).p_bust.notna().any():
+        out.append('<p class="sub"><b>Bust</b> is the chance the team’s kickers score '
+                   '5 fantasy points or fewer combined. Shown before kickoff.</p>')
     if pwin:
         out.append('<p class="sub"><b>P(win)</b> is your chance of winning this week with that unit in your '
                    "lineup, on the same simulated games as the rest of your matchup -- so it carries what the "
@@ -501,6 +504,8 @@ def _ranking_section(
         ]
         if position == "DST":
             meta.append(f"proj allowed {_num(getattr(row, 'expected_points_allowed', np.nan), 0)}")
+        if position == "K" and (risk := _pct(getattr(row, "p_bust", None), "")):
+            meta.append(f"Bust (≤5) {risk}")
         chips = "".join(f"<span>{m}</span>" for m in meta)
         status, whose = (availability or {}).get((position, str(getattr(row, "team", ""))), ("", ""))
         card_class = ""
@@ -1222,7 +1227,7 @@ def _json_rows(frame: pd.DataFrame) -> list[dict]:
         return []
     cols = [
         c for c in ("rank", "display_name", "team", "opponent", "is_home",
-                    "expected_points", "floor", "ceiling", "p_top12",
+                    "expected_points", "floor", "ceiling", "p_top12", "p_bust",
                     "expected_points_allowed", "two_week_hold", "next_rank", "rationale")
         if c in frame.columns
     ]

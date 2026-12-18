@@ -189,8 +189,22 @@ def _rank_one(args: argparse.Namespace, cfg: Config):
             frames.append(frame[keep])
         if frames:
             store_predictions(pd.concat(frames, ignore_index=True), cfg)
+            _track_kicker_bust(cfg, rankings.kicker)
             print(f"\n  stored predictions -> {cfg.results_dir / 'predictions.parquet'}")
     return rankings
+
+
+def _track_kicker_bust(cfg, frame=None):
+    from . import kicker_bust
+
+    try:
+        if frame is not None:
+            count = kicker_bust.record(frame, cfg)
+            print(f"  {cfg.profile} kicker bust forecasts before kickoff: {count}")
+        kicker_bust.review(cfg)
+    except Exception as exc:
+        # A stale or missing public cache must not prevent publication.
+        logging.warning("Kicker bust tracking unavailable (%s)", type(exc).__name__)
 
 
 def cmd_update(args: argparse.Namespace, cfg: Config) -> int:
@@ -204,6 +218,7 @@ def _update_one(args: argparse.Namespace, cfg: Config) -> int:
     from .calibrate import run_update
 
     result = run_update(args.week, args.season, cfg, allow_network=not args.offline)
+    _track_kicker_bust(cfg)
     if not result.scores:
         print(f"No completed results to score for week {args.week} yet.")
         print(f"  review written -> {result.report_path}")

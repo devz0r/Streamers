@@ -11,7 +11,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from streamer.actuals import kicker_game_lines
+from streamer.actuals import kicker_game_lines, validated_kicks
 from streamer.config import get_config
 from streamer.features.rolling import _decayed_prior
 from streamer.features.team_week import build_team_week
@@ -24,26 +24,6 @@ from streamer.teams import normalize_team_series
 KEY = ["season", "week", "game_id", "team"]
 BUST = 5
 YEARS = range(2015, 2026)
-
-
-def validated_kicks(pbp, games):
-    """Fail closed on a missing game, unfinished feed or unassigned attempt."""
-    end = pbp.groupby("game_id").last().reindex(games.game_id)
-    if not end["desc"].str.startswith("END GAME", na=False).all():
-        raise ValueError("Missing terminal play-by-play")
-    for side in ("home", "away"):
-        if not np.array_equal(end[f"total_{side}_score"], games[f"{side}_score"]):
-            raise ValueError("Schedule and play-by-play disagree")
-    kicks = pbp.loc[(pbp.field_goal_attempt.eq(1) | pbp.extra_point_attempt.eq(1))
-                    & ~pbp.aborted_play.fillna(0).eq(1)].copy()
-    teams = games.set_index("game_id")
-    valid = (kicks.posteam.eq(kicks.game_id.map(teams.home_team))
-             | kicks.posteam.eq(kicks.game_id.map(teams.away_team)))
-    if (not valid.fillna(False).all() or kicks.kicker_player_id.isna().any()
-            or kicks.loc[kicks.field_goal_attempt.eq(1), "field_goal_result"].isna().any()
-            or kicks.loc[kicks.extra_point_attempt.eq(1), "extra_point_result"].isna().any()):
-        raise ValueError("Unattributed attempt or missing result")
-    return kicks
 
 
 def read_history(root):
