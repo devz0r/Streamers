@@ -10546,3 +10546,404 @@ at most one worse season each, clipping only for logs at 1e-6. Weight team
 games equally. Report calibration. The below-20 implied scoring split is
 exploratory because its no-attempt counts were already known. No ranking
 change follows from better probability estimates alone.
+
+#### Decision, 18 December 2026
+
+Keep live points and rankings unchanged. Including the 35 no-attempt
+games in the 2,718 evaluation cases reduced MAE every year, by just 0.0061
+ESPN and 0.0083 Yahoo overall. Weekly rank correlation declined in two ESPN
+years and three Yahoo years. The conditional points adjustment also missed
+the ranking rule. A flat adjustment leaves ranks tied. All three adjustments
+worsened overall signed bias toward underprediction.
+
+Correction to the preceding entry. The roughly 0.1 points is a difference
+of sample averages when conditioning on any kick. It does not measure
+each forecast's bias. The base replay actually underpredicted by 0.0485
+ESPN and 0.0202 Yahoo points. No attempts occurred in 21/756 team-games
+below 20 implied points and 14/1,962 at 20 or more. The continuous implied
+total model beat a pooled no-attempt rate on both scores in four of five
+seasons. Only 35 events support that finding, with just three in 2024.
+Most busts still had a kick.
+
+**Direct bust odds are the stronger result.** Both profiles improved on
+the constant rate and the residual bands every year with just a logistic
+mapping of expected points. The matchup version also beat both of those
+references every year. Against projection alone, ESPN passed on both scores
+with 2022 the only loss. Yahoo Brier improved in four years but log loss
+worsened in 2022 and narrowly in 2024 (0.574100 vs 0.573933).
+For any follow-up display test, use matchup on ESPN and projection alone
+on Yahoo. The simpler common choice is projection alone on both.
+The ESPN matchup model still overstates risk above 40% (46.6% forecast
+against 43.0% observed). Treat the improvements as historical evidence,
+with no live calibration, page change or claim about wins. There was no
+published bust field to benchmark directly. A residual CDF at exactly five
+also approximates a discrete outcome with a continuous distribution.
+
+#### Reproduction and table key
+
+Use Python 3.11 with the editable install. The cache seed below needs
+network access only for public nflverse files. The grader itself reads
+only schedules and 2015–25 play-by-play from data/raw and writes tables
+to standard output. Scored on pandas 2.3.3, NumPy 2.3.5, PyArrow 22.0.0
+and scikit-learn 1.9.0.
+
+```sh
+.venv/bin/python -c 'from streamer.data.nflverse import load_schedules, load_pbp; load_schedules(); [load_pbp([s]) for s in range(2015, 2026)]'
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python scripts/grade_kicker_zero.py
+.venv/bin/python -m pytest -q tests/test_grade_kicker_zero.py
+```
+
+The replay requires all 2,895 completed regular-season games in the
+eleven-year input, matching end scores and an END GAME record. The
+cancelled 2022 game is absent. These checks cannot rule out an isolated
+missing play in an otherwise complete feed. Use league scoring from
+kicker_game_lines and the production KickerModel, ledger and 50% blend
+with 100 neighbors. Freeze league rates and denominator strengths before
+the week and carry decayed history from 2015. Warm up the bust regressions
+on 2019–20 walk-forward forecasts. Set wind to zero throughout. This is a
+kickoff replay using closing lines and recorded roof status, with historical
+model settings chosen on some overlapping years. It cannot recover the
+exact inputs of a Tuesday forecast. The sensitivity check excludes 194
+changes or split duties after prediction. The primary sample retains all
+of them. Both profiles share the same games.
+
+* Point rows use base, include, pooled and conditional in protocol order.
+  The first two columns of the paired comparisons are changes in MAE and
+  weekly rank correlation, respectively, each followed by its count of
+  worse seasons. Higher rank correlation is better. Bias is predicted
+  minus actual. Top five is the mean outcome of the five highest projections
+  per week.
+* All remaining comparisons use Brier then natural-log loss, lower is
+  better. Changes are candidate minus reference. The constant and market
+  rows predict no attempts. All other probability rows predict a bust.
+  Bands use the base residual CDF, incl_cdf refits with zeroes. The two
+  mixture CDFs add the zero probability to the chance of a bust with a
+  kick, weighted by the probability of a kick. Rate, mean_only and matchup
+  are the three direct estimates. Calibration bins include the lower
+  endpoint. Counts above each table apply to every model in that profile.
+
+#### ESPN
+
+| Season | N | No attempts | Points ≤ 0 | Busts | Matched or no attempts |
+|---|---:|---:|---:|---:|---:|
+| 2021 | 544 | 10 | 30 | 190 | 496 |
+| 2022 | 542 | 4 | 14 | 181 | 506 |
+| 2023 | 544 | 9 | 24 | 179 | 518 |
+| 2024 | 544 | 3 | 19 | 172 | 501 |
+| 2025 | 544 | 9 | 22 | 176 | 503 |
+| All | 2718 | 35 | 109 | 898 | 2524 |
+| Below 20 | 756 | 21 | 48 | 332 | 699 |
+| 20+ | 1962 | 14 | 61 | 566 | 1825 |
+
+| Candidate | Reference | Δ first | Worse years | Δ second | Worse years | Both pass |
+|---|---|---:|---:|---:|---:|---|
+| include | base | -0.006140 | 0 | +0.000371 | 2 | no |
+| pooled | base | -0.004230 | 0 | +0.000000 | 0 | no |
+| conditional | base | -0.008360 | 0 | +0.002204 | 2 | no |
+| conditional | pooled | -0.004130 | 0 | +0.002204 | 2 | no |
+| market | constant | -0.000217 | 1 | -0.005104 | 1 | yes |
+| incl_cdf | bands | -0.000951 | 1 | -0.002202 | 1 | yes |
+| pooled_cdf | bands | -0.000614 | 0 | -0.001537 | 0 | yes |
+| conditional_cdf | bands | -0.001061 | 0 | -0.002447 | 0 | yes |
+| conditional_cdf | pooled_cdf | -0.000447 | 0 | -0.000910 | 1 | yes |
+| mean_only | rate | -0.006474 | 0 | -0.014462 | 0 | yes |
+| mean_only | bands | -0.001672 | 0 | -0.003841 | 0 | yes |
+| matchup | rate | -0.007820 | 0 | -0.017520 | 0 | yes |
+| matchup | bands | -0.003018 | 0 | -0.006899 | 0 | yes |
+| matchup | mean_only | -0.001346 | 1 | -0.003058 | 1 | yes |
+
+| Season | Model | MAE | Rank | RMSE | Bias | Top five |
+|---|---|---:|---:|---:|---:|---:|
+| 2021 | base | 3.641686 | 0.204432 | 4.454872 | 0.090175 | 8.644444 |
+| 2021 | include | 3.635967 | 0.205031 | 4.454491 | 0.003284 | 8.688889 |
+| 2021 | pooled | 3.636252 | 0.204432 | 4.454158 | -0.001842 | 8.644444 |
+| 2021 | conditional | 3.632001 | 0.207390 | 4.451276 | 0.004663 | 8.755556 |
+| 2022 | base | 3.526638 | 0.072192 | 4.399720 | -0.103460 | 7.983333 |
+| 2022 | include | 3.525991 | 0.066016 | 4.406736 | -0.194986 | 8.044444 |
+| 2022 | pooled | 3.524136 | 0.072192 | 4.402660 | -0.198226 | 7.983333 |
+| 2022 | conditional | 3.523810 | 0.071451 | 4.406328 | -0.207017 | 8.133333 |
+| 2023 | base | 3.652095 | 0.133638 | 4.624379 | 0.060212 | 8.711111 |
+| 2023 | include | 3.642520 | 0.130624 | 4.621362 | -0.030387 | 8.622222 |
+| 2023 | pooled | 3.643256 | 0.133638 | 4.623963 | -0.032548 | 8.711111 |
+| 2023 | conditional | 3.638955 | 0.133435 | 4.620758 | -0.052097 | 8.600000 |
+| 2024 | base | 3.809596 | 0.211529 | 4.824437 | -0.132623 | 8.811111 |
+| 2024 | include | 3.800607 | 0.218556 | 4.822647 | -0.202093 | 8.888889 |
+| 2024 | pooled | 3.805450 | 0.211529 | 4.828670 | -0.226574 | 8.811111 |
+| 2024 | conditional | 3.799782 | 0.216541 | 4.825116 | -0.227325 | 8.811111 |
+| 2025 | base | 3.782112 | 0.173177 | 4.728810 | -0.156903 | 9.433333 |
+| 2025 | include | 3.776364 | 0.176594 | 4.726374 | -0.237022 | 9.444444 |
+| 2025 | pooled | 3.781890 | 0.173177 | 4.733408 | -0.250040 | 9.433333 |
+| 2025 | conditional | 3.775802 | 0.177172 | 4.726948 | -0.250585 | 9.411111 |
+| All | base | 3.682540 | 0.158994 | 4.609384 | -0.048479 | 8.716667 |
+| All | include | 3.676400 | 0.159364 | 4.609166 | -0.132195 | 8.737778 |
+| All | pooled | 3.678310 | 0.158994 | 4.611553 | -0.141804 | 8.716667 |
+| All | conditional | 3.674181 | 0.161198 | 4.608980 | -0.146428 | 8.742222 |
+
+| Season | Model | Brier | Log loss | Predicted | Observed |
+|---|---|---:|---:|---:|---:|
+| 2021 | constant | 0.018089 | 0.093307 | 0.012120 | 0.018382 |
+| 2021 | market | 0.017767 | 0.086346 | 0.012192 | 0.018382 |
+| 2021 | bands | 0.217345 | 0.623957 | 0.307258 | 0.349265 |
+| 2021 | incl_cdf | 0.216877 | 0.623219 | 0.314458 | 0.349265 |
+| 2021 | pooled_cdf | 0.216779 | 0.622768 | 0.315654 | 0.349265 |
+| 2021 | conditional_cdf | 0.216211 | 0.621587 | 0.314997 | 0.349265 |
+| 2021 | rate | 0.227399 | 0.647254 | 0.351118 | 0.349265 |
+| 2021 | mean_only | 0.215396 | 0.620189 | 0.358102 | 0.349265 |
+| 2021 | matchup | 0.214071 | 0.616986 | 0.354688 | 0.349265 |
+| 2022 | constant | 0.007350 | 0.044730 | 0.012393 | 0.007380 |
+| 2022 | market | 0.007527 | 0.048122 | 0.014165 | 0.007380 |
+| 2022 | bands | 0.222036 | 0.636909 | 0.302618 | 0.333948 |
+| 2022 | incl_cdf | 0.222344 | 0.637571 | 0.311468 | 0.333948 |
+| 2022 | pooled_cdf | 0.221514 | 0.635451 | 0.311260 | 0.333948 |
+| 2022 | conditional_cdf | 0.221498 | 0.635569 | 0.311936 | 0.333948 |
+| 2022 | rate | 0.222684 | 0.637508 | 0.347358 | 0.333948 |
+| 2022 | mean_only | 0.220909 | 0.633461 | 0.343052 | 0.333948 |
+| 2022 | matchup | 0.221732 | 0.635890 | 0.350727 | 0.333948 |
+| 2023 | constant | 0.016293 | 0.085146 | 0.011865 | 0.016544 |
+| 2023 | market | 0.015904 | 0.074258 | 0.014970 | 0.016544 |
+| 2023 | bands | 0.217421 | 0.625883 | 0.286033 | 0.329044 |
+| 2023 | incl_cdf | 0.216632 | 0.624257 | 0.294834 | 0.329044 |
+| 2023 | pooled_cdf | 0.216761 | 0.624259 | 0.294503 | 0.329044 |
+| 2023 | conditional_cdf | 0.216241 | 0.623095 | 0.296191 | 0.329044 |
+| 2023 | rate | 0.221076 | 0.634172 | 0.341402 | 0.329044 |
+| 2023 | mean_only | 0.215452 | 0.621324 | 0.320115 | 0.329044 |
+| 2023 | matchup | 0.213020 | 0.615548 | 0.336857 | 0.329044 |
+| 2024 | constant | 0.005528 | 0.036461 | 0.011753 | 0.005515 |
+| 2024 | market | 0.005473 | 0.032997 | 0.012419 | 0.005515 |
+| 2024 | bands | 0.209377 | 0.608288 | 0.275138 | 0.316176 |
+| 2024 | incl_cdf | 0.207724 | 0.604399 | 0.281734 | 0.316176 |
+| 2024 | pooled_cdf | 0.208803 | 0.606927 | 0.283658 | 0.316176 |
+| 2024 | conditional_cdf | 0.208183 | 0.605621 | 0.283688 | 0.316176 |
+| 2024 | rate | 0.216873 | 0.625449 | 0.339431 | 0.316176 |
+| 2024 | mean_only | 0.206933 | 0.603045 | 0.304022 | 0.316176 |
+| 2024 | matchup | 0.206539 | 0.602568 | 0.329418 | 0.316176 |
+| 2025 | constant | 0.016296 | 0.085250 | 0.011576 | 0.016544 |
+| 2025 | market | 0.015802 | 0.077683 | 0.012301 | 0.016544 |
+| 2025 | bands | 0.216927 | 0.626251 | 0.275024 | 0.323529 |
+| 2025 | incl_cdf | 0.214776 | 0.620842 | 0.282107 | 0.323529 |
+| 2025 | pooled_cdf | 0.216179 | 0.624199 | 0.283417 | 0.323529 |
+| 2025 | conditional_cdf | 0.215666 | 0.623185 | 0.283414 | 0.323529 |
+| 2025 | rate | 0.219067 | 0.629972 | 0.335982 | 0.323529 |
+| 2025 | mean_only | 0.216055 | 0.624062 | 0.302188 | 0.323529 |
+| 2025 | matchup | 0.212664 | 0.615821 | 0.327342 | 0.323529 |
+| All | constant | 0.012715 | 0.068997 | 0.011941 | 0.012877 |
+| All | market | 0.012498 | 0.063893 | 0.013209 | 0.012877 |
+| All | bands | 0.216617 | 0.624248 | 0.289204 | 0.330390 |
+| All | incl_cdf | 0.215666 | 0.622046 | 0.296910 | 0.330390 |
+| All | pooled_cdf | 0.216003 | 0.622711 | 0.297688 | 0.330390 |
+| All | conditional_cdf | 0.215556 | 0.621801 | 0.298035 | 0.330390 |
+| All | rate | 0.221419 | 0.634869 | 0.343055 | 0.330390 |
+| All | mean_only | 0.214945 | 0.620407 | 0.325483 | 0.330390 |
+| All | matchup | 0.213599 | 0.617349 | 0.339798 | 0.330390 |
+
+| Subset | N | Model | MAE or Brier | Rank or log loss |
+|---|---:|---|---:|---:|
+| Matched or zero | 2524 | base | 3.705482 | 0.157160 |
+| Matched or zero | 2524 | include | 3.700179 | 0.157389 |
+| Matched or zero | 2524 | pooled | 3.701845 | 0.157160 |
+| Matched or zero | 2524 | conditional | 3.697774 | 0.159602 |
+| Matched or zero | 2524 | constant | 0.013681 | 0.073376 |
+| Matched or zero | 2524 | market | 0.013434 | 0.067741 |
+| Matched or zero | 2524 | bands | 0.215876 | 0.622683 |
+| Matched or zero | 2524 | incl_cdf | 0.214977 | 0.620628 |
+| Matched or zero | 2524 | pooled_cdf | 0.215286 | 0.621197 |
+| Matched or zero | 2524 | conditional_cdf | 0.214841 | 0.620297 |
+| Matched or zero | 2524 | rate | 0.220602 | 0.633184 |
+| Matched or zero | 2524 | mean_only | 0.214464 | 0.619389 |
+| Matched or zero | 2524 | matchup | 0.213110 | 0.616364 |
+| Implied below 20 | 756 | constant | 0.027265 | 0.135005 |
+| Implied below 20 | 756 | market | 0.026556 | 0.119820 |
+| Implied below 20 | 756 | bands | 0.249064 | 0.692356 |
+| Implied below 20 | 756 | incl_cdf | 0.246066 | 0.685649 |
+| Implied below 20 | 756 | pooled_cdf | 0.247892 | 0.689709 |
+| Implied below 20 | 756 | conditional_cdf | 0.245975 | 0.685593 |
+| Implied below 20 | 756 | rate | 0.255552 | 0.705533 |
+| Implied below 20 | 756 | mean_only | 0.244419 | 0.682456 |
+| Implied below 20 | 756 | matchup | 0.240783 | 0.674495 |
+| Implied 20+ | 1962 | constant | 0.007109 | 0.043562 |
+| Implied 20+ | 1962 | market | 0.007081 | 0.042342 |
+| Implied 20+ | 1962 | bands | 0.204115 | 0.598005 |
+| Implied 20+ | 1962 | incl_cdf | 0.203952 | 0.597539 |
+| Implied 20+ | 1962 | pooled_cdf | 0.203716 | 0.596896 |
+| Implied 20+ | 1962 | conditional_cdf | 0.203835 | 0.597221 |
+| Implied 20+ | 1962 | rate | 0.208266 | 0.607641 |
+| Implied 20+ | 1962 | mean_only | 0.203588 | 0.596498 |
+| Implied 20+ | 1962 | matchup | 0.203124 | 0.595330 |
+
+| Forecast | Bust range | N | Predicted | Observed |
+|---|---|---:|---:|---:|
+| bands | 0%–20% | 257 | 18.477% | 21.790% |
+| bands | 20%–30% | 1321 | 24.419% | 28.690% |
+| bands | 30%–40% | 924 | 34.874% | 38.312% |
+| bands | 40%–100% | 216 | 43.412% | 50.463% |
+| mean_only | 0%–20% | 115 | 17.937% | 18.261% |
+| mean_only | 20%–30% | 1091 | 25.582% | 26.123% |
+| mean_only | 30%–40% | 1000 | 34.752% | 36.600% |
+| mean_only | 40%–100% | 512 | 46.369% | 44.141% |
+| matchup | 0%–20% | 153 | 17.568% | 18.954% |
+| matchup | 20%–30% | 874 | 25.515% | 25.286% |
+| matchup | 30%–40% | 954 | 34.609% | 34.696% |
+| matchup | 40%–100% | 737 | 46.611% | 43.012% |
+
+#### YAHOO
+
+| Season | N | No attempts | Points ≤ 0 | Busts | Matched or no attempts |
+|---|---:|---:|---:|---:|---:|
+| 2021 | 544 | 10 | 16 | 176 | 496 |
+| 2022 | 542 | 4 | 8 | 169 | 506 |
+| 2023 | 544 | 9 | 17 | 167 | 518 |
+| 2024 | 544 | 3 | 8 | 156 | 501 |
+| 2025 | 544 | 9 | 14 | 160 | 503 |
+| All | 2718 | 35 | 63 | 828 | 2524 |
+| Below 20 | 756 | 21 | 30 | 315 | 699 |
+| 20+ | 1962 | 14 | 33 | 513 | 1825 |
+
+| Candidate | Reference | Δ first | Worse years | Δ second | Worse years | Both pass |
+|---|---|---:|---:|---:|---:|---|
+| include | base | -0.008301 | 0 | -0.000282 | 3 | no |
+| pooled | base | -0.005943 | 0 | +0.000000 | 0 | no |
+| conditional | base | -0.010945 | 0 | +0.000025 | 3 | no |
+| conditional | pooled | -0.005002 | 0 | +0.000025 | 3 | no |
+| market | constant | -0.000217 | 1 | -0.005104 | 1 | yes |
+| incl_cdf | bands | -0.001344 | 0 | -0.003300 | 0 | yes |
+| pooled_cdf | bands | -0.000857 | 0 | -0.002358 | 0 | yes |
+| conditional_cdf | bands | -0.001370 | 0 | -0.003371 | 0 | yes |
+| conditional_cdf | pooled_cdf | -0.000513 | 0 | -0.001013 | 0 | yes |
+| mean_only | rate | -0.006941 | 0 | -0.016102 | 0 | yes |
+| mean_only | bands | -0.003067 | 0 | -0.007702 | 0 | yes |
+| matchup | rate | -0.007949 | 0 | -0.018263 | 0 | yes |
+| matchup | bands | -0.004076 | 0 | -0.009862 | 0 | yes |
+| matchup | mean_only | -0.001008 | 1 | -0.002161 | 2 | no |
+
+| Season | Model | MAE | Rank | RMSE | Bias | Top five |
+|---|---|---:|---:|---:|---:|---:|
+| 2021 | base | 3.569792 | 0.210233 | 4.352528 | 0.123950 | 8.911111 |
+| 2021 | include | 3.558690 | 0.208416 | 4.351611 | 0.032467 | 8.855556 |
+| 2021 | pooled | 3.562110 | 0.210233 | 4.351081 | 0.027281 | 8.911111 |
+| 2021 | conditional | 3.554717 | 0.208291 | 4.347618 | 0.033701 | 8.911111 |
+| 2022 | base | 3.422671 | 0.068379 | 4.259277 | -0.071963 | 8.488889 |
+| 2022 | include | 3.421179 | 0.064763 | 4.266222 | -0.169555 | 8.266667 |
+| 2022 | pooled | 3.419051 | 0.068379 | 4.261809 | -0.171373 | 8.488889 |
+| 2022 | conditional | 3.418576 | 0.065885 | 4.265479 | -0.180797 | 8.422222 |
+| 2023 | base | 3.589655 | 0.139795 | 4.520531 | 0.108173 | 8.988889 |
+| 2023 | include | 3.575962 | 0.138155 | 4.516304 | 0.014410 | 9.066667 |
+| 2023 | pooled | 3.577677 | 0.139795 | 4.519159 | 0.011180 | 8.988889 |
+| 2023 | conditional | 3.571985 | 0.137751 | 4.515611 | -0.009437 | 9.022222 |
+| 2024 | base | 3.681226 | 0.225879 | 4.678055 | -0.145719 | 9.200000 |
+| 2024 | include | 3.672846 | 0.230862 | 4.676147 | -0.218847 | 9.233333 |
+| 2024 | pooled | 3.676385 | 0.225879 | 4.682909 | -0.243835 | 9.200000 |
+| 2024 | conditional | 3.671147 | 0.226450 | 4.678615 | -0.244828 | 9.155556 |
+| 2025 | base | 3.683209 | 0.192194 | 4.601357 | -0.115672 | 9.888889 |
+| 2025 | include | 3.676397 | 0.192875 | 4.597727 | -0.199781 | 10.155556 |
+| 2025 | pooled | 3.681622 | 0.192194 | 4.605556 | -0.212923 | 9.888889 |
+| 2025 | conditional | 3.675428 | 0.198230 | 4.597747 | -0.213667 | 9.888889 |
+| All | base | 3.589433 | 0.167296 | 4.485200 | -0.020208 | 9.095556 |
+| All | include | 3.581132 | 0.167014 | 4.484342 | -0.108216 | 9.115556 |
+| All | pooled | 3.583490 | 0.167296 | 4.486998 | -0.117894 | 9.095556 |
+| All | conditional | 3.578488 | 0.167321 | 4.483806 | -0.122963 | 9.080000 |
+
+| Season | Model | Brier | Log loss | Predicted | Observed |
+|---|---|---:|---:|---:|---:|
+| 2021 | constant | 0.018089 | 0.093307 | 0.012120 | 0.018382 |
+| 2021 | market | 0.017767 | 0.086346 | 0.012192 | 0.018382 |
+| 2021 | bands | 0.211749 | 0.612606 | 0.263976 | 0.323529 |
+| 2021 | incl_cdf | 0.210201 | 0.609316 | 0.271223 | 0.323529 |
+| 2021 | pooled_cdf | 0.210818 | 0.610259 | 0.272895 | 0.323529 |
+| 2021 | conditional_cdf | 0.210242 | 0.609202 | 0.272220 | 0.323529 |
+| 2021 | rate | 0.218977 | 0.629773 | 0.323350 | 0.323529 |
+| 2021 | mean_only | 0.207527 | 0.603071 | 0.331238 | 0.323529 |
+| 2021 | matchup | 0.206080 | 0.599900 | 0.326810 | 0.323529 |
+| 2022 | constant | 0.007350 | 0.044730 | 0.012393 | 0.007380 |
+| 2022 | market | 0.007527 | 0.048122 | 0.014165 | 0.007380 |
+| 2022 | bands | 0.214117 | 0.621497 | 0.260687 | 0.311808 |
+| 2022 | incl_cdf | 0.213229 | 0.619164 | 0.271024 | 0.311808 |
+| 2022 | pooled_cdf | 0.213230 | 0.618837 | 0.269849 | 0.311808 |
+| 2022 | conditional_cdf | 0.213081 | 0.618765 | 0.270565 | 0.311808 |
+| 2022 | rate | 0.214761 | 0.620948 | 0.320473 | 0.311808 |
+| 2022 | mean_only | 0.211306 | 0.613117 | 0.317300 | 0.311808 |
+| 2022 | matchup | 0.211967 | 0.615395 | 0.326866 | 0.311808 |
+| 2023 | constant | 0.016293 | 0.085146 | 0.011865 | 0.016544 |
+| 2023 | market | 0.015904 | 0.074258 | 0.014970 | 0.016544 |
+| 2023 | bands | 0.212489 | 0.617189 | 0.248335 | 0.306985 |
+| 2023 | incl_cdf | 0.211417 | 0.614511 | 0.257207 | 0.306985 |
+| 2023 | pooled_cdf | 0.211501 | 0.614394 | 0.257252 | 0.306985 |
+| 2023 | conditional_cdf | 0.211009 | 0.613323 | 0.259039 | 0.306985 |
+| 2023 | rate | 0.212978 | 0.617205 | 0.315962 | 0.306985 |
+| 2023 | mean_only | 0.208747 | 0.607143 | 0.297018 | 0.306985 |
+| 2023 | matchup | 0.207043 | 0.602971 | 0.315486 | 0.306985 |
+| 2024 | constant | 0.005528 | 0.036461 | 0.011753 | 0.005515 |
+| 2024 | market | 0.005473 | 0.032997 | 0.012419 | 0.005515 |
+| 2024 | bands | 0.197009 | 0.581166 | 0.241051 | 0.286765 |
+| 2024 | incl_cdf | 0.195653 | 0.577985 | 0.248360 | 0.286765 |
+| 2024 | pooled_cdf | 0.196340 | 0.579492 | 0.249972 | 0.286765 |
+| 2024 | conditional_cdf | 0.195597 | 0.577888 | 0.250025 | 0.286765 |
+| 2024 | rate | 0.205380 | 0.601230 | 0.314318 | 0.286765 |
+| 2024 | mean_only | 0.193711 | 0.573933 | 0.281126 | 0.286765 |
+| 2024 | matchup | 0.193590 | 0.574100 | 0.305209 | 0.286765 |
+| 2025 | constant | 0.016296 | 0.085250 | 0.011576 | 0.016544 |
+| 2025 | market | 0.015802 | 0.077683 | 0.012301 | 0.016544 |
+| 2025 | bands | 0.205305 | 0.601274 | 0.242890 | 0.294118 |
+| 2025 | incl_cdf | 0.203450 | 0.596260 | 0.249756 | 0.294118 |
+| 2025 | pooled_cdf | 0.204496 | 0.598959 | 0.251654 | 0.294118 |
+| 2025 | conditional_cdf | 0.203890 | 0.597700 | 0.251692 | 0.294118 |
+| 2025 | rate | 0.207930 | 0.606546 | 0.309862 | 0.294118 |
+| 2025 | mean_only | 0.204043 | 0.597959 | 0.277459 | 0.294118 |
+| 2025 | matchup | 0.201618 | 0.592069 | 0.300388 | 0.294118 |
+| All | constant | 0.012715 | 0.068997 | 0.011941 | 0.012877 |
+| All | market | 0.012498 | 0.063893 | 0.013209 | 0.012877 |
+| All | bands | 0.208129 | 0.606736 | 0.251381 | 0.304636 |
+| All | incl_cdf | 0.206785 | 0.603436 | 0.259506 | 0.304636 |
+| All | pooled_cdf | 0.207273 | 0.604378 | 0.260317 | 0.304636 |
+| All | conditional_cdf | 0.206759 | 0.603364 | 0.260701 | 0.304636 |
+| All | rate | 0.212003 | 0.615136 | 0.316790 | 0.304636 |
+| All | mean_only | 0.205062 | 0.599034 | 0.300816 | 0.304636 |
+| All | matchup | 0.204054 | 0.596874 | 0.314943 | 0.304636 |
+
+| Subset | N | Model | MAE or Brier | Rank or log loss |
+|---|---:|---|---:|---:|
+| Matched or zero | 2524 | base | 3.611369 | 0.164607 |
+| Matched or zero | 2524 | include | 3.603363 | 0.165894 |
+| Matched or zero | 2524 | pooled | 3.605754 | 0.164607 |
+| Matched or zero | 2524 | conditional | 3.600828 | 0.165524 |
+| Matched or zero | 2524 | constant | 0.013681 | 0.073376 |
+| Matched or zero | 2524 | market | 0.013434 | 0.067741 |
+| Matched or zero | 2524 | bands | 0.207457 | 0.605404 |
+| Matched or zero | 2524 | incl_cdf | 0.206169 | 0.602261 |
+| Matched or zero | 2524 | pooled_cdf | 0.206617 | 0.603068 |
+| Matched or zero | 2524 | conditional_cdf | 0.206113 | 0.602091 |
+| Matched or zero | 2524 | rate | 0.211181 | 0.613418 |
+| Matched or zero | 2524 | mean_only | 0.204667 | 0.598282 |
+| Matched or zero | 2524 | matchup | 0.203701 | 0.596260 |
+| Implied below 20 | 756 | constant | 0.027265 | 0.135005 |
+| Implied below 20 | 756 | market | 0.026556 | 0.119820 |
+| Implied below 20 | 756 | bands | 0.247945 | 0.690983 |
+| Implied below 20 | 756 | incl_cdf | 0.244837 | 0.684059 |
+| Implied below 20 | 756 | pooled_cdf | 0.246487 | 0.687517 |
+| Implied below 20 | 756 | conditional_cdf | 0.244162 | 0.682321 |
+| Implied below 20 | 756 | rate | 0.253034 | 0.701207 |
+| Implied below 20 | 756 | mean_only | 0.241207 | 0.676079 |
+| Implied below 20 | 756 | matchup | 0.237211 | 0.667256 |
+| Implied 20+ | 1962 | constant | 0.007109 | 0.043562 |
+| Implied 20+ | 1962 | market | 0.007081 | 0.042342 |
+| Implied 20+ | 1962 | bands | 0.192788 | 0.574273 |
+| Implied 20+ | 1962 | incl_cdf | 0.192123 | 0.572370 |
+| Implied 20+ | 1962 | pooled_cdf | 0.192162 | 0.572342 |
+| Implied 20+ | 1962 | conditional_cdf | 0.192347 | 0.572941 |
+| Implied 20+ | 1962 | rate | 0.196193 | 0.581971 |
+| Implied 20+ | 1962 | mean_only | 0.191135 | 0.569347 |
+| Implied 20+ | 1962 | matchup | 0.191278 | 0.569754 |
+
+| Forecast | Bust range | N | Predicted | Observed |
+|---|---|---:|---:|---:|
+| bands | 0%–20% | 883 | 17.726% | 22.650% |
+| bands | 20%–30% | 1048 | 24.266% | 29.198% |
+| bands | 30%–40% | 689 | 33.463% | 38.752% |
+| bands | 40%–100% | 98 | 42.717% | 56.122% |
+| mean_only | 0%–20% | 290 | 17.836% | 20.690% |
+| mean_only | 20%–30% | 1219 | 25.164% | 25.185% |
+| mean_only | 30%–40% | 841 | 34.502% | 34.839% |
+| mean_only | 40%–100% | 368 | 45.921% | 45.652% |
+| matchup | 0%–20% | 288 | 17.154% | 18.403% |
+| matchup | 20%–30% | 1060 | 25.314% | 24.151% |
+| matchup | 30%–40% | 858 | 35.019% | 33.100% |
+| matchup | 40%–100% | 512 | 46.449% | 45.898% |

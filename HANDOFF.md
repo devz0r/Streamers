@@ -1,5 +1,22 @@
 # HANDOFF: streamer
 
+## Kicker no-attempt games and bust probability, 18 December 2026
+
+Research only. See “Kicker zero attempts and conditional bust odds” in
+DECISIONS.md for the frozen rules, cache seed and full results. Rerun with
+`OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python scripts/grade_kicker_zero.py`.
+The 2021–25 replay covered 2,718 regular-season team-games including 35
+with no attempt. Adding zeroes improved MAE but missed the rank rule on
+both profiles. Keep the current projections, ranks and simulation.
+
+A separate probability of at most five points passed using the projected
+mean alone on both profiles. Adding implied total, spread and indoor flag
+passed on ESPN only. A next step is to freeze the historical fits, log
+pregame probabilities alongside actual starter identity and available
+lines, and grade on new weeks before using them in decisions. The replay
+used closing lines and team kicking totals. Keep zero-attempt games even
+when no kicker stat line exists. No live code or fitted artifacts changed.
+
 ## Prospective waiver calibration, 17 December 2026
 
 The live build now grades frozen pre-clear forecasts on next-week ownership.
