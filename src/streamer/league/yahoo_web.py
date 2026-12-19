@@ -1390,8 +1390,12 @@ def fetch_snapshot(season: int, week: int, profile: str, pause: float = 0.6,
                 rows = parse_free_agents(get(path), week)
             except RuntimeError:
                 raise
-            except Exception as exc:  # noqa: BLE001 - a thin wire beats no snapshot
-                log.warning("Yahoo free agents %s@%s failed: %s", pos, offset, exc)
+            except Exception as exc:
+                if sort == "PTS":
+                    from .freshness import WIRE
+
+                    raise RuntimeError(WIRE) from exc
+                log.warning("Yahoo reserve list unavailable (%s)", type(exc).__name__)
                 continue
             have = {p.player_id for p in free_agents}
             if sort != "PTS":

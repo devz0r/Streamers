@@ -439,8 +439,10 @@ def fetch_snapshot(
     for position in ("QB", "RB", "WR", "TE", "K", "D/ST"):
         try:
             free_agents.extend(league.free_agents(week=week, size=free_agent_size, position=position))
-        except Exception as exc:  # noqa: BLE001 - one position failing must not sink the sync
-            log.warning("ESPN free agents for %s failed: %s", position, exc)
+        except Exception as exc:
+            from .freshness import WIRE
+
+            raise RuntimeError(WIRE) from exc
 
     snap = build_snapshot(league, week, profile, my_team_id, box_scores, free_agents)
     _postseason(snap, league)

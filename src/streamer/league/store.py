@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..config import Config, get_config
 from ..data.nflverse import games_frame
+from .freshness import safe_error, schedule_teams, snapshot_issue
 from .model import LeagueSnapshot
 
 log = logging.getLogger(__name__)
@@ -76,7 +77,8 @@ def record_sync(cfg: Config, week: int, ok: bool, error: str = "") -> Path:
         "platform": platform_for(cfg),
         "week": week,
         "ok": bool(ok),
-        "error": error,
+        "error": "" if ok else safe_error(error),
+        "synced_at": load_snapshot(cfg, week).synced_at if ok else None,
         "at": datetime.now(UTC).isoformat(timespec="seconds"),
     }, indent=2) + "\n", encoding="utf-8")
     return path
@@ -87,7 +89,8 @@ def read_status(cfg: Config) -> dict | None:
     if not path.exists():
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        result = json.loads(path.read_text(encoding="utf-8"))
+        return result if isinstance(result, dict) else None
     except (OSError, ValueError):
         return None
 
@@ -101,7 +104,7 @@ def platform_for(cfg: Config) -> str:
     return platform
 
 
-def apply_byes(snapshot: LeagueSnapshot, cfg: Config) -> LeagueSnapshot:
+def apply_byes(snapshot: LeagueSnapshot, cfg: Config, *, verify: bool = False) -> LeagueSnapshot:
     """Mark players whose NFL team does not play this week.
 
     Derived from the nflverse schedule for both platforms, so bye handling is
@@ -109,7 +112,9 @@ def apply_byes(snapshot: LeagueSnapshot, cfg: Config) -> LeagueSnapshot:
     """
     games = games_frame(cfg)
     slate = games[(games["season"] == snapshot.season) & (games["week"] == snapshot.week)]
-    playing = set(slate["team"])
+    playing = schedule_teams(games, snapshot.season, snapshot.week) if verify else set(slate["team"])
+    if verify:
+        snapshot.extra["playing"] = sorted(playing)
     current = getattr(snapshot, "_current_scoreboard", [])
     if (snapshot.week > int(snapshot.rules.get("regular_season_weeks") or 14)
             and len(playing) == 32 and "team_score" in slate and slate["team_score"].notna().all()):
@@ -156,7 +161,10 @@ def sync(cfg: Config | None = None, week: int | None = None, season: int | None 
             snap = fetch_snapshot(season, week, cfg.profile,
                                   oauth_path=cfg.data_dir / ".yahoo_oauth.json")
 
-    snap = apply_byes(snap, cfg)
+    issue = snapshot_issue(snap, cfg, season, week, datetime.now(UTC))
+    if issue:
+        raise RuntimeError(issue)
+    snap = apply_byes(snap, cfg, verify=True)
     # Snapshots are committed by the workflow, and Pages needs a public repo:
     # the other managers' screen names have no use downstream, so they are not
     # written to disk. Team names are what the page and the CLI show.
@@ -171,5 +179,5 @@ def sync(cfg: Config | None = None, week: int | None = None, season: int | None 
         log.info("%s waiver observations: %d players, %d new executed additions", platform, players, adds)
     except Exception as exc:
         log.warning("%s waiver observations unavailable (%s)", platform, type(exc).__name__)
-    log.info("synced %s league %s -> %s", platform, snap.league_id, path)
+    log.info("synced %s league -> %s", platform, path)
     return path

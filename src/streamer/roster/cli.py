@@ -12,9 +12,14 @@ import sys
 from dataclasses import dataclass
 
 from ..config import Config
+from ..league.freshness import CONFIG, advice_issue, projection_issue, safe_error, slate_issue
 from ..league.model import short_status
 
 log = logging.getLogger(__name__)
+
+
+class AdviceUnavailable(Exception):
+    """No current league advice is safe to display."""
 
 
 @dataclass
@@ -28,7 +33,9 @@ class Prepared:
 
 def _prepare(args: argparse.Namespace, cfg: Config) -> Prepared:
     """Load the snapshot, project every player, optimise the lineup."""
-    from ..league.store import load_snapshot
+    from datetime import UTC, datetime
+
+    from ..league.store import load_snapshot, read_status
     from ..rankings import rank_week
     from .matchup import build_report
     from .projections import project_snapshot
@@ -36,8 +43,15 @@ def _prepare(args: argparse.Namespace, cfg: Config) -> Prepared:
 
     week = getattr(args, "week", None)
     snapshot = load_snapshot(cfg, week)
+    issue = advice_issue(snapshot, read_status(cfg), cfg, cfg.current_season, week or snapshot.week, datetime.now(UTC))
+    if issue:
+        raise AdviceUnavailable(issue)
     rankings = rank_week(snapshot.week, snapshot.season, cfg, allow_network=not args.offline)
+    if issue := slate_issue(snapshot, rankings):
+        raise AdviceUnavailable(issue)
     projection_report = project_snapshot(snapshot, cfg, rankings, allow_network=not args.offline)
+    if issue := projection_issue(snapshot, projection_report, rankings):
+        raise AdviceUnavailable(issue)
     vegas = attach_vegas(snapshot, cfg, allow_network=not args.offline)
     from .vegas import blend_market
 
@@ -90,18 +104,13 @@ def cmd_sync(args: argparse.Namespace, cfg: Config) -> int:
             print(f"  {bound.profile_description}: synced {platform} league -> {path}")
             record_sync(bound, args.week, ok=True)
             codes.append(0)
-        except RuntimeError as exc:
-            msg = str(exc)
-            if args.skip_missing and ("not set" in msg or "missing" in msg.lower()):
+        except Exception as exc:
+            msg = safe_error(exc)
+            record_sync(bound, args.week, ok=False, error=msg)
+            if args.skip_missing and msg == CONFIG:
                 print(f"  {bound.profile_description}: skipped ({msg})")
-                record_sync(bound, args.week, ok=False, error=msg)
                 continue
             print(f"  {bound.profile_description}: sync failed: {msg}", file=sys.stderr)
-            record_sync(bound, args.week, ok=False, error=msg)
-            codes.append(1)
-        except Exception as exc:  # noqa: BLE001
-            print(f"  {bound.profile_description}: sync failed: {exc}", file=sys.stderr)
-            record_sync(bound, args.week, ok=False, error=str(exc))
             codes.append(1)
     return max(codes) if codes else 0
 
@@ -111,7 +120,7 @@ def cmd_lineup(args: argparse.Namespace, cfg: Config) -> int:
         print(f"\n{'=' * 72}\n  {bound.profile_description}")
         try:
             prep = _prepare(args, bound)
-        except FileNotFoundError as exc:
+        except (FileNotFoundError, AdviceUnavailable) as exc:
             print(f"  {exc}")
             continue
         rep = prep.report
@@ -176,7 +185,7 @@ def cmd_waivers(args: argparse.Namespace, cfg: Config) -> int:
         print(f"\n{'=' * 72}\n  {bound.profile_description}")
         try:
             prep = _prepare(args, bound)
-        except FileNotFoundError as exc:
+        except (FileNotFoundError, AdviceUnavailable) as exc:
             print(f"  {exc}")
             continue
         moves = recommend(prep.snapshot, min_gain=float(bound.raw["roster"]["waiver_min_gain"]))
@@ -202,7 +211,7 @@ def cmd_matchup(args: argparse.Namespace, cfg: Config) -> int:
         print(f"\n{'=' * 72}\n  {bound.profile_description}")
         try:
             prep = _prepare(args, bound)
-        except FileNotFoundError as exc:
+        except (FileNotFoundError, AdviceUnavailable) as exc:
             print(f"  {exc}")
             continue
         rep, opt = prep.report, prep.report.optimisation
