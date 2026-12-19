@@ -1,5 +1,18 @@
 # HANDOFF: streamer
 
+## Weekly projection audit, 19 December 2026
+
+[Definitions, results and reproduction](DECISIONS.md#weekly-projection-error-audit-19-december-2026).
+24,057 reconstructed 2022–25 forecasts and 4,188 pre-kickoff live
+forecasts in 2026 Weeks 3–14. Run
+`.venv/bin/python scripts/score_weekly_projections.py reports/weekly_audit.csv.gz`.
+No live change. Recent breakout gaps reversed in the live blend. A pooled
+injury offset improved historical MAE but hurt live ESPN. Both live
+profiles underprojected replacement RBs and overprojected WRs. Next test
+vacated carries and targets separately by position with known pregame
+status, a predeclared prospective evaluation and the current projection
+as control. Weeks through 14 have already been examined.
+
 ## ESPN backup components, 19 December 2026
 
 [Full comparisons and commands](DECISIONS.md#espn-backup-component-validation-19-december-2026).

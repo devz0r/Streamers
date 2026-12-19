@@ -12806,3 +12806,192 @@ additive group bias offset, estimated only from earlier seasons with 50
 zero-bias pseudo-observations, clipped at zero projected points. Compare
 paired MAE and RMSE in 2023–25. Evaluate each group independently.
 No tuning or live changes. This is a retrospective audit.
+
+### Sources and reproduction
+
+Protocol `09441104`, implementation `fc400726`, base `2c73e136`.
+The [anonymous panel](reports/weekly_audit.csv.gz) preserves forecasts,
+outcomes, snap counts, evidence type and group flags. Full tables include
+[season, position and sensitivity results](reports/weekly_errors.csv) and
+[each forward test](reports/weekly_offsets.csv). To reproduce without
+network or raw caches use Python 3.11.
+
+```bash
+.venv/bin/python scripts/score_weekly_projections.py reports/weekly_audit.csv.gz
+.venv/bin/python -m pytest -q tests/test_weekly_projection_audit.py
+```
+
+For a full rebuild use the 2026 skill forecast logs and schedules at the
+audit cutoff, and the same local public nflverse caches as “Championship
+strategy replay” above. Include weekly rosters, snap counts and player
+stats through 2026 Week 14. Use only locally generated projection caches.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/audit_weekly_projections.py "$work" "$work/weekly.parquet"
+.venv/bin/python scripts/score_weekly_projections.py "$work/weekly.parquet" --save "$work"
+```
+
+The historical panel uses weekly player projections with prior stat
+history, that week's roster and injury tags, and closing implied totals.
+No platform projections substitute for players without prior NFL history.
+The replay uses an ESPN-shaped snapshot with each profile's scoring
+configuration. Coefficients can overlap the historical years. The forward
+test isolates learning of the offset only. No cancelled game is scored.
+The 2026 check uses the latest eligible blended projection per mapped NFL
+player via the deadline reader, including prior log versions. This is a
+different population and projection blend. The two leagues share games
+and many players. Do not pool them as independent evidence.
+
+At 19 December 2026, 10:45 am ET, Weeks 3–14 had both completed results
+and snap coverage for the live comparison. Exclude Week 15 in full.
+Require scores, player workload and offensive snaps for both teams in
+every included game. Match snap keys to unique weekly roster identifiers
+within franchise. A recorded snap row can include special teams only.
+A zero from an inactive listing requires INA and no stat line. Omitted
+unknown cases include many backup QBs. The offense scope conditions on
+at least one offensive snap. The zero sensitivity deliberately assigns
+zero to every unknown, only to measure sensitivity. Neither is the
+primary target. Rosters and statuses can be revised retrospectively.
+Feed checks cannot guarantee every individual row was recorded.
+
+### Reading the tables
+
+N counts player-weeks. Groups overlap. Positive bias means underprojection.
+Matched gap is average error less the mean error of other players outside
+the group in the same league, position, season and two-point forecast
+interval. Each eligible group case gets equal weight. The all-player row
+has no outside group. The season cells show matched count / gap, with
+an asterisk below 20. The repeated-gap flag is descriptive. Live late
+groups cover only Weeks 13 and 14. The injury proxy includes OUT, O, IR,
+IR-R and INJURY_RESERVE, using the highest forecast among other eligible
+teammates. An absence can be unrelated to injury and a logged pool can
+omit a teammate.
+
+The forward offset is the sum of previous errors in the group divided
+by the prior count plus 50. Lower MAE and RMSE are better. Deltas are
+adjusted minus original. The final exploratory transfer table applies
+the historical offset to the two flagged groups in the live blend.
+That check was added after inspecting the gaps and uses no live outcomes
+to estimate the offset.
+
+### Results
+
+|Profile|Year|Stat lines|Snap zero|Inactive|Unknown|
+|---|---|---:|---:|---:|---:|
+|espn|2022|2837|48|70|32|
+|espn|2023|2877|41|70|31|
+|espn|2024|2869|34|44|41|
+|espn|2025|2931|39|46|34|
+|espn|2026|2101|29|7|1|
+|yahoo|2022|2877|48|78|48|
+|yahoo|2023|2959|42|73|46|
+|yahoo|2024|2923|35|46|62|
+|yahoo|2025|2985|39|46|59|
+|yahoo|2026|2017|27|7|7|
+
+|Profile|Group|History N|Bias|MAE|RMSE|Matched N|Gap|Offense bias|2026 N|Bias|MAE|RMSE|Gap|
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|espn|all|11906|+0.03|5.69|7.27|0|N/A|+0.20|2137|-0.12|5.53|7.04|N/A|
+|espn|breakout|152|+1.58|6.34|8.26|152|+1.58|+1.58|30|-2.06|6.46|7.90|-1.93|
+|espn|rise|1439|+0.17|5.82|7.40|1416|+0.19|+0.23|266|-1.14|5.74|7.15|-1.23|
+|espn|fall|1169|+0.39|5.79|7.30|1150|+0.32|+0.63|217|-0.17|6.07|7.64|-0.06|
+|espn|injury|318|+1.54|6.58|8.50|318|+1.60|+1.66|92|+0.11|5.38|7.03|+0.28|
+|espn|early_rise|853|+0.18|5.98|7.56|843|+0.17|+0.23|220|-0.98|5.85|7.35|-1.06|
+|espn|late_rise|586|+0.15|5.58|7.17|576|+0.20|+0.22|46|-1.89|5.20|6.08|-1.60|
+|espn|late|3404|+0.37|5.73|7.43|3343|+0.50|+0.49|352|+0.32|5.56|7.16|+0.66|
+|yahoo|all|12151|+0.02|5.92|7.59|0|N/A|+0.21|2051|+0.21|5.76|7.40|N/A|
+|yahoo|breakout|157|+1.22|6.45|8.36|157|+1.24|+1.33|28|-2.48|5.84|6.96|-2.71|
+|yahoo|rise|1470|+0.21|6.07|7.78|1450|+0.23|+0.26|270|-0.86|5.96|7.48|-1.48|
+|yahoo|fall|1192|+0.37|6.08|7.67|1175|+0.36|+0.62|215|+0.12|6.43|8.16|-0.20|
+|yahoo|injury|328|+1.66|6.69|8.61|328|+1.74|+1.77|89|+1.06|6.01|7.49|+0.97|
+|yahoo|early_rise|872|+0.19|6.20|7.88|863|+0.17|+0.24|222|-0.64|6.11|7.74|-1.11|
+|yahoo|late_rise|598|+0.24|5.87|7.63|590|+0.26|+0.30|48|-1.87|5.25|6.17|-2.40|
+|yahoo|late|3494|+0.38|5.97|7.75|3433|+0.52|+0.51|353|+0.34|5.82|7.58|+0.24|
+
+|Profile|Group|2022|2023|2024|2025|Repeated gap|
+|---|---|---|---|---|---|---|
+|espn|breakout|37 / +1.26|36 / +2.21|32 / +1.56|47 / +1.36|yes|
+|espn|rise|352 / +0.54|361 / +0.35|363 / +0.74|340 / -0.92|no|
+|espn|fall|296 / -0.03|298 / -0.43|281 / +0.98|275 / +0.85|no|
+|espn|injury|81 / +0.73|69 / +2.40|82 / +0.58|86 / +2.76|yes|
+|espn|early_rise|207 / +0.17|208 / +0.70|209 / +0.98|219 / -1.12|no|
+|espn|late_rise|145 / +0.91|156 / -0.19|154 / +0.33|121 / -0.32|no|
+|espn|late|822 / +0.43|790 / +0.45|861 / +0.70|870 / +0.41|no|
+|yahoo|breakout|37 / +1.27|38 / +1.55|33 / +1.40|49 / +0.87|yes|
+|yahoo|rise|356 / +0.47|372 / +0.33|373 / +1.01|349 / -0.96|no|
+|yahoo|fall|303 / +0.01|306 / -0.51|284 / +1.06|282 / +0.98|no|
+|yahoo|injury|81 / +0.68|73 / +2.88|84 / +0.58|90 / +2.86|yes|
+|yahoo|early_rise|210 / +0.01|214 / +0.78|215 / +1.17|224 / -1.21|no|
+|yahoo|late_rise|146 / +0.97|161 / -0.33|158 / +0.63|125 / -0.30|no|
+|yahoo|late|844 / +0.46|822 / +0.48|872 / +0.86|895 / +0.27|no|
+
+|Profile|Group|N|MAE raw / offset|Δ|RMSE raw / offset|Δ|2023 ΔMAE|2024 ΔMAE|2025 ΔMAE|
+|---|---|---:|---|---:|---|---:|---:|---:|---:|
+|espn|all|8951|5.680 / 5.679|-0.000|7.278 / 7.280|+0.002|-0.01|-0.00|+0.01|
+|espn|breakout|115|6.408 / 6.428|+0.020|8.303 / 8.186|-0.117|-0.02|-0.02|+0.08|
+|espn|rise|1081|5.901 / 5.948|+0.047|7.447 / 7.457|+0.010|+0.03|+0.01|+0.11|
+|espn|fall|868|5.893 / 5.895|+0.002|7.437 / 7.437|-0.000|-0.00|+0.00|+0.01|
+|espn|injury|237|6.920 / 6.860|-0.060|8.882 / 8.764|-0.119|-0.03|-0.09|-0.06|
+|espn|early_rise|643|6.031 / 6.088|+0.057|7.566 / 7.587|+0.021|+0.00|+0.02|+0.15|
+|espn|late_rise|438|5.711 / 5.767|+0.056|7.269 / 7.281|+0.012|+0.11|+0.01|+0.05|
+|espn|late|2566|5.760 / 5.786|+0.026|7.451 / 7.443|-0.008|+0.01|+0.01|+0.06|
+|yahoo|all|9148|5.914 / 5.909|-0.005|7.600 / 7.602|+0.003|-0.02|-0.00|+0.01|
+|yahoo|breakout|120|6.550 / 6.586|+0.036|8.435 / 8.368|-0.068|+0.00|-0.01|+0.09|
+|yahoo|rise|1108|6.173 / 6.220|+0.047|7.868 / 7.879|+0.011|+0.02|+0.00|+0.12|
+|yahoo|fall|884|6.165 / 6.164|-0.000|7.787 / 7.792|+0.005|-0.01|+0.00|+0.01|
+|yahoo|injury|247|7.038 / 6.969|-0.070|8.976 / 8.849|-0.127|-0.04|-0.09|-0.07|
+|yahoo|early_rise|659|6.262 / 6.315|+0.053|7.916 / 7.942|+0.026|-0.00|+0.00|+0.16|
+|yahoo|late_rise|449|6.043 / 6.104|+0.061|7.797 / 7.809|+0.012|+0.11|+0.00|+0.08|
+|yahoo|late|2634|6.006 / 6.031|+0.025|7.791 / 7.783|-0.008|+0.01|+0.01|+0.06|
+
+|Profile|Injury position|History N|Bias|2026 N|Bias|
+|---|---|---:|---:|---:|---:|
+|espn|QB|11|+2.37|12|+2.10|
+|espn|RB|101|+1.28|30|+1.48|
+|espn|TE|28|+1.99|4|-1.86|
+|espn|WR|178|+1.57|46|-1.12|
+|yahoo|QB|21|+3.77|11|+7.29|
+|yahoo|RB|101|+1.30|27|+2.44|
+|yahoo|TE|28|+1.97|4|-0.67|
+|yahoo|WR|178|+1.57|47|-1.05|
+
+#### Exploratory transfer to 2026 live forecasts
+
+|Profile|Group|N|Historical offset|Live MAE|Adjusted MAE|Live RMSE|Adjusted RMSE|
+|---|---|---:|---:|---:|---:|---:|---:|
+|espn|breakout|30|+1.189|6.459|7.038|7.900|8.290|
+|espn|injury|92|+1.335|5.385|5.549|7.026|7.130|
+|yahoo|breakout|28|+0.926|5.840|6.286|6.957|7.338|
+|yahoo|injury|89|+1.441|6.008|5.899|7.492|7.427|
+
+### Decision
+
+No live change. The 24,057 historical and 4,188 live graded forecasts
+are league-specific observations. The repeated historical gaps occurred
+for breakout and injury groups in both profiles. The simple breakout
+adjustment reduced historical RMSE but worsened MAE. The direction of
+the live breakout error reversed in both profiles, with only 30 and 28
+cases. Avoid an automatic boost after a big week.
+
+The historical injury offset improved MAE in all three forward years in
+both leagues. Pooled gains were only 0.060 and 0.070 points per affected
+forecast. The exploratory transfer worsened live ESPN MAE by 0.164 and
+improved Yahoo by 0.109. Running backs in this group were underprojected
+in history and in both live profiles, whereas receivers were overprojected
+in both live profiles. Only 30 ESPN and 27 Yahoo live RB cases were
+available. A position-specific prospective test is warranted before
+changing the current redistribution calculation.
+
+Neither workload direction nor late rises met the repeated-gap rule.
+Live forecasts after a workload increase ran high in both leagues,
+especially in the two observed late weeks. Do not extrapolate this
+short live interval to the full playoffs. Counting unknown historical
+outcomes as zero would shift overall bias to −0.12 ESPN and −0.25 Yahoo.
+Both historical breakout and injury matched gaps remain above one point
+in that sensitivity. No production coefficients, workflows or page changed.
