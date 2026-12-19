@@ -184,3 +184,40 @@ def test_tables_enforce_complete_pairs_and_declines(monkeypatch):
     frame.loc[frame.arm == "trade", "wins"] = 9
     with pytest.raises(ValueError, match="without a trade"):
         score.validate(frame)
+
+
+def test_multiple_claim_rule_searches_past_capped_players_and_protects_starters(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import grade_claim_volume as volume
+
+    mine = roster("t")
+    mine.extend([_p("extra", "QB", 40), _p("depth", "RB", 1), _p("depth2", "WR", 1)])
+    free = [_p("capped", "QB", 12)] + [_p(f"free{i}", "RB", 8 - i) for i in range(4)]
+    snap = SimpleNamespace(my_team=TeamRow("0", "Self", roster=mine),
+                           starting_slots=lr.SLOTS, free_agents=free)
+    keep = {p.player_id for p in lr.best_lineup(mine)}
+    pairs = volume.requests(snap, None, 0)
+    assert [a.player_id for a, _ in pairs] == ["free0", "free1", "free2"]
+    cuts = {p.player_id for _, p in pairs}
+    assert len(cuts) == 3 and not cuts.intersection(keep)
+
+
+def test_published_results_match_both_replay_tables(monkeypatch):
+    from pathlib import Path
+
+    import pandas as pd
+
+    root = Path(__file__).parents[1]
+    monkeypatch.syspath_prepend(str(root / "scripts"))
+    import grade_claim_volume as volume
+    import score_championship as score
+
+    decisions = (root / "DECISIONS.md").read_text(encoding="utf-8")
+    panel = pd.read_csv(root / "reports/championship_replay.csv")
+    extra = pd.read_csv(root / "reports/championship_volume.csv")
+    assert score.markdown(panel) in decisions
+    assert volume.report(extra, panel) in decisions
+    with pytest.raises(ValueError, match="paired"):
+        volume.report(extra.iloc[1:], panel)

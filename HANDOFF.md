@@ -1,5 +1,27 @@
 # HANDOFF: streamer
 
+## Championship strategy validation, 18 December 2026
+
+See “Championship strategy replay” in DECISIONS.md for the frozen protocol,
+input audit, full results and limitations. No live model or page change.
+Across the 64 paired 2022–25 synthetic drafts, combined advice won 21 titles
+versus 9 under a one-upgrade rule. ESPN lost ground in two seasons. Yahoo
+improved in four. Giving the control three requests reduced the ESPN lead
+to one championship. Yahoo remained ahead by eight. Do not extrapolate
+the gains to paying users. Rivals still had one optional upgrade each.
+
+Reproduce from the two committed draft tables without raw caches.
+
+```bash
+.venv/bin/python scripts/score_championship.py reports/championship_replay.csv
+.venv/bin/python scripts/grade_claim_volume.py reports/championship_volume.csv
+.venv/bin/python -m pytest -q tests/test_championship_replay.py
+```
+
+Next test stronger opponents with multiple requests, fresh draft seeds and
+measured waiver competition. Check actual clearance rates before relying on
+the size of simulated gains. Keep trades separate pending observed acceptance.
+
 ## League freshness, 18 December 2026
 
 Check `results/{espn,yahoo}/advice_status.json` after each refresh. A successful

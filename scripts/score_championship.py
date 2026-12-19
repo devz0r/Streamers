@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from itertools import product
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).parent))
-from grade_championship import DRAFTS, YEARS, cr, lr  # noqa: E402
+from grade_championship import DRAFTS, YEARS, cr, lr
 
 KEY = ["profile", "season", "seed", "seat"]
 MEASURES = ["title", "final", "bye", "made", "wins", "points"]
@@ -26,6 +24,9 @@ def validate(frame):
         raise ValueError("Incomplete, duplicate or unpaired draft")
     if not np.isfinite(frame[["points", "wins", *cr.COUNTS]]).all().all():
         raise ValueError("Missing result")
+    counts = frame[list(cr.COUNTS)]
+    if (counts < 0).any().any() or (counts % 1 != 0).any().any() or ((2 * frame.wins) % 1 != 0).any():
+        raise ValueError("Invalid event counts")
     if not (frame.wins.between(0, 14) & frame.title.between(0, frame.final)
             & frame.final.between(0, frame.made) & frame.bye.between(0, frame.made)
             & frame.made.isin([0, 1]) & frame.accepted.between(0, frame.offered)

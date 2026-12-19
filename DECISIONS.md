@@ -11313,3 +11313,344 @@ and format. Require a positive overall title change, deterioration in at
 most one season and gains in multiple seasons per profile. Show sensitivity
 to removing any year. Treat sparse evidence as inconclusive. No tuning or
 production changes from this replay.
+
+### Reproduction and input audit
+
+The protocol is frozen at `e2f3ef0e`. The replay implementation is at
+`4a0ad4ab`. Read [the paired draft outcomes](reports/championship_replay.csv)
+or reproduce the tables from a checkout containing that file, without a raw
+cache or network.
+
+```bash
+.venv/bin/python scripts/score_championship.py reports/championship_replay.csv
+```
+
+For the full rebuild use Python 3.11, public nflverse schedules, play-by-play
+for 2015–25, and the cached weekly inputs for `grade_league_odds.py` (player
+stats, opportunity, roster status, snap and injury history). Build in a new
+directory. The serialized weekly player projections are local working files.
+Only load caches made by this run. The full panel can take tens of minutes.
+For an interrupted simulation reuse the same folder with `--resume` only if
+the inputs, configuration and code are identical.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in units espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/grade_championship.py "$work" --coverage
+.venv/bin/python scripts/grade_championship.py "$work" --workers 4
+.venv/bin/python scripts/score_championship.py "$work" --csv "$work/panel.csv"
+```
+
+Count each projected QB, RB, WR or TE once per week, including bench and
+reserve players. Matched counts are actual player-weeks present in the
+projection pool divided by all player-weeks with a scoring line. The last
+column uses total realized points, including negative scores. The 15-point
+check is descriptive only.
+
+| Profile | Season | Projected | Matched | Matched with 15+ points | Points covered |
+|---|---|---:|---:|---:|---:|
+| ESPN | 2022 | 8,428 | 5,331/5,461 | 955/959 | 98.93% |
+| ESPN | 2023 | 8,513 | 5,343/5,472 | 954/961 | 98.97% |
+| ESPN | 2024 | 8,386 | 5,417/5,532 | 1,022/1,024 | 99.20% |
+| ESPN | 2025 | 8,821 | 5,561/5,691 | 978/981 | 99.09% |
+| Yahoo | 2022 | 8,428 | 5,331/5,461 | 1,031/1,036 | 98.95% |
+| Yahoo | 2023 | 8,513 | 5,343/5,472 | 1,022/1,029 | 98.97% |
+| Yahoo | 2024 | 8,386 | 5,417/5,532 | 1,093/1,096 | 99.21% |
+| Yahoo | 2025 | 8,821 | 5,561/5,691 | 1,039/1,042 | 99.10% |
+
+Each scoring profile has 2,046 D/ST and 2,046 kicker team-games in Weeks
+1–17. Require both positions and skill results for every scheduled team.
+The public schedule omits the canceled Buffalo–Cincinnati game in the
+2022 final. This treats the teams as unavailable in advance, an advantage
+unavailable to real managers. The season omission table includes the
+comparison without that year. The kicker replay scores split games once
+and includes 23 verified no-attempt zeroes in each profile. The latest
+kicker had moved elsewhere for one team-game. It uses league-prior accuracy
+with no look ahead. Projected skill starters without a stat line score zero
+on covered team-games. A partial individual feed could still cause a miss.
+
+### Scope of the comparison
+
+Skill projections come from `ros_backtest.project` with prior games, the
+week's roster and injury tags and closing lines. The approach excludes players
+without an NFL stat history. The simulator and its existing calibration,
+candidate selection and claim models can overlap these years. The inputs lack
+historical platform projections, ownership percentages, depth and news as
+seen at each decision. Actual outcomes enter standings only after choices.
+The 64 drafts reuse four NFL seasons. One title changes a profile's rate by
+3.125 percentage points. A table entry based on eight drafts can move 12.5
+points on a single flip.
+
+Use the replay's roster sizes, position caps and snake drafts. Hold each
+manager's policy fixed but allow their roster and priority to change. The
+rule can select the best remaining player at its turn. Title claims have to
+commit beforehand. Coverage pickups do not spend priority. Everyone out of
+the championship bracket stops moving. The title search and trades price
+skill players. D/ST and K use a separate weekly pool. The weekly optimizer
+faces the opponent's projected starters. The playoff streaming threshold
+uses the Hub's noise check. Streams are evaluated separately against the
+original lineup. A thin lineup falls back to projected starters. These
+simplifications omit multiweek unit holds, live swaps, discretionary same-day
+pickups and negotiation. The trade scenario uses the best feasible positive,
+confirmed offer by expected gain on the three trade lists before Week 9
+claims. Player perception sees only earlier games. A simulated yes is a
+sensitivity assumption. None of these drafts is an observed manager decision.
+
+### Exploratory claim volume control
+
+After the primary run the combined manager had won 300 ESPN and 474 Yahoo
+optional claims, versus 183 and 162 under the rule. Before scoring another
+strategy, specify a diagnostic allowing up to three precommitted requests
+per week with the matchup lineup and streaming policy. Use the same frozen
+board and opponents as the title strategy. Traverse free agents by descending
+season value. For each use the lowest season-value remaining legal bench cut
+that clears the same 1.5-point bar. Protect the projected starters and use
+distinct cuts. Keep ordinary clearing, rolling priority and per-pair legality.
+This comparison relaxes the original one-upgrade ceiling and searches past
+unusable candidates. It does not match the number of completed moves exactly.
+Require exact reproduction of coverage, rule and matchup results before using
+the comparison. This diagnostic cannot replace the prespecified test.
+
+Rebuild with the same environment and input folder, or use the
+[64 saved control rows](reports/championship_volume.csv) offline.
+
+```bash
+.venv/bin/python scripts/grade_claim_volume.py "$work" --csv "$work/multiple.csv"
+.venv/bin/python scripts/grade_claim_volume.py reports/championship_volume.csv
+```
+
+All 192 unchanged coverage, rule and matchup rows reproduced exactly. The
+first four outcome columns after N refer to the multiple-request control.
+Gained and lost are title flips favoring and opposing the combined strategy.
+The last column is combined minus control regular wins per draft.
+
+| Profile | Year | N | Claims won | Wins | Playoffs | Titles | Combined titles | Gained | Lost | Δ wins |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| espn | 2022 | 8 | 141 | 8.000 | 7 | 3 | 4 | 1 | 0 | +0.875 |
+| espn | 2023 | 8 | 157 | 9.125 | 8 | 3 | 2 | 2 | 3 | -1.000 |
+| espn | 2024 | 8 | 149 | 8.000 | 7 | 1 | 1 | 1 | 1 | -0.500 |
+| espn | 2025 | 8 | 157 | 7.000 | 5 | 0 | 1 | 1 | 0 | -0.250 |
+| espn | All | 32 | 604 | 8.031 | 27 | 7 | 8 | 5 | 4 | -0.219 |
+| yahoo | 2022 | 8 | 173 | 9.375 | 7 | 3 | 4 | 2 | 1 | +0.750 |
+| yahoo | 2023 | 8 | 166 | 9.375 | 8 | 0 | 4 | 4 | 0 | +0.250 |
+| yahoo | 2024 | 8 | 132 | 8.875 | 7 | 1 | 3 | 3 | 1 | +1.125 |
+| yahoo | 2025 | 8 | 144 | 7.250 | 3 | 1 | 2 | 2 | 1 | +0.875 |
+| yahoo | All | 32 | 615 | 8.719 | 25 | 5 | 13 | 11 | 3 | +0.750 |
+
+### Decision
+
+**Keep the live engine unchanged.** In the 64 synthetic drafts the combined
+strategy won 21 championships versus 9 for the simple rule. It gained 17
+and lost 5. It reached the playoffs 52 times versus 42, reached the final 31
+times versus 17 and averaged 1.219 additional regular wins. Those are
+outcomes of this simulation design. They do not measure the gain a subscriber
+would see. Independent reruns of the first 2023 draft in each profile
+reproduced every saved value.
+
+- ESPN gained three titles overall (8 versus 5) but lost one each in 2024
+  and 2025. Removing 2022 removes the net advantage. The primary comparison
+  fails the season rule. Against the multiple-request control it gained
+  one title (five gains and four losses) and lost 0.219 regular wins per
+  draft. The extra title is too little evidence to rely on.
+- Yahoo gained nine titles (13 versus 4), improved in all four seasons
+  and remained ahead without any one year. Against the multiple-request
+  control it gained eight titles (11 gains and three losses) and 0.750
+  wins per draft. The latter control won more requests than the combined
+  manager in both leagues, so this result survives a more active alternative.
+  A stronger rival field may substantially reduce it. Each opponent still
+  takes at most one optional upgrade, simulated coverage precedes competition
+  and observed platform rosters were unavailable for these seasons.
+- Changing only lineup and streaming choices produced one gain and one
+  loss on ESPN, and zero title flips on Yahoo. Regular wins fell in both
+  formats. This comparison includes very few changes to skill starters.
+  The largest difference appeared after changing waiver strategy.
+- The modeled trade scenario gained two titles on ESPN and none on Yahoo.
+  It assumes 32 acceptances on 57 proposals. Without observed acceptance
+  data this is unsuitable as evidence of live trade performance.
+
+For a stronger test, freeze the policies again before applying them to
+new drafts where rival managers also submit several competing requests.
+Use actual pre-waiver snapshots to check clearance and coverage as they
+accumulate. Do not interpret the multiple-request comparison as a test
+of a new fitted policy.
+
+### Realized outcomes
+
+Each row counts the managed team once per draft. Wins and points are regular-season averages. The last four columns are counts of drafts.
+
+| Profile | Season | Strategy | N | Wins | Points | Playoffs | Byes | Finals | Titles |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| espn | 2022 | coverage | 8 | 7.500 | 1641.80 | 7 | 1 | 4 | 3 |
+| espn | 2022 | rule | 8 | 8.250 | 1700.43 | 7 | 3 | 3 | 1 |
+| espn | 2022 | matchup | 8 | 8.000 | 1705.55 | 7 | 3 | 3 | 2 |
+| espn | 2022 | combined | 8 | 8.875 | 1721.97 | 8 | 4 | 5 | 4 |
+| espn | 2022 | trade | 8 | 9.000 | 1740.24 | 8 | 4 | 6 | 5 |
+| espn | 2023 | coverage | 8 | 7.375 | 1720.73 | 7 | 3 | 2 | 1 |
+| espn | 2023 | rule | 8 | 8.625 | 1724.49 | 8 | 4 | 0 | 0 |
+| espn | 2023 | matchup | 8 | 8.375 | 1720.18 | 7 | 4 | 0 | 0 |
+| espn | 2023 | combined | 8 | 8.125 | 1755.14 | 7 | 2 | 3 | 2 |
+| espn | 2023 | trade | 8 | 8.125 | 1756.18 | 7 | 3 | 2 | 2 |
+| espn | 2024 | coverage | 8 | 7.000 | 1659.90 | 5 | 1 | 0 | 0 |
+| espn | 2024 | rule | 8 | 7.375 | 1724.88 | 7 | 0 | 4 | 2 |
+| espn | 2024 | matchup | 8 | 7.312 | 1731.18 | 7 | 1 | 3 | 1 |
+| espn | 2024 | combined | 8 | 7.500 | 1730.21 | 5 | 3 | 3 | 1 |
+| espn | 2024 | trade | 8 | 8.000 | 1758.69 | 6 | 3 | 4 | 2 |
+| espn | 2025 | coverage | 8 | 5.875 | 1575.45 | 2 | 0 | 1 | 0 |
+| espn | 2025 | rule | 8 | 5.875 | 1578.09 | 4 | 1 | 2 | 2 |
+| espn | 2025 | matchup | 8 | 6.250 | 1577.65 | 4 | 1 | 2 | 2 |
+| espn | 2025 | combined | 8 | 6.750 | 1645.89 | 5 | 1 | 2 | 1 |
+| espn | 2025 | trade | 8 | 6.750 | 1665.57 | 5 | 1 | 2 | 1 |
+| espn | All | coverage | 32 | 6.938 | 1649.47 | 21 | 5 | 7 | 4 |
+| espn | All | rule | 32 | 7.531 | 1681.97 | 26 | 8 | 9 | 5 |
+| espn | All | matchup | 32 | 7.484 | 1683.64 | 25 | 9 | 8 | 5 |
+| espn | All | combined | 32 | 7.812 | 1713.30 | 25 | 10 | 13 | 8 |
+| espn | All | trade | 32 | 7.969 | 1730.17 | 26 | 11 | 14 | 10 |
+| yahoo | 2022 | coverage | 8 | 6.875 | 1703.85 | 5 | 1 | 2 | 0 |
+| yahoo | 2022 | rule | 8 | 7.375 | 1700.34 | 3 | 3 | 2 | 0 |
+| yahoo | 2022 | matchup | 8 | 6.875 | 1697.59 | 3 | 1 | 2 | 0 |
+| yahoo | 2022 | combined | 8 | 10.125 | 1873.69 | 7 | 5 | 5 | 4 |
+| yahoo | 2022 | trade | 8 | 10.000 | 1907.67 | 7 | 5 | 5 | 4 |
+| yahoo | 2023 | coverage | 8 | 8.250 | 1786.50 | 5 | 3 | 2 | 1 |
+| yahoo | 2023 | rule | 8 | 8.000 | 1795.68 | 6 | 3 | 2 | 2 |
+| yahoo | 2023 | matchup | 8 | 7.875 | 1782.26 | 6 | 3 | 2 | 2 |
+| yahoo | 2023 | combined | 8 | 9.625 | 1864.39 | 7 | 5 | 5 | 4 |
+| yahoo | 2023 | trade | 8 | 9.875 | 1877.20 | 8 | 5 | 8 | 6 |
+| yahoo | 2024 | coverage | 8 | 8.000 | 1731.84 | 5 | 2 | 2 | 1 |
+| yahoo | 2024 | rule | 8 | 7.750 | 1734.44 | 4 | 1 | 2 | 1 |
+| yahoo | 2024 | matchup | 8 | 7.875 | 1721.72 | 5 | 1 | 3 | 1 |
+| yahoo | 2024 | combined | 8 | 10.000 | 1867.01 | 7 | 5 | 5 | 3 |
+| yahoo | 2024 | trade | 8 | 10.000 | 1881.05 | 7 | 5 | 4 | 2 |
+| yahoo | 2025 | coverage | 8 | 6.375 | 1686.80 | 4 | 0 | 2 | 0 |
+| yahoo | 2025 | rule | 8 | 6.125 | 1616.60 | 3 | 2 | 2 | 1 |
+| yahoo | 2025 | matchup | 8 | 5.750 | 1609.72 | 2 | 2 | 2 | 1 |
+| yahoo | 2025 | combined | 8 | 8.125 | 1790.02 | 6 | 3 | 3 | 2 |
+| yahoo | 2025 | trade | 8 | 8.125 | 1821.97 | 7 | 2 | 3 | 1 |
+| yahoo | All | coverage | 32 | 7.375 | 1727.24 | 19 | 6 | 8 | 2 |
+| yahoo | All | rule | 32 | 7.312 | 1711.76 | 16 | 9 | 8 | 4 |
+| yahoo | All | matchup | 32 | 7.094 | 1702.82 | 16 | 7 | 9 | 4 |
+| yahoo | All | combined | 32 | 9.469 | 1848.78 | 27 | 18 | 18 | 13 |
+| yahoo | All | trade | 32 | 9.500 | 1871.98 | 29 | 17 | 20 | 13 |
+| Both | All | coverage | 64 | 7.156 | 1688.36 | 40 | 11 | 15 | 6 |
+| Both | All | rule | 64 | 7.422 | 1696.87 | 42 | 17 | 17 | 9 |
+| Both | All | matchup | 64 | 7.289 | 1693.23 | 41 | 16 | 17 | 9 |
+| Both | All | combined | 64 | 8.641 | 1781.04 | 52 | 28 | 31 | 21 |
+| Both | All | trade | 64 | 8.734 | 1801.07 | 55 | 28 | 34 | 23 |
+
+### Paired changes
+
+Positive favors the first strategy. Gained and lost count title flips in matched drafts. Title rate changes are percentage points. Playoffs and finals are net counts. Wins and points are differences per draft.
+
+| Profile | Season | Comparison | N | Gained | Lost | Δ title rate | Δ playoffs | Δ finals | Δ wins | Δ points |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| espn | 2022 | combined vs rule | 8 | 3 | 0 | +37.50 | +1 | +2 | +0.625 | +21.54 |
+| espn | 2022 | combined vs matchup | 8 | 2 | 0 | +25.00 | +1 | +2 | +0.875 | +16.42 |
+| espn | 2022 | combined vs coverage | 8 | 1 | 0 | +12.50 | +1 | +1 | +1.375 | +80.16 |
+| espn | 2022 | matchup vs rule | 8 | 1 | 0 | +12.50 | +0 | +0 | -0.250 | +5.12 |
+| espn | 2022 | trade vs combined | 8 | 2 | 1 | +12.50 | +0 | +1 | +0.125 | +18.27 |
+| espn | 2022 | trade vs rule | 8 | 4 | 0 | +50.00 | +1 | +3 | +0.750 | +39.81 |
+| espn | 2023 | combined vs rule | 8 | 2 | 0 | +25.00 | -1 | +3 | -0.500 | +30.65 |
+| espn | 2023 | combined vs matchup | 8 | 2 | 0 | +25.00 | +0 | +3 | -0.250 | +34.96 |
+| espn | 2023 | combined vs coverage | 8 | 2 | 1 | +12.50 | +0 | +1 | +0.750 | +34.41 |
+| espn | 2023 | matchup vs rule | 8 | 0 | 0 | +0.00 | -1 | +0 | -0.250 | -4.31 |
+| espn | 2023 | trade vs combined | 8 | 0 | 0 | +0.00 | +0 | -1 | +0.000 | +1.04 |
+| espn | 2023 | trade vs rule | 8 | 2 | 0 | +25.00 | -1 | +2 | -0.500 | +31.68 |
+| espn | 2024 | combined vs rule | 8 | 0 | 1 | -12.50 | -2 | -1 | +0.125 | +5.33 |
+| espn | 2024 | combined vs matchup | 8 | 0 | 0 | +0.00 | -2 | +0 | +0.188 | -0.97 |
+| espn | 2024 | combined vs coverage | 8 | 1 | 0 | +12.50 | +0 | +3 | +0.500 | +70.31 |
+| espn | 2024 | matchup vs rule | 8 | 0 | 1 | -12.50 | +0 | -1 | -0.062 | +6.30 |
+| espn | 2024 | trade vs combined | 8 | 1 | 0 | +12.50 | +1 | +1 | +0.500 | +28.49 |
+| espn | 2024 | trade vs rule | 8 | 1 | 1 | +0.00 | -1 | +0 | +0.625 | +33.82 |
+| espn | 2025 | combined vs rule | 8 | 0 | 1 | -12.50 | +1 | +0 | +0.875 | +67.80 |
+| espn | 2025 | combined vs matchup | 8 | 0 | 1 | -12.50 | +1 | +0 | +0.500 | +68.24 |
+| espn | 2025 | combined vs coverage | 8 | 1 | 0 | +12.50 | +3 | +1 | +0.875 | +70.45 |
+| espn | 2025 | matchup vs rule | 8 | 0 | 0 | +0.00 | +0 | +0 | +0.375 | -0.44 |
+| espn | 2025 | trade vs combined | 8 | 0 | 0 | +0.00 | +0 | +0 | +0.000 | +19.67 |
+| espn | 2025 | trade vs rule | 8 | 0 | 1 | -12.50 | +1 | +0 | +0.875 | +87.48 |
+| espn | All | combined vs rule | 32 | 5 | 2 | +9.38 | -1 | +4 | +0.281 | +31.33 |
+| espn | All | combined vs matchup | 32 | 4 | 1 | +9.38 | +0 | +5 | +0.328 | +29.66 |
+| espn | All | combined vs coverage | 32 | 5 | 1 | +12.50 | +4 | +6 | +0.875 | +63.83 |
+| espn | All | matchup vs rule | 32 | 1 | 1 | +0.00 | -1 | -1 | -0.047 | +1.67 |
+| espn | All | trade vs combined | 32 | 3 | 1 | +6.25 | +1 | +1 | +0.156 | +16.87 |
+| espn | All | trade vs rule | 32 | 7 | 2 | +15.62 | +0 | +5 | +0.438 | +48.20 |
+| yahoo | 2022 | combined vs rule | 8 | 4 | 0 | +50.00 | +4 | +3 | +2.750 | +173.35 |
+| yahoo | 2022 | combined vs matchup | 8 | 4 | 0 | +50.00 | +4 | +3 | +3.250 | +176.10 |
+| yahoo | 2022 | combined vs coverage | 8 | 4 | 0 | +50.00 | +2 | +3 | +3.250 | +169.84 |
+| yahoo | 2022 | matchup vs rule | 8 | 0 | 0 | +0.00 | +0 | +0 | -0.500 | -2.75 |
+| yahoo | 2022 | trade vs combined | 8 | 1 | 1 | +0.00 | +0 | +0 | -0.125 | +33.98 |
+| yahoo | 2022 | trade vs rule | 8 | 4 | 0 | +50.00 | +4 | +3 | +2.625 | +207.34 |
+| yahoo | 2023 | combined vs rule | 8 | 3 | 1 | +25.00 | +1 | +3 | +1.625 | +68.72 |
+| yahoo | 2023 | combined vs matchup | 8 | 3 | 1 | +25.00 | +1 | +3 | +1.750 | +82.13 |
+| yahoo | 2023 | combined vs coverage | 8 | 3 | 0 | +37.50 | +2 | +3 | +1.375 | +77.89 |
+| yahoo | 2023 | matchup vs rule | 8 | 0 | 0 | +0.00 | +0 | +0 | -0.125 | -13.42 |
+| yahoo | 2023 | trade vs combined | 8 | 2 | 0 | +25.00 | +1 | +3 | +0.250 | +12.81 |
+| yahoo | 2023 | trade vs rule | 8 | 5 | 1 | +50.00 | +2 | +6 | +1.875 | +81.52 |
+| yahoo | 2024 | combined vs rule | 8 | 3 | 1 | +25.00 | +3 | +3 | +2.250 | +132.56 |
+| yahoo | 2024 | combined vs matchup | 8 | 3 | 1 | +25.00 | +2 | +2 | +2.125 | +145.29 |
+| yahoo | 2024 | combined vs coverage | 8 | 3 | 1 | +25.00 | +2 | +3 | +2.000 | +135.17 |
+| yahoo | 2024 | matchup vs rule | 8 | 0 | 0 | +0.00 | +1 | +1 | +0.125 | -12.73 |
+| yahoo | 2024 | trade vs combined | 8 | 0 | 1 | -12.50 | +0 | -1 | +0.000 | +14.05 |
+| yahoo | 2024 | trade vs rule | 8 | 2 | 1 | +12.50 | +3 | +2 | +2.250 | +146.61 |
+| yahoo | 2025 | combined vs rule | 8 | 2 | 1 | +12.50 | +3 | +1 | +2.000 | +173.42 |
+| yahoo | 2025 | combined vs matchup | 8 | 2 | 1 | +12.50 | +4 | +1 | +2.375 | +180.29 |
+| yahoo | 2025 | combined vs coverage | 8 | 2 | 0 | +25.00 | +2 | +1 | +1.750 | +103.22 |
+| yahoo | 2025 | matchup vs rule | 8 | 0 | 0 | +0.00 | -1 | +0 | -0.375 | -6.88 |
+| yahoo | 2025 | trade vs combined | 8 | 1 | 2 | -12.50 | +1 | +0 | +0.000 | +31.96 |
+| yahoo | 2025 | trade vs rule | 8 | 1 | 1 | +0.00 | +4 | +1 | +2.000 | +205.37 |
+| yahoo | All | combined vs rule | 32 | 12 | 3 | +28.12 | +11 | +10 | +2.156 | +137.01 |
+| yahoo | All | combined vs matchup | 32 | 12 | 3 | +28.12 | +11 | +9 | +2.375 | +145.95 |
+| yahoo | All | combined vs coverage | 32 | 12 | 1 | +34.38 | +8 | +10 | +2.094 | +121.53 |
+| yahoo | All | matchup vs rule | 32 | 0 | 0 | +0.00 | +0 | +1 | -0.219 | -8.94 |
+| yahoo | All | trade vs combined | 32 | 4 | 4 | +0.00 | +2 | +2 | +0.031 | +23.20 |
+| yahoo | All | trade vs rule | 32 | 12 | 3 | +28.12 | +13 | +12 | +2.188 | +160.21 |
+| Both | All | combined vs rule | 64 | 17 | 5 | +18.75 | +10 | +14 | +1.219 | +84.17 |
+| Both | All | combined vs matchup | 64 | 16 | 4 | +18.75 | +11 | +14 | +1.352 | +87.81 |
+| Both | All | combined vs coverage | 64 | 17 | 2 | +23.44 | +12 | +16 | +1.484 | +92.68 |
+| Both | All | matchup vs rule | 64 | 1 | 1 | +0.00 | -1 | +0 | -0.133 | -3.64 |
+| Both | All | trade vs combined | 64 | 7 | 5 | +3.12 | +3 | +3 | +0.094 | +20.03 |
+| Both | All | trade vs rule | 64 | 19 | 5 | +21.88 | +13 | +17 | +1.312 | +104.20 |
+
+### Season sensitivity
+
+Each omission column shows the title rate difference in percentage points on the other three seasons. Flat years include unchanged championships and offsetting flips.
+
+| Profile | Comparison | Better / flat / worse | Omit 2022 | Omit 2023 | Omit 2024 | Omit 2025 |
+|---|---|---|---:|---:|---:|---:|
+| espn | combined vs rule | 2 / 0 / 2 | +0.00 | +4.17 | +16.67 | +16.67 |
+| espn | combined vs matchup | 2 / 1 / 1 | +4.17 | +4.17 | +12.50 | +16.67 |
+| espn | combined vs coverage | 4 / 0 / 0 | +12.50 | +12.50 | +12.50 | +12.50 |
+| espn | matchup vs rule | 1 / 2 / 1 | -4.17 | +0.00 | +4.17 | +0.00 |
+| espn | trade vs combined | 2 / 2 / 0 | +4.17 | +8.33 | +4.17 | +8.33 |
+| espn | trade vs rule | 2 / 1 / 1 | +4.17 | +12.50 | +20.83 | +25.00 |
+| yahoo | combined vs rule | 4 / 0 / 0 | +20.83 | +29.17 | +29.17 | +33.33 |
+| yahoo | combined vs matchup | 4 / 0 / 0 | +20.83 | +29.17 | +29.17 | +33.33 |
+| yahoo | combined vs coverage | 4 / 0 / 0 | +29.17 | +33.33 | +37.50 | +37.50 |
+| yahoo | matchup vs rule | 0 / 4 / 0 | +0.00 | +0.00 | +0.00 | +0.00 |
+| yahoo | trade vs combined | 1 / 1 / 2 | +0.00 | -8.33 | +4.17 | +4.17 |
+| yahoo | trade vs rule | 3 / 1 / 0 | +20.83 | +20.83 | +33.33 | +37.50 |
+| Both | combined vs rule | 3 / 1 / 0 | +10.42 | +16.67 | +22.92 | +25.00 |
+| Both | combined vs matchup | 3 / 1 / 0 | +12.50 | +16.67 | +20.83 | +25.00 |
+| Both | combined vs coverage | 4 / 0 / 0 | +20.83 | +22.92 | +25.00 | +25.00 |
+| Both | matchup vs rule | 1 / 2 / 1 | -2.08 | +0.00 | +2.08 | +0.00 |
+| Both | trade vs combined | 2 / 1 / 1 | +2.08 | +0.00 | +4.17 | +6.25 |
+| Both | trade vs rule | 3 / 0 / 1 | +12.50 | +16.67 | +27.08 | +31.25 |
+
+### Decisions exercised
+
+Counts across all years. Fills are mandatory acquisitions. Requests count individual title-engine claims. Wins on the wire include rule upgrades for rule and matchup. Partial means some but not all requests cleared. Short means the projected starters were used because either side lacked a full lineup.
+
+| Profile | Arm | Fills | Title windows | Requests | Wins on wire | Plans | Partial | Lineup changes | Unit switches | Short | Offers | Accepted |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| espn | combined | 67 | 471 | 488 | 300 | 136 | 97 | 5 | 246 | 1 | 0 | 0 |
+| espn | coverage | 85 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| espn | matchup | 80 | 0 | 0 | 180 | 0 | 0 | 1 | 218 | 0 | 0 | 0 |
+| espn | rule | 80 | 0 | 0 | 183 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| espn | trade | 65 | 477 | 484 | 300 | 134 | 98 | 6 | 261 | 2 | 27 | 13 |
+| yahoo | combined | 96 | 485 | 644 | 474 | 173 | 104 | 2 | 328 | 2 | 0 | 0 |
+| yahoo | coverage | 98 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| yahoo | matchup | 95 | 0 | 0 | 161 | 0 | 0 | 2 | 192 | 1 | 0 | 0 |
+| yahoo | rule | 95 | 0 | 0 | 162 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| yahoo | trade | 82 | 492 | 621 | 474 | 165 | 89 | 2 | 336 | 2 | 30 | 19 |

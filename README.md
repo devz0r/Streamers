@@ -81,6 +81,13 @@ reseeds where the league requires it. A team can have made the playoffs
 and have zero title odds after a loss. If a previous result cannot be
 verified, the Hub explains why championship odds are unavailable.
 
+**Strategy validation.** The [full-season replay](DECISIONS.md#championship-strategy-replay-18-december-2026)
+uses identical drafts and historical NFL scores to compare five management
+strategies through the championship in both formats. It includes
+[paired results](reports/championship_replay.csv), reproduction commands and
+a separate check on waiver volume. These synthetic leagues cannot establish
+the size of a live championship advantage.
+
 **Trades** are priced in title odds for you and judged for the other side the
 way the market values players. **Waiver** drops are tried cheapest to your title
 first. See "Trades: what helps you, and what he will accept".
