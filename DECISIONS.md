@@ -11681,3 +11681,140 @@ leave-one-year-out sensitivity. Require overall gains, gains in multiple
 years and deterioration in at most one year per format. Small counts warrant
 deferral. No tuning. These rivals stress the competition assumption. Check
 the observed archive separately before generalizing to live leagues.
+
+### Reproducing the competition test
+
+Protocol `effa9986`, implementation `0053ff14`. Read the
+[draft outcomes](reports/rival_queues.csv) or regenerate the tables offline.
+The optional archive check reads local league files and prints aggregates.
+
+```bash
+.venv/bin/python scripts/score_rival_queues.py reports/rival_queues.csv --observed
+.venv/bin/python -m pytest -q tests/test_rival_queues.py tests/test_championship_replay.py
+```
+
+For a full rerun use the Python 3.11 public inputs and coverage check from
+“Championship strategy replay” above. Use a fresh output folder. A rerun
+skips existing pairs, so reuse a folder only with identical code and inputs.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in units espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/grade_championship.py "$work" --coverage
+.venv/bin/python scripts/grade_rival_queues.py "$work" "$work/pairs"
+.venv/bin/python scripts/score_rival_queues.py "$work/pairs" --save "$work/results.csv"
+```
+
+The same historical input limitations apply, including weekly status and
+closing lines that may arrive after waivers, the cancelled game treated as a
+bye, shared NFL outcomes across seeds, and possible overlap with model
+development. Protection covers the best lineup. The rival injury filter
+excludes long-term outs, so temporarily unavailable players can be stashes.
+Coverage precedes optional claims. Each successful optional add rolls
+priority. Rosters are rechecked at execution, with cuts available next week.
+
+### Observed competition
+
+Archive at `74ee45c9`, 2026 Weeks 8–15. Compare the last pre-clearance
+waiver pool with the first Wednesday observation from 4 am to before 5 pm ET.
+Count each rival holding at least one of those players once per week.
+
+|Format|Weeks|Player-weeks|Rival|Ours|Free|Waiver|Missing|Rival team-weeks with ≥1 / ≥2 pickups|Confirmed rival waiver adds in pool|
+|---|---:|---:|---:|---:|---:|---:|---:|---|---:|
+|ESPN|8|2400|39|9|2337|15|0|26 / 8|5|
+|Yahoo|8|800|27|4|732|34|3|20 / 6|0|
+
+Repeated pickups occur in both leagues. The capped pools include other
+positions, coverage needs and pickups after clearance. Transaction coverage
+is incomplete. Zero confirmations on Yahoo leaves the count unknown.
+Neither feed identifies losing requests. These snapshots cannot estimate
+how often rivals request the same player or calibrate the simulated cap.
+
+### Matched outcomes
+
+E is the title engine and V is the three-request volume rule. Gain and loss
+count drafts where only one policy won the title. Wins and points are
+regular-season means. Net is the difference in titles.
+
+|Format|Rival cap|Year|Drafts|Titles E/V|Gain/loss|Net|Playoffs E/V|Wins E/V|Points E/V|
+|---|---:|---|---:|---|---|---:|---|---|---|
+|espn|1|2022|8|3/2|2/1|+1|7/6|7.75/7.38|1733.7/1729.6|
+|espn|1|2023|8|0/1|0/1|-1|2/3|6.50/6.38|1615.6/1619.4|
+|espn|1|2024|8|0/1|0/1|-1|4/5|6.50/6.62|1723.7/1742.0|
+|espn|1|2025|8|1/0|1/0|+1|5/7|8.88/9.00|1845.3/1806.3|
+|espn|1|all|32|4/4|3/3|+0|18/21|7.41/7.34|1729.6/1724.3|
+|espn|3|2022|8|2/2|2/2|+0|7/7|7.62/7.69|1741.7/1728.1|
+|espn|3|2023|8|0/0|0/0|+0|4/4|6.50/6.75|1652.0/1617.7|
+|espn|3|2024|8|2/0|2/0|+2|6/5|7.50/6.88|1760.6/1723.3|
+|espn|3|2025|8|1/1|0/0|+0|7/5|9.12/8.38|1890.6/1800.0|
+|espn|3|all|32|5/3|4/2|+2|24/21|7.69/7.42|1761.2/1717.3|
+|yahoo|1|2022|8|1/0|1/0|+1|7/7|9.88/8.88|1908.7/1807.8|
+|yahoo|1|2023|8|2/3|2/3|-1|6/6|8.12/8.25|1826.0/1775.3|
+|yahoo|1|2024|8|1/0|1/0|+1|4/5|7.62/7.88|1803.4/1726.3|
+|yahoo|1|2025|8|0/1|0/1|-1|6/5|9.50/8.50|1861.0/1786.4|
+|yahoo|1|all|32|4/4|4/4|+0|23/23|8.78/8.38|1849.8/1774.0|
+|yahoo|3|2022|8|1/1|1/1|+0|4/4|7.38/7.38|1745.8/1702.1|
+|yahoo|3|2023|8|0/0|0/0|+0|6/4|8.25/7.25|1808.2/1773.5|
+|yahoo|3|2024|8|0/0|0/0|+0|4/2|7.38/6.62|1772.1/1720.3|
+|yahoo|3|2025|8|2/1|2/1|+1|6/5|8.62/8.00|1885.2/1790.3|
+|yahoo|3|all|32|3/2|3/2|+1|20/15|7.91/7.31|1802.8/1746.5|
+|both|1|2022|16|4/2|3/1|+2|14/13|8.81/8.12|1821.2/1768.7|
+|both|1|2023|16|2/4|2/4|-2|8/9|7.31/7.31|1720.8/1697.4|
+|both|1|2024|16|1/1|1/1|+0|8/10|7.06/7.25|1763.6/1734.1|
+|both|1|2025|16|1/1|1/1|+0|11/12|9.19/8.75|1853.2/1796.4|
+|both|1|all|64|8/8|7/7|+0|41/44|8.09/7.86|1789.7/1749.1|
+|both|3|2022|16|3/3|3/3|+0|11/11|7.50/7.53|1743.7/1715.1|
+|both|3|2023|16|0/0|0/0|+0|10/8|7.38/7.00|1730.1/1695.6|
+|both|3|2024|16|2/0|2/0|+2|10/7|7.44/6.75|1766.3/1721.8|
+|both|3|2025|16|3/2|2/1|+1|13/10|8.88/8.19|1887.9/1795.2|
+|both|3|all|64|8/5|7/4|+3|44/36|7.80/7.37|1782.0/1731.9|
+
+|Format|Net at 1|Net at 3|Change|Net at 3 omitting 2022 / 23 / 24 / 25|
+|---|---:|---:|---:|---|
+|espn|+0|+2|+2|+2 / +2 / +0 / +2|
+|yahoo|+0|+1|+1|+1 / +1 / +1 / +0|
+|both|+0|+3|+3|+3 / +3 / +1 / +2|
+
+|Format|Cap|Policy|Weeks|Filed|Contested|Won|Lost|Invalid|Rival weeks|Multi|Filed|Won|Repeat|
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|espn|1|engine|455|491|287|264|227|0|4089|0|4066|1969|0|
+|espn|1|volume|458|1129|773|430|694|5|4086|0|4056|1955|0|
+|espn|3|engine|471|457|389|207|250|0|4073|3673|10589|3544|569|
+|espn|3|volume|462|1163|1117|333|828|2|4082|3693|10657|3459|544|
+|yahoo|1|engine|471|680|404|338|342|0|5737|0|5715|2303|0|
+|yahoo|1|volume|466|1203|843|410|783|10|5742|0|5705|2280|0|
+|yahoo|3|engine|455|669|609|219|450|0|5753|5323|15259|4080|473|
+|yahoo|3|volume|446|1170|1137|254|908|8|5762|5362|15292|4011|484|
+
+Weeks are active team-weeks after Week 1. Contested means another team
+queued that player, even if the request later became invalid. Lost means
+the player was taken first. Invalid means an available add could no longer
+be completed legally. The last five columns describe rivals, with Multi
+and Repeat counting team-weeks with multiple submissions and multiple
+wins respectively. Totals include only optional claims.
+
+### Decision
+
+Defer a championship advantage claim in both formats. Under heavier
+competition the engine won 8/64 versus 5/64, with seven paired gains and
+four losses. All of ESPN's net gain came in 2024 and all of Yahoo's in
+2025. Neither clears the multiple-year requirement. At one rival request
+both formats tied overall. The wider combined margin at three came from
+fewer control titles. The engine itself won eight at either cap. The
+previous 21 versus 12 comparison used different seeds and rival behavior.
+It cannot measure the effect of increasing competition.
+
+The engine reached the playoffs 44 versus 36 times with the higher cap,
+averaging 0.43 more wins and 50.1 more regular-season points. Points
+improved in all eight format-years. Rivals queued 998/1126 engine targets
+versus 691/1171 with the lower cap. The engine won 426/1126 requests versus
+587/2333 for the volume rule. Heavy competition is a stress scenario,
+with multiple submissions in over 90% of rival team-weeks across the two
+formats combined. Keep live policy unchanged. Collect more pre-clearance
+forecasts paired with confirmed transactions before estimating how often
+a real claim succeeds. Continue to distinguish missing observations from
+uncontested claims.

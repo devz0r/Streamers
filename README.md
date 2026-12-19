@@ -85,7 +85,8 @@ verified, the Hub explains why championship odds are unavailable.
 uses identical drafts and historical NFL scores to compare five management
 strategies through the championship in both formats. It includes
 [paired results](reports/championship_replay.csv), reproduction commands and
-a separate check on waiver volume. These synthetic leagues cannot establish
+checks on waiver volume and [multiple rival requests](DECISIONS.md#multiple-competing-waiver-requests-19-december-2026).
+These synthetic leagues cannot establish
 the size of a live championship advantage.
 
 **Trades** are priced in title odds for you and judged for the other side the

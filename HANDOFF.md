@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Rival waiver competition, 19 December 2026
+
+See [the matched replay](DECISIONS.md#multiple-competing-waiver-requests-19-december-2026)
+and [all 256 paths](reports/rival_queues.csv). On 64 fresh drafts with up to
+three requests per rival, the engine made 44 playoffs versus 36 and won
+8 titles versus 5. Each format gained titles in only one year. At one
+request it tied 8–8. No live change. Avoid promising a title lift.
+Reproduce with `.venv/bin/python scripts/score_rival_queues.py reports/rival_queues.csv --observed`.
+Next check prospective forecasts against confirmed executions and audit
+coverage by league. Wednesday holdings include free pickups. Failed rival
+requests remain unobserved. Keep trades separate pending observed acceptance.
+
 ## Championship strategy validation, 18 December 2026
 
 See “Championship strategy replay” in DECISIONS.md for the frozen protocol,
@@ -17,10 +29,6 @@ Reproduce from the two committed draft tables without raw caches.
 .venv/bin/python scripts/grade_claim_volume.py reports/championship_volume.csv
 .venv/bin/python -m pytest -q tests/test_championship_replay.py
 ```
-
-Next test stronger opponents with multiple requests, fresh draft seeds and
-measured waiver competition. Check actual clearance rates before relying on
-the size of simulated gains. Keep trades separate pending observed acceptance.
 
 ## League freshness, 18 December 2026
 
