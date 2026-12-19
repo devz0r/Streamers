@@ -1,0 +1,25 @@
+estimated_win_vs_pts,week,profile,commit,result,points_delta
+,3,espn,9dfac6900a1ad0d8c3046a84f087314ec7279bb8,missing,
+,3,yahoo,9dfac6900a1ad0d8c3046a84f087314ec7279bb8,missing,
+,4,espn,39e1765bf98131b61e0149572c0860e035f15656,same,0.0
+,4,yahoo,39e1765bf98131b61e0149572c0860e035f15656,same,0.0
+,5,espn,6034352bb1b90315f276ee3e788d3bb2b211c66c,same,0.0
+,5,yahoo,6034352bb1b90315f276ee3e788d3bb2b211c66c,same,0.0
+starter total mismatch,6,espn,df61ae9ac0e0ead5b90f4a758baf454458fc0a88,changed,-15.3
+,6,yahoo,df61ae9ac0e0ead5b90f4a758baf454458fc0a88,same,0.0
+,7,espn,7e818665445144a53d579d2893e998f1e50ac71b,same,0.0
+,7,yahoo,7e818665445144a53d579d2893e998f1e50ac71b,incomplete,
+,8,espn,dd4f795a0cfbebd7357f65d3b74d932fd8e8e59e,same,0.0
+,8,yahoo,dd4f795a0cfbebd7357f65d3b74d932fd8e8e59e,same,0.0
+,9,espn,96e9b7b0e75c371e336ed6d3434e6f72c92192cc,same,0.0
+W/W,9,yahoo,96e9b7b0e75c371e336ed6d3434e6f72c92192cc,changed,-7.48
+,10,espn,6e380cfa196cd6578fd4e4f47095fcc7b220070a,same,0.0
+,10,yahoo,6e380cfa196cd6578fd4e4f47095fcc7b220070a,same,0.0
+,11,espn,f9e5fe18ad43d7d6d1e7400d96524af9be008021,same,0.0
+,11,yahoo,f9e5fe18ad43d7d6d1e7400d96524af9be008021,same,0.0
+,12,espn,84203f55e6fd0d03277aaeb3780d4620e99dd080,same,0.0
+,12,yahoo,84203f55e6fd0d03277aaeb3780d4620e99dd080,same,0.0
+,13,espn,2ad152a5414d8ecaeb11c30f37981332343cdce9,same,0.0
+W/W,13,yahoo,2ad152a5414d8ecaeb11c30f37981332343cdce9,changed,6.6
+L/L,14,espn,addc20e3f3e0a0dc4d30c5dad4b6f9c09ff927da,changed,-5.7
+,14,yahoo,addc20e3f3e0a0dc4d30c5dad4b6f9c09ff927da,same,0.0
