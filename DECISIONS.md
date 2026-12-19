@@ -13757,3 +13757,143 @@ cluster by NFL season-week, and count distinct inactive events.
 Require overall improvement beyond two clustered SEs and gains in
 multiple seasons with at most one worse per profile before changing
 policy. Test mechanics separately from outcome evidence.
+
+### What was observable
+
+The previous championship inputs carry Q and D tags and estimated
+play probabilities but no player kickoff clocks. Without clocks the
+optimizer cannot price a fallback. Attach the public regular-season
+schedule in UTC to the weekly roster copies. The historical roster
+adapter treats ACT and INA alike for forecasting. Use weekly status
+INA with no stat or snap line as an outcome only. Verify stats and
+snaps at team-game level with the weekly audit reader. A zero alone
+never triggers a replacement. The feeds do not give the publication
+time of the inactive announcement. Injury report modification times
+are different evidence. They are available through 2024 only.
+
+The dated sensitivity requires each uncertain starter and planned
+uncertain backup in both arms to have a Q or D report timestamp
+earlier than the first kickoff among the original projected starters.
+It cannot verify when all other inputs became available. Closing
+lines, reconstructed weekly rosters, injury tags and overlapping
+fitted years make this a scenario study. Each team-week is one side
+of a matchup, using the same opponent's projected starters even
+when those starters sit. Keep the underlying baseline standings and
+roster moves fixed. Do not interpret this as a playoff replay.
+
+[2026 editor coverage](reports/contingency_archive.csv) checks the
+ordinary P(win) preset saved before the week's first NFL kickoff.
+Week 3 lacked an editor and Weeks 4–13 lacked direct coverage fields.
+Week 14 showed one direct ESPN backup, whose starter did not have
+an inactive label, and none on Yahoo. These archives supply no
+executed late swap to grade. They cannot reconstruct the full
+recommendation, FLEX reshuffles, wire options or manager behavior.
+
+### Comparisons and reproduction
+
+[Anonymous replay](reports/contingencies.csv.gz),
+[paired scores](reports/contingency_scores.csv) and
+[coverage counts](reports/contingency_coverage.csv). The exposed
+comparison requires a potential sit among the two starting groups.
+For FLEX versus bench it also requires a slot change. For waiting
+versus early it requires a viable earlier reserve. The all-risk
+scope includes every roster with any possible sit. Report complete
+pairs only, including known inactive zeroes. The two time scenarios
+share games and drafts. Each inactive player-week is counted once
+per comparison across drafts. A plan can fail to execute, including
+when a backup is also announced inactive. Negative scores count.
+
+- Fixed uses the highest point projection in the optimizer's
+  enumerated lineups. Bench executes its existing one-use replacement
+  plans. FLEX keeps those starters and moves later games to FLEX
+  before planning. The execution check enforces slot eligibility,
+  locks and chronological order, including moving an unlocked FLEX
+  player to free a spot.
+- Early starts the best earlier same-position reserve modeled certain
+  to play in place of a risky later starter. It still plans cover
+  for the remaining starters. This is a forced alternative regardless
+  of projection gap. It does not test all possible risk thresholds.
+- Covered selects starters by expected points including estimated
+  replacement value, then arranges FLEX. Win uses the light optimizer
+  and its final slot arrangement. Win fixed keeps its starters with
+  no intervention. No free agent, IR move or subsequent reoptimization
+  is assumed. The bench plan is fixed before grading.
+- The replay requires a reserve's kickoff strictly after the assumed
+  announcement. The existing live comparison allows equality. No two
+  distinct kickoffs were exactly 90 minutes apart in these slates.
+  A simultaneous announcement cannot establish time to act.
+
+Run offline from the repository root.
+
+```bash
+.venv/bin/python scripts/score_contingencies.py reports/contingencies.csv.gz --save /tmp/contingency-check
+.venv/bin/python -m pytest -q tests/test_contingencies.py
+```
+
+For a rebuild use the previous section's public inputs, including
+weekly injury reports, rosters, stats, snap counts and schedules.
+Generate the trusted local championship inputs as above. Use the
+complete Git checkout and public 2026 files for the editor check.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONHASHSEED=0 STREAMER_CREDIT_FREE=1
+.venv/bin/python scripts/replay_contingencies.py "$work" "$work/contingencies.csv.gz"
+.venv/bin/python scripts/score_contingencies.py "$work/contingencies.csv.gz" --save "$work/check"
+.venv/bin/python scripts/archive_contingencies.py > "$work/contingency_archive.csv"
+```
+
+### Findings and decision
+
+The most useful intervention was actually replacing a starter
+confirmed inactive. Keep the existing contingency advice. These
+results do not establish a benefit from changing how the optimizer
+selects a risky starter. No change to production or to page values.
+
+Across 64 synthetic drafts, ESPN supplied 4,480 team-weeks and
+Yahoo 6,272. Skip 8 and 18 with short lineups and 1,734 and 2,643
+without a potential sit anywhere on the roster. Comparisons below
+use the exposed subset and 90-minute assumption. Each yearly column
+is net wins versus the stated baseline. SE refers to the pooled
+difference in wins clustered by NFL season-week.
+
+| Profile | Candidate vs baseline | Scored | 2022 | 2023 | 2024 | 2025 | Net | SE | Points |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ESPN | Bench vs fixed | 1114 | 1 | 3 | 0 | 1 | +5 | 2.14 | +423.30 |
+| Yahoo | Bench vs fixed | 2187 | 6 | 6 | 4 | 2 | +18 | 6.08 | +1456.44 |
+| ESPN | FLEX vs bench | 597 | 0 | 0 | 0 | 0 | 0 | 0 | +21.00 |
+| Yahoo | FLEX vs bench | 1584 | 0 | 0 | 0 | 0 | 0 | 0 | −12.28 |
+| ESPN | FLEX vs fixed | 1114 | 1 | 3 | 0 | 1 | +5 | 2.14 | +444.30 |
+| Yahoo | FLEX vs fixed | 2187 | 6 | 6 | 4 | 2 | +18 | 6.08 | +1444.16 |
+| ESPN | Wait vs early | 220 | 6 | 4 | 1 | 0 | +11 | 4.47 | +816.44 |
+| Yahoo | Wait vs early | 414 | 12 | 7 | 6 | 7 | +32 | 6.19 | +1658.84 |
+| ESPN | Covered vs FLEX | 1702 | −4 | −5 | −1 | 1 | −9 | 7.04 | −111.96 |
+| Yahoo | Covered vs FLEX | 2626 | 1 | 0 | −2 | 1 | 0 | 5.71 | +297.30 |
+| ESPN | Win vs win fixed | 1478 | 8 | 9 | 4 | 3 | +24 | 4.86 | +1772.66 |
+| Yahoo | Win vs win fixed | 2433 | 9 | 11 | 9 | 3 | +32 | 7.70 | +2599.74 |
+| ESPN | Win vs FLEX | 1477 | −3 | −5 | 1 | 1 | −6 | 6.58 | −183.26 |
+| Yahoo | Win vs FLEX | 2427 | −2 | −1 | −1 | 0 | −4 | 5.49 | +416.30 |
+
+- Executing the P(win) lineup's fallback flipped 24 ESPN losses
+  and 32 Yahoo losses into wins without losing a win in this sample.
+  The starting group changed in 187 and 369 scored cases spanning
+  76 and 105 distinct inactive player-weeks. The ESPN comparison
+  went from 670 to 694 wins and Yahoo from 1,143 to 1,175. Missing
+  outcomes excluded 82 and 204 cases. These are gains against
+  inaction. Against the points lineup with its own FLEX and bench
+  coverage the optimizer did not show an advantage.
+- Pre-positioning FLEX alone changed the final player set only twice
+  on ESPN and ten times on Yahoo. No flips is sparse evidence. The
+  lack of a measured edge does not establish zero uncertainty.
+- Waiting rather than forcing a lower-projected earlier player gained
+  15 and lost 4 ESPN matchups, gained 36 and lost 4 Yahoo matchups.
+  This comparison combines projection differences and timing. It
+  does not support waiting whenever injury news is pending.
+- The direction and pooled win differences held at 60 minutes. In
+  the dated sensitivity the P(win) fallback gained 11 wins in 689
+  ESPN cases and 14 in 1,014 Yahoo cases. Waiting gained 6 in 100
+  and 13 in 164 respectively. Shared NFL outcomes and incomplete
+  evidence of actual announcement timing limit generalization.
+- The priority for a prospective test is recording recommendation
+  time, actual inactive news time, starter and backup locks, and
+  whether the manager acted. These scenarios cannot measure alert
+  delivery or user execution. No evidence here estimates title gains.

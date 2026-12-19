@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Injury contingencies and kickoff order, 19 December 2026
+
+[Study, tables and commands](DECISIONS.md#injury-contingencies-and-kickoff-order-19-december-2026).
+Executing P(win) bench plans versus leaving inactive starters in
+recovered 24 ESPN and 32 Yahoo replay wins. No incremental win from
+FLEX placement alone. Scheduled kickoffs were restored in the study.
+Inactive listing times were assumed, and the archived editors yielded
+no gradeable live swaps. Keep live policy unchanged. Next measure
+timestamped advice, news and execution before estimating real-world
+benefit. Offline reproduction uses
+`.venv/bin/python scripts/score_contingencies.py reports/contingencies.csv.gz`.
+
 ## Independent lineup verification, 19 December 2026
 
 [Decision, tables and commands](DECISIONS.md#independent-lineup-verification-19-december-2026).
