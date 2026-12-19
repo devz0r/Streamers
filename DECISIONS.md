@@ -11654,3 +11654,30 @@ Counts across all years. Fills are mandatory acquisitions. Requests count indivi
 | yahoo | matchup | 95 | 0 | 0 | 161 | 0 | 0 | 2 | 192 | 1 | 0 | 0 |
 | yahoo | rule | 95 | 0 | 0 | 162 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | yahoo | trade | 82 | 492 | 621 | 474 | 165 | 89 | 2 | 336 | 2 | 30 | 19 |
+
+## Multiple competing waiver requests (19 December 2026)
+
+### Protocol frozen before replay
+
+Use fresh i = 701–708 in each profile and 2022–25 season with the previous
+championship replay's seed, seat, draft, scoring, mandatory coverage, weekly
+unit pool, playoff advancement, and simulation settings. No trades. Replay
+each draft four ways. Our manager uses confirmed title singles and plans or
+the three-request volume control. Both use matchup lineups and streaming.
+Rivals submit either one request or up to three, fixed before clearance.
+Each rival ranks healthy candidates by season value times independent
+lognormal noise (15% log SD as in the draft, shared by player and rival
+across paths that week). Require a real projected season-value improvement
+of 1.5 or more over a legal unprotected bench cut, using distinct cuts.
+The one-request list is the first entry of the longer list. Losing or illegal
+requests preserve priority. A win moves that team to the back immediately.
+Use the same rolling process for all teams until queues are exhausted.
+
+Primary outcome is title count versus the volume control under three rival
+requests. Also measure the change in this paired advantage from one to three
+rival requests, playoffs, regular wins and points, and actual requests won,
+contested and lost in simulation. Report all seasons, paired flips and
+leave-one-year-out sensitivity. Require overall gains, gains in multiple
+years and deterioration in at most one year per format. Small counts warrant
+deferral. No tuning. These rivals stress the competition assumption. Check
+the observed archive separately before generalizing to live leagues.
