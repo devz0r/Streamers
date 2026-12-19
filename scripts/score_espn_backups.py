@@ -9,10 +9,10 @@ from grade_rival_queues import FIELDS
 from score_pickup_replay import decision
 
 
-def validate(d):
+def validate(d, drafts=FRESH):
     keys = ["season", "seed", "seat", "arm"]
     expected = {(y, y * 1000 + i, i % lr.ESPN.n_teams, arm)
-                for y in YEARS for i in FRESH for arm in ("engine", "backups")}
+                for y in YEARS for i in drafts for arm in ("engine", "backups")}
     if (len(d) != len(expected) or set(d[keys].itertuples(index=False, name=None)) != expected
             or not d.profile.eq("espn").all()):
         raise ValueError("Missing, duplicate or unmatched ESPN path")
