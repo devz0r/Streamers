@@ -1,5 +1,15 @@
 # HANDOFF: streamer
 
+## Same-game correlations, 19 December 2026
+
+[Results and reproduction](DECISIONS.md#same-game-player-correlations-19-december-2026).
+Current draws beat independent and half-shuffled scores in both
+profiles every replay season. Keep the live model. Only 96 archived
+skill pairs were available. Prospectively check role-specific
+calibration and lineup decision quality before adjusting coefficients.
+Offline command is
+`.venv/bin/python scripts/score_correlations.py reports/correlations.csv.gz`.
+
 ## Weekly skill distributions, 19 December 2026
 
 [Protocol, results, linked tables and rebuild](DECISIONS.md#skill-scoring-distributions-19-december-2026).

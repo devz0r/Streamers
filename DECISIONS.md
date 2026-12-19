@@ -13318,3 +13318,95 @@ roles. Require lower pooled loss and at most one worse season in each
 profile versus both alternatives for a new mixture. Replay overlaps the
 fit of the base correlation table. Require independent evidence and a
 decision test before altering production.
+
+### Results and decision
+
+Keep the current dependence model. The half mixture lost to the
+incumbent in four of four seasons per profile, despite beating
+independence in all four. The current model also beat independence
+on sums and differences separately in aggregate and on the primary
+score in all three game environments. The average gain was small,
+about 0.1% of CRPS. No change to the optimizer, season simulation or
+rankings. No measured change to actual win or championship odds.
+
+[Full scores, components, deltas and game-clustered standard errors](reports/correlation_scores.csv)
+and [anonymous pair results](reports/correlations.csv.gz). Lower CRPS
+is better. Losses are in fantasy points.
+
+| Profile | Period | Pairs | Current | Independent | Half |
+|---|---|---:|---:|---:|---:|
+| ESPN | 2022 | 22,317 | 5.69937 | 5.70471 | 5.70101 |
+| ESPN | 2023 | 22,654 | 5.70797 | 5.71335 | 5.70928 |
+| ESPN | 2024 | 22,006 | 5.71261 | 5.71849 | 5.71383 |
+| ESPN | 2025 | 23,001 | 5.65564 | 5.66328 | 5.65844 |
+| ESPN | Replay | 89,978 | 5.69359 | 5.69967 | 5.69535 |
+| Yahoo | 2022 | 22,921 | 5.75408 | 5.75850 | 5.75515 |
+| Yahoo | 2023 | 23,767 | 5.76932 | 5.77441 | 5.77087 |
+| Yahoo | 2024 | 22,740 | 5.77433 | 5.77892 | 5.77602 |
+| Yahoo | 2025 | 23,688 | 5.73400 | 5.74038 | 5.73600 |
+| Yahoo | Replay | 93,116 | 5.75781 | 5.76293 | 5.75939 |
+| ESPN | 2026 editor | 35 | 5.49892 | 5.52912 | 5.50606 |
+| Yahoo | 2026 editor | 61 | 5.09240 | 5.10113 | 5.09360 |
+
+| Relationship | ESPN predicted / observed | Yahoo predicted / observed |
+|---|---:|---:|
+| QB and own WR | .259 / .291 | .258 / .301 |
+| QB and own TE | .243 / .266 | .242 / .282 |
+| Two own WR | .000 / −.008 | .000 / −.008 |
+| Opposing QB | .179 / .225 | .178 / .184 |
+| QB vs opposing D/ST | −.434 / −.457 | −.434 / −.349 |
+
+The model captures QB stacks and opposition to defenses. A blanket
+penalty for starting two receivers from one team has little support.
+Yahoo's QB versus defense relationship looks weaker than modeled,
+though the current distribution still beat independence by .046
+CRPS there. Same-team WR differences are small enough that shuffling
+noise matters. These position averages combine several depth roles.
+Predicted is the average simulated Pearson correlation, observed is
+the correlation of actual errors standardized by each draw column's
+mean and SD. Heterogeneous player variances and marginal forecast
+errors can also drive differences.
+
+### Method and limitations
+
+The weekly skill replay and walk-forward defense projections cover
+1,023 NFL games in Weeks 1–17 per profile. Use defense range divided
+by 2.07 with a one-point SD minimum as in weekly projections. Use
+all eligible players including unresolved outcomes for the game
+matrix, then score complete pairs only. The futures and lineup
+correlation matrices agreed on every tested game with matched roles.
+Actual fantasy rosters can contain a different subset of players,
+which can change the matrix repair. The test does not cover future
+injury, role or level changes.
+
+Use 2,048 lineup draws per game with seed 1977 per profile. Shuffle
+each column independently over all rows or the first half only,
+preserving every player's empirical distribution. Score each sum
+and difference by mean absolute error to the observation less half
+the mean distance between draws. Small simulation differences remain.
+Cluster paired errors within NFL games. Repeated players across games,
+overlap of scoring profiles and the base table's 2021–25 fit limit
+inference. The 2026 check uses the same 5,000 rounded draws and
+cutoffs as the previous audit. Both sides of each same-game pair
+share a commit and editor. Only skill players on the two managed
+rosters qualify, covering 26 ESPN and 38 Yahoo games. The advantage
+over independence was .0302 (SE .0200) and .0087 (SE .0100).
+This selected sample cannot confirm a particular role adjustment.
+
+### Reproduction
+
+```bash
+.venv/bin/python scripts/score_correlations.py reports/correlations.csv.gz --save /tmp/correlation_scores.csv
+.venv/bin/python -m pytest -q tests/test_correlations.py tests/test_skill_tails.py
+```
+
+For a full rebuild use the previous audit's checkout, public caches,
+weekly projection files and weekly.parquet. Include the 2021–25
+public play-by-play and kicking inputs from the championship replay.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+.venv/bin/python scripts/championship_inputs.py "$work" units
+.venv/bin/python scripts/build_correlations.py "$work" "$work/weekly.parquet" "$work/pairs"
+.venv/bin/python scripts/score_correlations.py "$work/pairs/correlations.csv.gz" --save "$work/pairs/scores.csv"
+```
