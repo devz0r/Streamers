@@ -728,6 +728,12 @@ def log_projections(snapshot: LeagueSnapshot, cfg: Config, now=None) -> int:
             "vegas_stats": json.dumps(p.vegas_stats or {}, sort_keys=True) if p.vegas_points is not None else "",
             "stat_projection": json.dumps(p.stat_projection, sort_keys=True) if p.stat_projection else "",
         })
+    # Research only. Never let a missing historical feed interrupt live grading.
+    try:
+        from . import injury_roles
+        injury_roles.attach(rows, cfg, snapshot.season, snapshot.week)
+    except Exception as exc:
+        log.warning("Injury role comparison unavailable (%s)", type(exc).__name__)
     snapshot._skill_stamp = stamp
     return deadlines.save(cfg.results_dir / "skill_log.parquet", pd.DataFrame(rows), deadlines.SKILL, cfg, now)
 
