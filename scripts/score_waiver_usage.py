@@ -118,6 +118,15 @@ def report(stints, requests, archive):
         print(f"|{arm}|{label}|{counts}|{unique}|{avg}|")
 
 
+    print("\n|Seed|Backup week|Claim week|Player key|Position|Projected|Rank before/after|Effect|")
+    print("|---|---:|---:|---|---|---:|---|---|")
+    changed = requests[(requests.arm == "backups") & (requests.free != requests.actual)]
+    for r in changed.sort_values(TARGET).itertuples():
+        effect = "recovered" if r.free else "displaced"
+        print(f"|{r.seed}|{r.backup_week}|{r.week}|{r.player}|{r.position}|{r.projection:.2f}|"
+              f"{r.rank}/{r.free_rank}|{effect}|")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)

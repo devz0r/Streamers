@@ -12288,3 +12288,169 @@ rival rotations and reset after a primary. Report primary targets gained
 and displaced in each shadow clearance. These local counterfactuals
 cannot be accumulated into one attainable alternative season. No tuning
 or live changes.
+
+### Reproduction
+
+Protocol `90a688d1`, tracing code `c017c086`. Reproduce the tables offline
+from [stints](reports/espn_stints.csv), [priority](reports/espn_priority.csv)
+and [archived outcomes](reports/espn_backups.csv).
+
+```bash
+.venv/bin/python scripts/score_waiver_usage.py reports
+.venv/bin/python -m pytest -q tests/test_waiver_usage.py tests/test_espn_backups.py tests/test_rival_queues.py
+```
+
+For the full replay use the Python 3.11 public inputs and coverage audit
+from “Championship strategy replay” and the frozen pickup history. The
+same limitations apply, including week-level status and closing lines,
+the cancelled game treated as a bye, shared NFL outcomes, incomplete
+transaction evidence and simulated rival participation.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in units espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/grade_championship.py "$work" --coverage
+.venv/bin/python scripts/trace_waiver_usage.py "$work" "$work/traces"
+.venv/bin/python scripts/score_waiver_usage.py "$work/traces" --save "$work"
+```
+
+### Reading the traces
+
+The unit is a won optional claim. Depth zero marks a primary, one and two
+the alternatives. A reacquisition starts a new stint. Dropped zero means
+the player remained held at the last active week. Games count team matchups
+while held, including weeks when the player was unavailable. Starts stores
+arrays of week, realized player points, bench alternative key and its
+realized points. The last two entries are null if no replacement could
+maintain the lineup size. Scores use the replay's original player-week
+lookup, including zero for absent scores. Unfilled means no eligible bench
+alternative. Above bench counts strictly positive paired differences.
+Mean edge is per paired start. Other points include draft picks still held,
+mandatory coverage and streamed units. Only the team scoring breakdown
+adds up to actual regular-season scores across drafts.
+
+Each priority row identifies a primary request on the actual board.
+Filter `actual == 0` and `saved == 1` for opportunities recovered by
+preserving priority at the last winning clearance, or `free == 1` for
+restoring only backup priority. The corresponding week fields identify
+the latest charge, with zero for none. The free order rolls on every
+primary win. Both scenarios honor actual rival rotations before the
+window and rerun the full conditional queues inside it. Better rank
+counts requests, including several in the same window. Displaced wins
+are actual primary wins lost under the changed order. Distinct
+player-weeks deduplicate the same NFL opportunity across drafts.
+Neither scenario reprices claims, reverses roster moves, redoes mandatory
+coverage or changes later windows. Overlapping scenarios must not be added.
+
+### Results
+
+|Year|Policy and claim|Wins|Ever started|Starts|Team games held|Unfilled|Paired|Above bench|Mean edge|
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|2022|engine primary|97|84|463|769|45|418|250|+3.07|
+|2022|backups primary|95|84|418|673|43|375|232|+3.53|
+|2022|backups alternate|47|39|110|292|9|101|55|+2.44|
+|2023|engine primary|133|115|537|979|53|484|290|+3.05|
+|2023|backups primary|116|97|435|760|45|390|245|+3.41|
+|2023|backups alternate|51|40|138|290|8|130|91|+4.35|
+|2024|engine primary|109|100|472|780|68|404|266|+4.33|
+|2024|backups primary|100|88|417|685|63|354|216|+3.86|
+|2024|backups alternate|47|36|130|288|5|125|75|+2.76|
+|2025|engine primary|93|88|373|659|41|332|210|+3.58|
+|2025|backups primary|100|89|346|618|40|306|184|+2.92|
+|2025|backups alternate|51|35|117|280|9|108|64|+2.50|
+|all|engine primary|432|387|1845|3187|207|1638|1016|+3.48|
+|all|backups primary|411|358|1616|2736|191|1425|877|+3.45|
+|all|backups alternate|196|150|495|1150|31|464|285|+3.07|
+|all|first alternate|132|107|337|746|20|317|190|+2.70|
+|all|second alternate|64|43|158|404|11|147|95|+3.87|
+
+|Claim|Period|Starts|Paired|Bench points|Starter points|Difference|
+|---|---|---:|---:|---:|---:|---:|
+|engine primary|regular|1602|1407|16313.06|20821.64|+4508.58|
+|engine primary|playoffs|243|231|2663.08|3850.32|+1187.24|
+|backups primary|regular|1402|1229|14325.94|18125.40|+3799.46|
+|backups primary|playoffs|214|196|2222.42|3337.38|+1114.96|
+|backups alternate|regular|434|405|4554.14|5747.44|+1193.30|
+|backups alternate|playoffs|61|59|663.38|896.72|+233.34|
+
+|Policy|Regular starts|Playoff starts|Regular primary points|Regular backup points|Other points|Total points|
+|---|---:|---:|---:|---:|---:|---:|
+|backups|1836|275|20681.54|6093.18|56737.44|83512.16|
+|engine|1602|243|23603.14|0.00|59865.76|83468.90|
+
+|Year|Policy|Priority restored|Requests|Better rank|New wins|Displaced wins|Net|Drafts with new wins|
+|---|---|---|---:|---:|---:|---:|---:|---:|
+|2022|engine|last clearance|156|100|21|3|+18|10|
+|2022|backups|last clearance|166|108|18|2|+16|9|
+|2022|backups|backup only|166|37|4|0|+4|4|
+|2023|engine|last clearance|215|161|20|1|+19|10|
+|2023|backups|last clearance|193|143|28|1|+27|12|
+|2023|backups|backup only|193|40|6|0|+6|4|
+|2024|engine|last clearance|188|141|24|1|+23|10|
+|2024|backups|last clearance|187|142|24|3|+21|10|
+|2024|backups|backup only|187|39|5|1|+4|3|
+|2025|engine|last clearance|152|105|11|3|+8|8|
+|2025|backups|last clearance|169|128|14|2|+12|10|
+|2025|backups|backup only|169|52|5|1|+4|4|
+|all|engine|last clearance|711|507|76|8|+68|38|
+|all|backups|last clearance|715|521|84|8|+76|41|
+|all|backups|backup only|715|168|20|2|+18|15|
+
+|Policy|Priority restored|QB|RB|WR|TE|Distinct player-weeks|Mean projection|
+|---|---|---:|---:|---:|---:|---:|---:|
+|engine|last clearance|15|21|40|0|58|16.33|
+|backups|last clearance|15|26|43|0|63|16.76|
+|backups|backup only|2|4|14|0|20|15.72|
+
+|Seed|Backup week|Claim week|Player key|Position|Projected|Rank before/after|Effect|
+|---|---:|---:|---|---|---:|---|---|
+|2022952|9|10|00-0035719|WR|13.71|10/5|recovered|
+|2022953|7|8|00-0036322|WR|17.31|9/5|recovered|
+|2022954|2|3|00-0037740|WR|16.19|10/8|recovered|
+|2022962|10|13|00-0031408|WR|13.70|5/2|recovered|
+|2023951|4|9|00-0036358|WR|16.89|3/1|recovered|
+|2023951|14|15|00-0036322|WR|13.39|8/4|recovered|
+|2023956|6|8|00-0035261|RB|16.77|6/1|recovered|
+|2023958|10|11|00-0033040|WR|19.00|9/2|recovered|
+|2023958|13|14|00-0034857|QB|20.35|9/3|recovered|
+|2023959|7|8|00-0036900|WR|18.58|10/3|recovered|
+|2024951|7|12|00-0036555|RB|16.70|5/2|recovered|
+|2024951|12|13|00-0036900|WR|19.62|8/2|recovered|
+|2024954|4|7|00-0035676|WR|14.75|6/4|recovered|
+|2024959|5|6|00-0036963|WR|17.55|10/5|recovered|
+|2024959|6|7|00-0033040|WR|15.55|9/5|displaced|
+|2024959|6|7|00-0036322|WR|18.60|9/5|recovered|
+|2025955|8|9|00-0031381|WR|17.25|10/8|recovered|
+|2025956|9|10|00-0034844|RB|14.36|10/7|recovered|
+|2025956|9|10|00-0037256|RB|14.71|10/7|displaced|
+|2025960|5|6|00-0037228|RB|8.71|10/5|recovered|
+|2025960|6|8|00-0034796|QB|0.00|6/2|recovered|
+|2025961|10|11|00-0036900|WR|21.04|10/5|recovered|
+
+### Interpretation
+
+All 96 replay paths matched the archived season fields. Of 196 successful
+alternates, 150 started at least once (76.5%). The comparable engine figure
+was 387/432 (89.6%). Alternates beat the eligible bench option on 285/464
+paired starts (61.4%) and averaged +3.07 points. Another 31 starts had no
+eligible substitute. The individual comparisons show useful starts, but
+the actual team could have held different players without those claims.
+
+Across 48 regular seasons, backup starters scored 6,093.18 points.
+Primary starters scored 2,921.60 fewer points and all remaining lineup
+sources scored 3,128.32 fewer. The residual was +43.26 points, or +0.90
+per draft. These are accounting differences between evolving teams.
+They cannot assign a causal loss to a particular cut or start.
+
+Waiving backup priority charges improved rank for 168/715 later primary
+requests. On the same boards that recovered 20 primary targets across
+15 drafts, including 14 receivers, and displaced two successful targets.
+The net of 18 is not an explanation of exactly 18 of the 21 fewer primary
+wins across the two strategies. The actual strategies also differed in
+rosters, coverage, add targets and matchups. The broader last-clearance
+comparison overlaps the backup-only comparison. No championship gain
+was demonstrated. Keep the current policy and live presentation unchanged.

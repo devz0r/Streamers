@@ -88,3 +88,17 @@ def test_primary_win_resets_only_the_backup_waiver():
     trace.after(SimpleNamespace(my_team=state.teams[0]), [], False)
     assert trace.saved == [0, 1, 2]
     assert trace.free == [1, 2, 0]
+
+
+def test_committed_stints_and_requests_reconcile(capsys):
+    import pandas as pd
+    from score_waiver_usage import read, report, validate
+    folder = ROOT / "reports"
+    stints, requests = [read(folder, name) for name in ("stints", "priority")]
+    archive = pd.read_csv(folder / "espn_backups.csv")
+    report(stints, requests, archive)
+    assert capsys.readouterr().out in (ROOT / "DECISIONS.md").read_text()
+    with pytest.raises(ValueError, match="count"):
+        validate(stints.iloc[1:], requests, archive)
+    with pytest.raises(ValueError, match="priority"):
+        validate(stints, requests.assign(free_rank=requests["rank"]), archive)

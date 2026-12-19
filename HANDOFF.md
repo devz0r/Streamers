@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## ESPN waiver usage, 19 December 2026
+
+[Full tables and 22 changed priority outcomes](DECISIONS.md#espn-waiver-starts-and-priority-audit-19-december-2026).
+All 96 paths matched. 150/196 backup wins started. Their 464 paired starts
+averaged +3.07 over an eligible bench substitute. Team scoring improved
+only 0.90 points per regular season. Restoring backup priority in isolated
+clearances recovered 20 primary targets and displaced two. No live change.
+Run `.venv/bin/python scripts/score_waiver_usage.py reports`.
+If testing further, value alternatives against the player displaced from
+the lineup and the cost of later priority. Use new seeds for selection.
+
 ## Conditional ESPN backups, 19 December 2026
 
 [Method, results and commands](DECISIONS.md#conditional-espn-waiver-backups-19-december-2026).
@@ -8,8 +19,6 @@ misses. Both strategies won seven championships and made 36 playoffs.
 Six title gains, six losses. No adoption. Run
 `.venv/bin/python scripts/score_espn_backups.py reports/espn_backups.csv`.
 The tested rule uses same-position season value after all primary requests.
-Before testing additional rules, trace whether backup wins reach the
-starting lineup and which later primary opportunities are displaced.
 Continue collecting timely forecasts and execution history.
 
 ## ESPN claim audit, 19 December 2026
