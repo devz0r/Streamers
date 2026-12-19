@@ -11265,3 +11265,51 @@ Check `results/<profile>/advice_status.json` and `docs/latest.json` after
 publication. At 390 and 1280 pixels a synthetic browser check covered league
 switching, rejected stale team views, restored owner advice, kickoff warning,
 expiry and continued access to general rankings.
+
+## Championship strategy replay (18 December 2026)
+
+### Protocol fixed before scoring
+
+Run eight paired drafts for each of 2022–25 and both profiles. Use seed
+1000 × season + i for i from 601 through 608 and manage seat i modulo
+league size. Rotate the circle schedule by a seeded permutation independent
+of projections. Every strategy faces the same draft, schedule, rules and
+rival behavior within a pair. Let records, priority, player availability,
+playoff opponents and elimination evolve on each path. ESPN uses two equal
+divisions with division winners first and a fixed bracket. Yahoo uses two
+flex spots, no divisions and reseeding. Both have six qualifiers, two byes,
+and single games in Weeks 15–17. Regular ties count half, playoff ties go
+to the higher seed.
+
+Compare (1) coverage only, (2) coverage plus the usual 1.5-point season
+value upgrade rule, (3) the rule with the matchup lineup optimizer and
+matchup streaming, (4) the same weekly optimization with confirmed title
+claims and multi-claim plans, and (5) that combined strategy with one
+Week 9 trade opportunity. The primary comparison is 4 versus 2. Compare
+4 versus 3 to isolate the claim policy. Treat 5 as sensitivity only. Use
+the top feasible offer and its modeled acceptance probability against a
+seeded uniform draw. With no offer or a refusal the path stays identical.
+There is no observed acceptance counterfactual.
+
+Start skill waivers in Week 2. Fill coverage first for all active teams
+in rolling order. Let opponents take at most one qualifying upgrade. Our
+title requests are fixed before rival clearance. Clear each add with its
+own legal cut, releasing drops next week. Successful optional claims move
+to the back. Use 600 simulations and an independent 600 for confirmation,
+8 for the candidate scale and 2 drop candidates. Use 4,000 weekly draws.
+Allocate one defense and one kicker per team weekly in reverse standings
+order. Permit matchup switches from remaining units. Carry skill players,
+including trades, across weeks. Simulate no IR, FAAB or live substitutions.
+
+Use public historical weekly projections and realized scores on each sheet.
+Use closing lines and the week's reported statuses equally across arms.
+These proxies may include information unavailable at waiver time. Freeze
+all existing fits. Exclude 2026 outcomes. Include verified no-attempt team
+games. Use pre-week kicker identity or cold-start accuracy if unresolved.
+These are synthetic leagues on historical games, with shared outcomes and
+possible overlap with earlier model development. Report titles, paired
+title gains and losses, playoff berths, regular wins and points by season
+and format. Require a positive overall title change, deterioration in at
+most one season and gains in multiple seasons per profile. Show sensitivity
+to removing any year. Treat sparse evidence as inconclusive. No tuning or
+production changes from this replay.
