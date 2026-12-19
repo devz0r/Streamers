@@ -215,19 +215,25 @@ def test_the_live_card_carries_this_weeks_game_stakes_when_there_are_some():
     assert season_stakes(Snap(), None, stakes) is None
 
 
-def test_the_live_number_starts_at_the_pre_game_one_and_follows_the_graded_exponent():
+@pytest.mark.parametrize("profile", ["espn", "yahoo"])
+def test_the_live_number_starts_at_the_pre_game_one_and_follows_the_graded_exponent(monkeypatch, profile):
     """Before kickoff the live P(win) is the lineup model's calibrated one; in-game the exponent is the
     one graded on 2022-2025 (scripts/grade_live_odds.py), which rises past 1 as the game is played."""
     from scipy.stats import norm
 
-    from streamer.roster.lineup import WIN_SHRINK, calibrated
+    from streamer.config import get_config
+    from streamer.roster import lineup
 
-    got = _node(f"console.log(JSON.stringify([L.calibrated(0.7, {WIN_SHRINK}, 1), L.calibrated(0.7, {WIN_SHRINK}, 0),"
-                f"L.calibrated(0.7, {WIN_SHRINK}, 0.5), L.calibrated(0.7, undefined, 1), L.calibrated(1, {WIN_SHRINK}, 0),"
-                f"L.calibrated(0, {WIN_SHRINK}, 0.4)]))")
-    assert got[0] == pytest.approx(float(calibrated(0.7)), abs=2e-4)      # all still to play: the tile's number
+    # Exercise both league settings independently of the last profile on this worker.
+    shrink = get_config().profiles[profile].get("win_shrink", lineup.WIN_SHRINK)
+    monkeypatch.setattr(lineup, "_K", shrink)
+
+    got = _node(f"console.log(JSON.stringify([L.calibrated(0.7, {shrink}, 1), L.calibrated(0.7, {shrink}, 0),"
+                f"L.calibrated(0.7, {shrink}, 0.5), L.calibrated(0.7, undefined, 1), L.calibrated(1, {shrink}, 0),"
+                f"L.calibrated(0, {shrink}, 0.4)]))")
+    assert got[0] == pytest.approx(float(lineup.calibrated(0.7)), abs=2e-4)      # all still to play: the tile's number
     assert got[1] == pytest.approx(float(norm.cdf(1.12 * norm.ppf(0.7))), abs=2e-4)
-    assert got[2] == pytest.approx(float(norm.cdf((1.12 - (1.12 - WIN_SHRINK) * 0.25) * norm.ppf(0.7))), abs=2e-4)
+    assert got[2] == pytest.approx(float(norm.cdf((1.12 - (1.12 - shrink) * 0.25) * norm.ppf(0.7))), abs=2e-4)
     assert got[0] < got[2] < got[1]
     assert got[3] == 0.7 and got[4] == 1 and got[5] == 0                  # no mapping given; decided is decided
 
