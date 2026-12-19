@@ -62,3 +62,25 @@ def test_guard_removes_only_negative_swaps_in_order():
     from grade_espn_policies import guard
     moves = [(_p(str(i), "WR", i), _p("cut" + str(i), "WR", 4)) for i in [6, 3, 4]]
     assert guard(None, None, moves) == [moves[0], moves[2]]
+
+
+def test_same_board_trace_reconciles_to_season_totals(capsys):
+    import pandas as pd
+    from score_espn_trace import ROOT, report
+    trace = pd.read_csv(ROOT / "reports/espn_claim_trace.csv")
+    prior = pd.read_csv(ROOT / "reports/pickup_replay.csv")
+    report(trace, prior)
+    assert capsys.readouterr().out in (ROOT / "DECISIONS.md").read_text()
+    trace.loc[(trace.policy == "engine") & (trace.won == 1), "won"] = 0
+    with pytest.raises(ValueError, match="Mismatch in won"):
+        report(trace, prior)
+
+
+def test_fresh_policies_pairing_and_scores(capsys):
+    import pandas as pd
+    from grade_espn_policies import ROOT, report
+    panel = pd.read_csv(ROOT / "reports/espn_policies.csv")
+    report(panel)
+    assert capsys.readouterr().out in (ROOT / "DECISIONS.md").read_text()
+    with pytest.raises(ValueError, match="fresh panel"):
+        report(panel.iloc[1:])

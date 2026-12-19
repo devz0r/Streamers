@@ -1,5 +1,18 @@
 # HANDOFF: streamer
 
+## ESPN claim audit, 19 December 2026
+
+[Decision traces, fresh results and reproduction](DECISIONS.md#espn-waiver-decision-audit-19-december-2026).
+All 96 previous ESPN engine drafts reproduced. Of 1,613 extra pickups
+the simple rule won on identical boards, only 23 matched a visible
+priority crossing. On 48 fresh drafts engine / volume / idle fallback /
+drop guard won 8 / 9 / 5 / 3 titles. Both changes rejected. No live change.
+Run `.venv/bin/python scripts/score_espn_trace.py reports/espn_claim_trace.csv`
+and `.venv/bin/python scripts/grade_espn_policies.py reports/espn_policies.csv`.
+Next test conditional backups after a failed claim, preserving the first
+choice and cut, on unused seeds. Continue collecting timely forecasts
+and execution history.
+
 ## Measured pickup replay, 19 December 2026
 
 [Full results](DECISIONS.md#rival-pickup-volume-and-championship-replication-19-december-2026).
@@ -9,9 +22,6 @@ change. Eight weeks per league support a pickup-volume scenario. Only five
 ESPN executions matched, with none confirmed on Yahoo and no eligible
 pre-clear forecasts. Simulated volume fell short in both formats.
 Run `.venv/bin/python scripts/score_pickup_replay.py reports/pickup_replay.csv reports/pickup_history.csv`.
-Next investigate missed ESPN upgrades versus gains on the same seeds.
-The CSV stores season totals. Replay with decision tracing to examine
-claim choices. Continue collecting timely forecasts and execution history.
 
 ## Rival waiver competition, 19 December 2026
 

@@ -23,6 +23,8 @@ def report(d, panel):
                           ("won", e.groupby("seed").won.sum())):
         if not values.sort_index().eq(engine[field].sort_index()).all():
             raise ValueError(f"Mismatch in {field}")
+    if set(e.seed) != set(engine.index):
+        raise ValueError("Unmatched seeds")
     w = e.drop_duplicates(["seed", "week"])
     adds = d[d.request > 0].copy()
     adds["net"] = adds.added_points - adds.cut_points
@@ -37,15 +39,24 @@ def report(d, panel):
         b = missed[missed.seed.isin(seeds)]
         print(f"|{label}|{len(seeds)}|{len(a)}|{a.engine_idle.sum()}|{a.budget_blocks.sum()}|"
               f"{len(b)}|{b.engine_idle.sum()}|{int(b.blocked.sum())}|")
+    idle = missed[missed.engine_idle == 1]
+    print(f"\nThe rule won at least one add in {idle.groupby(['seed', 'week']).ngroups} idle windows. "
+          f"Of those adds, {(idle.net > 0).sum()} outscored the cut and {(idle.net == 0).sum()} tied.")
     print("\n|Group|Won|Mean add|Mean cut|Net|Cut outscored add|")
     print("|---|---:|---:|---:|---:|---:|")
     for name, group in wins.groupby("policy"):
         for label, x in [("all", group), ("exclusive", group[group.unique_win == 1]),
                          ("idle", group[group.engine_idle == 1]),
                          ("active", group[(group.engine_idle == 0) & (group.unique_win == 1)]),
+                         ("same position", group[group.position == group.cut_position]),
+                         ("different position", group[group.position != group.cut_position]),
+                         ("title gains", group[group.seed.isin(flips.index[flips == 1])]),
+                         ("title losses", group[group.seed.isin(flips.index[flips == -1])]),
                          ("negative projected upgrade", group[group.upgrade < 0]),
                          ("nonnegative projected upgrade", group[group.upgrade >= 0])]:
-            if not x.empty and not (name == "engine" and label == "active"):
+            if label == "all" or 0 < len(x) < len(group):
+                if name == "engine" and label == "active":
+                    continue
                 print(f"|{name} {label}|{len(x)}|{x.added_points.mean():.2f}|{x.cut_points.mean():.2f}|"
                       f"{x.net.mean():+.2f}|{(x.net < 0).sum()}|")
 

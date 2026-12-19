@@ -12024,3 +12024,138 @@ losing season, positive after excluding any one year and a two-sided exact
 paired sign test below .025 against the engine per candidate. Shared NFL
 results and repeated use of these four years limit inference. No tuning or
 live change from this test.
+
+### Same-board findings
+
+[All requests and idle windows](reports/espn_claim_trace.csv) use public
+NFL player keys. Request zero marks an empty queue. Each engine window
+appears in both policies. Shared window counts repeat across requests.
+Priority crossings count visible singles once per window. Priority overlap
+counts rule-only wins for those targets. A rule-only win is a player the
+rule acquired on the copied board who was absent from the engine's
+post-clear roster. The title outcome labels refer to the engine versus the
+original full-season control, not the one-week comparisons.
+
+|Engine title outcome|Drafts|Weeks|No request|Priority crossings|Rule-only wins|While idle|Priority overlap|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|gain|12|192|100|11|216|141|2|
+|loss|14|202|98|37|227|139|4|
+|same|70|1011|539|115|1170|764|17|
+|all|96|1405|737|163|1613|1044|23|
+
+The rule won at least one add in 686 idle windows. Of those adds, 756 outscored the cut and 10 tied.
+
+|Group|Won|Mean add|Mean cut|Net|Cut outscored add|
+|---|---:|---:|---:|---:|---:|
+|engine all|893|37.52|19.70|+17.82|195|
+|engine exclusive|496|32.02|19.17|+12.85|131|
+|engine same position|556|38.54|19.64|+18.90|113|
+|engine different position|337|35.84|19.80|+16.04|82|
+|engine title gains|120|37.45|18.17|+19.28|27|
+|engine title losses|128|36.20|18.06|+18.13|22|
+|engine negative projected upgrade|80|29.86|15.24|+14.62|21|
+|engine nonnegative projected upgrade|813|38.28|20.14|+18.14|174|
+|volume all|2010|39.32|21.28|+18.04|510|
+|volume exclusive|1613|38.07|21.28|+16.79|428|
+|volume idle|1044|37.35|21.19|+16.15|278|
+|volume active|569|39.41|21.43|+17.97|150|
+|volume same position|1045|40.17|22.11|+18.06|267|
+|volume different position|965|38.40|20.38|+18.02|243|
+|volume title gains|274|37.39|21.16|+16.23|69|
+|volume title losses|285|38.40|21.51|+16.89|78|
+
+All 96 original engine paths matched every archived season field. The rule
+won 2,010 pickups on engine boards, compared with 1,646 on its own evolving
+boards. Repeatedly passing on a player can expose the same opportunity
+again. Across engine boards, passing was common even in title gains
+(100/192 weeks versus 98/202 in losses). Only 23/1,613 extra rule wins
+overlapped a visible priority crossing. Priority crossings were more
+frequent in title losses, but only four of 227 rule-only wins in those
+drafts matched one. No basis here for broadly discounting priority.
+
+Dropped players beat engine additions in 195/893 swaps, including 21/80
+projected downgrades. Even those downgrades gained raw points on average.
+Cuts were no more frequently costly on title-loss paths than on gain paths.
+The volume rule often found productive players, but those raw points
+might have stayed on the bench. Full-season policy tests below allow
+priority, availability, lineups and playoff opponents to evolve.
+
+### Reproduction
+
+Frozen protocol and tracer `8769ccfb`, fresh policies `c34244a3`. For the
+offline tables use the committed files and current scoring scripts.
+
+```bash
+.venv/bin/python scripts/score_espn_trace.py reports/espn_claim_trace.csv
+.venv/bin/python scripts/grade_espn_policies.py reports/espn_policies.csv
+.venv/bin/python -m pytest -q tests/test_espn_claim_audit.py tests/test_rival_queues.py tests/test_pickup_replay.py tests/test_championship_replay.py
+```
+
+For a full simulation use Python 3.11 and the audited public inputs from
+“Championship strategy replay”. Use fresh output directories. Keep the
+committed pickup history fixed. The same limitations apply, including
+incomplete transaction evidence, simulated pickup shortfalls, weekly
+status timing, closing lines and the cancelled game treated as a bye.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in units espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/grade_championship.py "$work" --coverage
+.venv/bin/python scripts/trace_espn.py "$work" "$work/traces"
+.venv/bin/python scripts/score_espn_trace.py "$work/traces" --save "$work/trace.csv"
+.venv/bin/python scripts/grade_espn_policies.py "$work/fresh" --inputs "$work" --save "$work/policies.csv"
+```
+
+### Fresh ESPN drafts
+
+[All paths](reports/espn_policies.csv). Net and paired flips are relative
+to the engine. Wins and points are regular-season means. Volume is the
+three-request control. Tests exclude tied title outcomes.
+
+|Year|Policy|Drafts|Titles|Gain/loss vs engine|Net|Playoffs|Wins|Points|Filed|Won|
+|---|---|---:|---:|---|---:|---:|---:|---:|---:|---:|
+|2022|engine|12|1|0/0|+0|10|8.83|1722.8|215|125|
+|2022|volume|12|1|1/1|+0|10|8.17|1772.1|426|202|
+|2022|idle|12|1|1/1|+0|7|7.42|1711.1|302|162|
+|2022|guard|12|0|0/1|-1|10|8.50|1735.8|209|121|
+|2023|engine|12|3|0/0|+0|10|8.08|1748.0|218|132|
+|2023|volume|12|3|2/2|+0|9|8.17|1742.9|409|214|
+|2023|idle|12|2|1/2|-1|8|7.92|1743.0|275|152|
+|2023|guard|12|0|0/3|-3|10|7.75|1746.2|202|117|
+|2024|engine|12|3|0/0|+0|6|7.50|1734.4|151|84|
+|2024|volume|12|4|2/1|+1|10|8.08|1726.0|420|232|
+|2024|idle|12|1|0/2|-2|8|7.75|1735.0|248|132|
+|2024|guard|12|2|0/1|-1|6|7.25|1727.3|155|84|
+|2025|engine|12|1|0/0|+0|7|7.33|1719.8|169|101|
+|2025|volume|12|1|1/1|+0|10|7.92|1740.0|388|198|
+|2025|idle|12|1|0/0|+0|6|6.58|1685.7|250|136|
+|2025|guard|12|1|0/0|+0|8|7.17|1693.2|164|94|
+|all|engine|48|8|0/0|+0|33|7.94|1731.3|753|442|
+|all|volume|48|9|6/5|+1|39|8.08|1745.3|1643|846|
+|all|idle|48|5|2/5|-3|29|7.42|1718.7|1075|582|
+|all|guard|48|3|0/5|-5|34|7.67|1725.6|730|416|
+
+|Policy|Net omitting 2022 / 23 / 24 / 25|Paired p|Decision|
+|---|---|---:|---|
+|idle|-3 / -2 / -1 / -3|0.45312|defer|
+|guard|-4 / -2 / -4 / -5|0.06250|defer|
+
+### Decision
+
+Reject both changes for deployment. The idle fallback landed 140 more
+claims but lost three net championships and four playoff berths. The
+drop guard gained one playoff berth but lost five titles without a
+paired title gain. Neither showed a net title gain in any year. The
+shortfall persisted when any one season was removed. The small number
+of title flips limits evidence about the true size or direction of harm.
+
+The three-request control reached 39 playoffs versus 33 and won 9 titles
+versus 8. Its single net title gain came in 2024. This does not establish
+a durable advantage or isolate the cause of the prior ESPN deficit.
+Next distinguish player selection from queue depth by testing conditional
+backups after a contested first choice, holding the engine's initial
+target and drop fixed. Use fresh seeds. No production or page change.
