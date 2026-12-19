@@ -728,6 +728,16 @@ def log_projections(snapshot: LeagueSnapshot, cfg: Config, now=None) -> int:
             "vegas_stats": json.dumps(p.vegas_stats or {}, sort_keys=True) if p.vegas_points is not None else "",
             "stat_projection": json.dumps(p.stat_projection, sort_keys=True) if p.stat_projection else "",
         })
+    # Freeze the same marginal used for lineup draws at this snapshot.
+    try:
+        from .skill_tails import distribution
+
+        players = {p.player_id: p for p in snapshot.all_players()}
+        for row in rows:
+            tails = distribution(players[row["player_id"]])
+            row.update({"tail_v1_" + k: v for k, v in tails.items()})
+    except Exception as exc:
+        log.warning("Skill ranges unavailable (%s)", type(exc).__name__)
     # Research only. Never let a missing historical feed interrupt live grading.
     try:
         from . import injury_roles
