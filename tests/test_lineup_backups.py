@@ -70,3 +70,15 @@ def test_no_future_cancellation_leak_or_schedule_mutation(rules):
     data = SimpleNamespace(cfg=None, bye={"BUF": {7, 17}, "CIN": {10, 17}}, year=2022)
     assert rules.Screen(data).byes == {"BUF": {7}, "CIN": {10}}
     assert 17 in data.bye["BUF"]
+
+
+def test_fresh_policy_panel_and_tables(rules, capsys):
+    import pandas as pd
+    from score_lineup_backups import report, validate
+    frame = pd.read_csv(ROOT / "reports/lineup_backups.csv")
+    report(frame)
+    assert capsys.readouterr().out in (ROOT / "DECISIONS.md").read_text()
+    with pytest.raises(ValueError, match="unmatched"):
+        validate(frame.iloc[1:])
+    with pytest.raises(ValueError, match="screening"):
+        validate(frame.assign(considered=0))

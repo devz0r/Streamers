@@ -12486,3 +12486,113 @@ multiple years, at most one declining year, positive net omitting any one
 year and two-sided exact paired p below .025 for both comparisons. Report
 playoffs, regular wins and points, activation and start rates, and paired
 bench differences. No tuning on the results.
+
+### Reproduction
+
+Frozen protocol `a814f3d3`, implementation `80e02342`. Regenerate the
+tables from the [paired draft outcomes](reports/lineup_backups.csv)
+without raw inputs.
+
+```bash
+.venv/bin/python scripts/score_lineup_backups.py reports/lineup_backups.csv
+.venv/bin/python -m pytest -q tests/test_lineup_backups.py tests/test_espn_backups.py tests/test_waiver_usage.py
+```
+
+For the historical rebuild use Python 3.11 and the public data described
+under “Championship strategy replay”, with the committed pickup history.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in units espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/grade_championship.py "$work" --coverage
+.venv/bin/python scripts/grade_lineup_backups.py "$work" "$work/pairs"
+.venv/bin/python scripts/score_lineup_backups.py "$work/pairs" --save "$work/results.csv"
+```
+
+The future estimates use only current season values, schedule and status.
+Temporary absences without a known return date are assumed resolved next
+week. Vacant slots contribute zero projected points. The screen uses the
+opening rank before knowing other wins, so it can overcharge a fallback
+when another primary clears. The common replay retains its historical
+limitations, including shared NFL outcomes, statuses and closing lines
+that may arrive after clearance, the cancelled game treated as a bye on
+the underlying board, and eight weeks of incomplete rival activity data.
+The fresh seeds change the synthetic drafts within previously studied
+seasons. Results cannot establish a live title advantage.
+
+### Matched outcomes
+
+Engine uses primary claims only. Backups uses the original conditional
+alternatives. Screen filters and reorders those alternatives on its own
+evolving roster. Planned counts all options. Activated counts lost
+primary targets with a backup. Attempts include second options. Wins
+in the usage table count acquisitions. Paired starts have an eligible
+bench replacement selected by projection before comparing realized
+points. Mean edge is points over that bench option per paired start.
+The rejection table counts the first failed condition for each option.
+
+|Year|Policy|Drafts|Titles|Playoffs|Mean wins|Mean points|Primary wins|Backup wins|
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+|2022|engine|12|1|8|7.58|1732.20|117|0|
+|2022|backups|12|2|9|7.17|1727.81|118|57|
+|2022|screen|12|2|8|7.42|1732.69|121|20|
+|2023|engine|12|1|8|7.25|1757.77|119|0|
+|2023|backups|12|2|8|7.17|1744.54|103|49|
+|2023|screen|12|1|9|7.50|1752.49|114|22|
+|2024|engine|12|1|10|8.17|1793.33|91|0|
+|2024|backups|12|1|11|7.75|1775.01|87|52|
+|2024|screen|12|2|11|8.08|1791.55|102|17|
+|2025|engine|12|1|10|8.58|1764.40|108|0|
+|2025|backups|12|3|8|8.17|1730.31|104|35|
+|2025|screen|12|2|9|8.08|1734.55|111|19|
+|all|engine|48|4|36|7.90|1761.93|435|0|
+|all|backups|48|8|36|7.56|1744.41|412|193|
+|all|screen|48|7|37|7.77|1752.82|448|78|
+
+|Screen vs|2022|2023|2024|2025|Net|Gains/losses|Net omitting 2022 / 23 / 24 / 25|Paired p|Decision|
+|---|---:|---:|---:|---:|---:|---|---|---:|---|
+|engine|+1|+0|+1|+1|+3|4/1|+2 / +3 / +2 / +2|0.37500|defer|
+|backups|+0|-1|+1|-1|-1|4/5|-1 / +0 / -2 / +0|1.00000|defer|
+
+|Year|Policy|Planned|Activated|Attempts|Won|Ever started|Starts|Paired|Mean edge|
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|2022|backups|283|68|91|57|38|109|100|-0.20|
+|2022|screen|116|30|37|20|17|50|46|+4.17|
+|2023|backups|254|59|78|49|32|110|96|+4.91|
+|2023|screen|124|32|41|22|20|67|62|+2.92|
+|2024|backups|224|66|85|52|37|143|130|+1.32|
+|2024|screen|93|28|34|17|17|78|71|+4.21|
+|2025|backups|212|41|50|35|25|99|94|+2.33|
+|2025|screen|93|28|34|19|19|81|71|+1.36|
+|all|backups|973|234|304|193|132|461|420|+2.00|
+|all|screen|426|118|146|78|73|276|250|+3.07|
+
+|Year|Considered|Depth rejection|Gain rejection|Priority rejection|Kept|
+|---|---:|---:|---:|---:|---:|
+|2022|286|5|149|16|116|
+|2023|261|2|121|14|124|
+|2024|242|2|134|13|93|
+|2025|249|2|131|23|93|
+|all|1038|11|535|66|426|
+
+### Decision
+
+Defer the lineup-aware policy. It gained three net titles against the
+engine across three years, with four paired gains and one loss. The
+paired test missed the threshold (p = .375). Against the prior backups
+it lost one net title and fell behind in two seasons. The engine won
+only four of these 48 drafts, so a small number of flips matters greatly.
+
+The screen improved selection among successful backups. 73/78 started
+at least once (93.6%) versus 132/193 (68.4%) with the previous rule.
+On paired starts its mean edge over the bench was +3.07 versus +2.00.
+Those comparisons are conditional on actually starting. The screen
+produced 185 fewer backup starts. It made one more playoff appearance
+than either control, but regular-season scoring averaged about nine
+points below the engine and eight above the previous rule. No production
+or page change. The contribution of each individual screen remains
+unidentified because the checks were tested together.
