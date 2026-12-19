@@ -12266,3 +12266,25 @@ over the regular season. Both arms made 36 playoffs and won seven
 titles. Six title gains were offset by six losses. Only 2023 improved,
 and two seasons deteriorated. The result fails the adoption rule and
 leaves the true effect uncertain. No live policy or page change.
+
+## ESPN waiver starts and priority audit (19 December 2026)
+
+### Diagnostic fixed before replay
+
+Reproduce all 96 paths of the conditional backup comparison at `92f05ac1`.
+Track every optional primary and backup win as a separate stint. End at
+a drop, elimination or season end. Count starts only in actual fantasy
+matchups, including playoffs. Omit playoff byes. For each start hold all
+other starters fixed and allow legal flex reassignment. Choose the highest
+projected available bench replacement before reading realized points.
+Report unfillable starts separately. Individual differences can reuse the
+same bench player. Do not interpret their sum as a team score change.
+
+Replay each active optional clearance with identical post-coverage board,
+queues and rivals, restoring priority spent at the most recent winning
+clearance while honoring subsequent rival rotations. Separately waive
+only backup rotations since the last successful primary. Retain actual
+rival rotations and reset after a primary. Report primary targets gained
+and displaced in each shadow clearance. These local counterfactuals
+cannot be accumulated into one attainable alternative season. No tuning
+or live changes.
