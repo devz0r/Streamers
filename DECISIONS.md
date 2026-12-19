@@ -13410,3 +13410,26 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHAS
 .venv/bin/python scripts/build_correlations.py "$work" "$work/weekly.parquet" "$work/pairs"
 .venv/bin/python scripts/score_correlations.py "$work/pairs/correlations.csv.gz" --save "$work/pairs/scores.csv"
 ```
+
+## Does optimizing weekly win probability win more games? 19 December 2026
+
+### Before scoring
+
+Extend the earlier ESPN skill-only head-to-head test. Use both profiles,
+2022–25, draft offsets 1301–1308, every seat in regular-season Weeks
+1–14. Freeze rosters and opponent starters on the championship replay's
+baseline path. Include D/ST and K, holding the two assignments fixed.
+Compare the optimizer's best_win and best_ev on identical inputs with
+4,000 draws per stage. Recheck every disagreement at 20,000 draws with
+another seed. No outcome-dependent selection.
+
+Primary measure is paired wins (half for ties) on complete starting
+scores. Show missing-as-zero sensitivity, points, flips, repeatability,
+and the predicted versus realized edge. Group by points-lineup P(win)
+below 40%, 40 to below 50%, 50 to below 60% and 60% or higher.
+Use standard deviation of the matchup margin to check risk direction.
+Cluster paired differences by NFL season-week. Require a positive pooled
+gain beyond two clustered standard errors and at most one worse season
+per profile to claim an advantage. This is a fixed-starter comparison.
+Do not assume managers execute contingency swaps. Keep separate any
+actual archived preset checks.
