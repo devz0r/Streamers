@@ -11985,3 +11985,42 @@ of its requests but made fewer successful adds. A selective policy can
 raise hit rate without improving title outcomes. Prioritize investigating
 ESPN's missed upgrades on the paired loss paths, retaining all winning
 paths as controls. Use fresh data for any subsequent adoption decision.
+
+## ESPN waiver decision audit (19 December 2026)
+
+### Diagnostic and frozen fresh test
+
+Trace all 96 ESPN engine drafts at `472ff4e3` (i = 801–824). At each
+active clearance, run both the actual engine queue and the three-request
+rule independently from the same post-coverage engine board. Keep rival
+targets, alternatives and order unchanged. Restore the board after each
+comparison. Reconcile the actual season against every archived engine
+field. Compare engine-only title winners, rule-only winners and ties
+using the original full-season paths. These are descriptive groups.
+
+For each optional claim record execution and the add and cut's realized
+points over that week and the next two, capped at Week 17. As in the
+replay, no player score contributes zero points. These overlapping raw
+player totals can favor higher scoring positions and ignore bench use.
+They diagnose opportunities, not changes in lineup score or title odds.
+Count visible lean/wait singles whose net would meet the claim threshold
+if the priority charge were removed, holding the rest fixed. That check
+cannot reconstruct omitted candidates, changes in plans or future costs.
+
+The first traces suggested both unclaimed upgrades and swaps for lower
+projected value. Before running any new seeds, fix two separate tests.
+
+* Idle fallback. Only if the engine submits nothing, use the first safe
+  upgrade in the volume queue, retaining its 1.5 edge and starter protection.
+* Drop guard. Omit requests with strictly negative projected season value
+  change, preserving the order of the rest. The replay checks legality at
+  execution. This deliberately tests a blunt filter across positions.
+
+Use 12 fresh ESPN drafts (i = 901–912) per year for 2022–25. Compare each
+against the unchanged engine and show the volume control on those drafts.
+Use the measured pickup replay settings throughout. No trades. Require
+positive paired title difference, gains in multiple seasons, at most one
+losing season, positive after excluding any one year and a two-sided exact
+paired sign test below .025 against the engine per candidate. Shared NFL
+results and repeated use of these four years limit inference. No tuning or
+live change from this test.

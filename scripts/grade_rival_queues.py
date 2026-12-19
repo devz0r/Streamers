@@ -98,7 +98,7 @@ def clear(state, pool, queues, mine, *, conditional=False):
     stats["rival_repeat"] += sum(n > 1 for i, n in wins.items() if i != mine)
 
 
-def season(data, first, seed, mine, limit, arm, history=None):
+def season(data, first, seed, mine, limit, arm, history=None, *, review=None, observe=None):
     state = deepcopy(first)
     stats = state.stats
     for w in WEEKS:
@@ -117,7 +117,8 @@ def season(data, first, seed, mine, limit, arm, history=None):
             for i in sorted(active):
                 if i == mine:
                     decide = cr.title_requests if arm == "engine" else volume_requests
-                    queues[i] = decide(snap, data.cfg, key)
+                    queues[i] = (decide(snap, data.cfg, key) if review is None else
+                                 cr.title_requests(snap, data.cfg, key, review=review))
                 else:
                     rng = np.random.default_rng([key, i])
                     noise = dict(zip(ids, rng.lognormal(-.5 * .15**2, .15, len(ids))))
@@ -129,6 +130,8 @@ def season(data, first, seed, mine, limit, arm, history=None):
                         stats["participating"] += int(k > 0)
                         stats["multiple"] += int(k > 1)
                         queues[i] = alternatives(snap, state.teams[i], noise, k)
+            if observe is not None and mine in active:
+                observe(w, snap, state, pool, queues, mine)
             clear(state, pool, queues, mine, conditional=history is not None)
         cr.check(state)
         sides = cr.starters(snap, pairs, active, data.units[w], mine, True, key, stats)

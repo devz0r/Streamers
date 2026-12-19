@@ -157,7 +157,7 @@ def clear(state, active, pool, slots, mine, requests):
     stats["partial"] += int(requests is not None and 0 < wins < len(requests))
 
 
-def title_requests(snap, cfg, seed):
+def title_requests(snap, cfg, seed, *, review=None):
     engine = TitleEngine(snap, cfg, n_sims=600, confirm_sims=600, candidates=8, drops=2, seed=seed)
     moves = engine.moves(5)
     plans = PlanFinder(engine, moves).find(3)
@@ -167,7 +167,8 @@ def title_requests(snap, cfg, seed):
     choices.extend((m.gain_now - m.priority_cost, [(m.add, m.drop)]) for m in report.title_moves
                    if m.verdict == "claim" and not m.how and not m.watch and m.drop)
     gain, requests = max(choices, key=lambda row: row[0], default=(0, []))
-    return requests if gain > 0 else []
+    selected = requests if gain > 0 else []
+    return selected if review is None else review(snap, report, selected)
 
 
 def offer(snap, cfg, history, seed):
