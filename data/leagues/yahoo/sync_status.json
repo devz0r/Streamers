@@ -3,6 +3,7 @@
   "platform": "yahoo",
   "week": 15,
   "ok": false,
-  "error": "Yahoo session has expired or was signed out: re-copy the Cookie header from a logged-in fantasy page into the YAHOO_COOKIE secret",
-  "at": "2026-12-18T23:16:18+00:00"
+  "error": "Yahoo session has expired. The league connection needs to be renewed.",
+  "synced_at": null,
+  "at": "2026-12-19T00:29:31+00:00"
 }
