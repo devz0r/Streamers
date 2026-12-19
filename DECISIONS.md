@@ -13151,3 +13151,37 @@ feeds and leaves unobserved results pending. At 11:11 am ET on
 collection during Week 16 and rerun after final scores and snaps arrive.
 The historical gate failed for full roles, so prospective tracking of that
 alternative is diagnostic only.
+
+## Skill scoring distributions, 19 December 2026
+
+### Protocol before scoring
+
+Audit the weekly lineup marginal for QB, RB, WR and TE separately in
+each scoring profile. Use the weekly audit population (QB 12+, others
+5+, same exclusions and independent outcome checks). Reconstruct
+2022–25 from the existing replay, including the sit mixture. Separately
+recover the latest committed editor draws before each kickoff for
+rostered players in 2026 Weeks 3–14. Use the same thresholds on the
+archived editor value. Keep that selected sample descriptive. Never
+backfill a missing archive with today's model.
+
+Check inclusive coverage of the 15th–85th percentile range, strict
+misses and boundary ties. Score endpoints with quantile loss. Check
+20+ (existing big week) and 5 or less (new diagnostic) with Brier
+and observed frequencies in fixed ten percentage point bins. Include
+position, projection level, uncertain availability where observable,
+workload changes, breakouts, replacement roles and late weeks. Omit
+unresolved scores, check sensitivity to treating them as zero and
+restricting to offensive snaps.
+
+Test one diagnostic correction per target on 2023, 2024 and 2025
+using only earlier seasons starting in 2022. Group by profile, position
+and the existing projection bands (5, 8, 12, 16, 20). Add the mean
+event residual or corresponding quantile of endpoint residuals,
+shrunk by n/(n+100). Clip probabilities, floor endpoints at zero,
+preserve ordering and use identity for unseen cells. Compare paired
+scores by year and position. Require pooled improvement and at least
+two improving seasons with at most one worse in each profile. These
+are diagnostics only. The underlying shape was fit on overlapping
+history. A change to simulations requires independent confirmation
+and a coherent joint distribution, including a check on decision quality.
