@@ -63,11 +63,25 @@ def sample_week(history, key, mine):
     return dict(zip((i for i in range(len(sizes) + 1) if i != mine), sizes))
 
 
-def clear(state, pool, queues, mine, *, conditional=False):
+BACKUP_FIELDS = ("covered", "planned", "activated", "attempts", "rescued", "second_wins",
+                 "backup_lost", "backup_illegal")
+
+
+def clear(state, pool, queues, mine, *, conditional=False, backups=None):
     """Process one successful request per turn, skipping failed requests in place."""
     counts = Counter(p.player_id for q in queues.values() for p, _ in q)
     stats = state.stats
     pending = {i: list(q) for i, q in queues.items()}
+    # Only enqueue an alternative after the preceding target was taken.
+    fallback = {}
+    depth = {}
+    for target, options in (backups or {}).items():
+        stats["covered"] += 1
+        stats["planned"] += len(options)
+        for j, option in enumerate(options, 1):
+            fallback[target] = option
+            target = option[0].player_id
+            depth[target] = j
     for i, q in queues.items():
         if i == mine:
             stats["windows"] += 1
@@ -81,24 +95,43 @@ def clear(state, pool, queues, mine, *, conditional=False):
     while any(pending.values()):
         i = next(t for t in state.order if pending.get(t))
         add, cut = pending[i].pop(0)
+        level = depth.get(add.player_id, 0) if i == mine else 0
+        if level:
+            stats["attempts"] += 1
+            stats["submitted"] += 1
+            stats["contested"] += int(counts[add.player_id] > 0)
         if add.player_id not in pool:
             if i == mine:
                 stats["lost"] += 1
+                if level:
+                    stats["backup_lost"] += 1
+                if add.player_id in fallback:
+                    option = fallback[add.player_id]
+                    if level:
+                        pending[i].insert(0, option)
+                    else:
+                        stats["activated"] += 1
+                        pending[i].append(option)
         elif cr.acquire(state.teams[i], pool, add, cut):
             state.order.remove(i)
             state.order.append(i)
             wins[i] += 1
+            if level:
+                stats["rescued"] += 1
+                stats["second_wins"] += int(level == 2)
             if conditional and i != mine:
                 pending[i] = [(p, c) for p, c in pending[i] if c.player_id != cut.player_id]
         elif i == mine:
             stats["illegal"] += 1
+            if level:
+                stats["backup_illegal"] += 1
     stats["won"] += wins[mine]
     stats["rival_wins"] += sum(wins.values()) - wins[mine]
     stats["rival_active"] += sum(i != mine and n > 0 for i, n in wins.items())
     stats["rival_repeat"] += sum(n > 1 for i, n in wins.items() if i != mine)
 
 
-def season(data, first, seed, mine, limit, arm, history=None, *, review=None, observe=None):
+def season(data, first, seed, mine, limit, arm, history=None, *, review=None, observe=None, backup_policy=None):
     state = deepcopy(first)
     stats = state.stats
     for w in WEEKS:
@@ -132,7 +165,8 @@ def season(data, first, seed, mine, limit, arm, history=None, *, review=None, ob
                         queues[i] = alternatives(snap, state.teams[i], noise, k)
             if observe is not None and mine in active:
                 observe(w, snap, state, pool, queues, mine)
-            clear(state, pool, queues, mine, conditional=history is not None)
+            options = backup_policy(snap, queues[mine]) if backup_policy and mine in active else None
+            clear(state, pool, queues, mine, conditional=history is not None, backups=options)
         cr.check(state)
         sides = cr.starters(snap, pairs, active, data.units[w], mine, True, key, stats)
         cr.settle(state, w, pairs, sides, data.points, mine)
@@ -140,6 +174,8 @@ def season(data, first, seed, mine, limit, arm, history=None, *, review=None, ob
     if team.wins + team.losses + team.ties != 14 or len(state.results) != 5:
         raise ValueError("Unfinished draft")
     extra = () if history is None else ("desired", "participating", "multiple", "rival_active")
+    if backup_policy:
+        extra += BACKUP_FIELDS
     return dict(profile=data.cfg.profile, season=data.year, seed=seed, seat=mine, limit=limit, arm=arm,
                 wins=team.wins + team.ties / 2, points=team.points_for, **{k: stats[k] for k in FIELDS + extra})
 
