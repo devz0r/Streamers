@@ -12159,3 +12159,30 @@ a durable advantage or isolate the cause of the prior ESPN deficit.
 Next distinguish player selection from queue depth by testing conditional
 backups after a contested first choice, holding the engine's initial
 target and drop fixed. Use fresh seeds. No production or page change.
+
+## Conditional ESPN waiver backups (19 December 2026)
+
+### Protocol frozen before simulation
+
+Compare the unchanged title engine with the same engine plus conditional
+backups on 48 fresh ESPN drafts, i = 951–962 in each season 2022–25.
+Use the measured pickup replay's draft, rolling priority, rival behavior,
+weekly optimizer, scoring and playoffs. No trades. Same seeds, rotating
+seats and observed pickup history in each pair. Keep every original
+request in order. Never add a request to an idle week.
+
+Before clearance reserve all original targets. For each distinct cut
+used once, preselect up to two unused same-position alternatives to
+the target in descending season value. Require at least 1.5 over the
+original cut, legal roster and clean sanity checks. Activate only when
+a rival takes the original target. Append behind all original requests
+in loss order. Keep the exact cut. Try the second backup only if the
+first is also taken. A win rolls priority and cancels further options
+for that cut. Illegal requests never activate alternatives.
+
+Count planned options separately from attempted ones. Report primary
+and backup wins, playoff berths, regular wins and points. Primary outcome
+is paired championship difference. Retain the previous conservative gate
+of positive total, multiple winning years, at most one losing year,
+positive after omitting any one year and two-sided exact paired sign
+test below .025. No tuning. This tests simulated policy behavior only.
