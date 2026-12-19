@@ -1,5 +1,12 @@
 # HANDOFF: streamer
 
+## Phone monitor, 19 December 2026
+
+[Activation](README.md#phone-injury-alerts) is pending on a persistent host.
+Delivery and workflow dispatch were simulated. Check the first receipt on
+the subscribed device and confirm the optional refresh in Actions if enabled.
+Disabled profiles need a healthy league sync first. No workflow or page changes.
+
 ## Injury subscriptions, 19 December 2026
 
 [Design and checks](DECISIONS.md#opt-in-game-day-injury-notifications-19-december-2026).

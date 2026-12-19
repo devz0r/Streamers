@@ -450,3 +450,34 @@ Updates follow successful page deployments. Refresh schedules,
 reader polling and calendar caching can delay or miss changes.
 Failed league syncs pause new advice. Previously delivered reminders
 can remain on your phone. No transactions are automated.
+
+## Phone injury alerts
+
+Use one always-on Linux host with a running systemd user manager and the
+project's Python 3.11 virtual environment. Preview public decisions without sending.
+
+```sh
+.venv/bin/python scripts/injury_push.py
+bash scripts/install_injury_push.sh
+```
+
+Subscribe in the ntfy phone app on ntfy.sh using the value after the equals
+sign in `~/.config/streamer/injury-push.env`. Keep that random topic private.
+Anyone who learns it can read or spoof alerts. The service receives and may
+cache public lineup text. Treat reminders as prompts to check your league.
+
+```sh
+systemctl --user enable --now streamer-injury-push.timer
+journalctl --user -u streamer-injury-push.service -n 10
+# To stop
+systemctl --user disable --now streamer-injury-push.timer
+```
+
+The timer reads published decisions every two minutes while the user manager
+runs. Keep it running after logout if needed. For faster rankings, the repo
+operator can install with `bash scripts/install_injury_push.sh --refresh` using
+an authenticated gh CLI with Actions write access. This can consume runner
+minutes. It requests a refresh only for existing active injury decisions
+15–90 minutes before lock, at most once per 15 minutes across leagues.
+Allow additional time for publication and phone delivery. New injuries
+without an existing watch still depend on the regular sync schedule.

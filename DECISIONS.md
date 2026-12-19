@@ -1,5 +1,22 @@
 # Decisions
 
+## Injury push, 19 December 2026
+
+Pages is static. Use one opt-in user timer and ntfy for native phone delivery.
+Read advice and notifications at the same main SHA. Skip disabled, future,
+six-hour-old and locked advice. Send the latest applicable phase on first
+observation, then changed decisions, inactive checks and 30/10-minute reminders.
+Persist acknowledged event hashes until lock. An ambiguous network timeout can
+duplicate a push. A provider acknowledgement cannot prove phone receipt.
+
+Extra refreshes default off. Require an active watch, a sync at least 15 minutes
+old, time for the workflow and no busy run among the last ten main runs.
+This bounds cost but cannot discover every new injury early. No model changes.
+
+Run `.venv/bin/python -m pytest -q tests/test_injury_push.py` for simulated
+delivery and dispatch. The read-only preview in the README saw one ESPN
+decision and zero Yahoo decisions. Zero does not establish league health.
+
 Every non-obvious choice made while building `streamer`, with the reasoning and
 the evidence. Where a number was chosen, it was chosen by walk-forward backtest,
 not by taste.
