@@ -13441,3 +13441,141 @@ the full 20,000-draw budget from scratch on the first two offsets
 1301 and 1302 in every profile-season, including all agreements,
 with the original seed. Keep every other rule and the separate
 20,000-draw recheck. This nested diagnostic is exploratory.
+
+### Decision and interpretation
+
+Keep production unchanged. No demonstrated win advantage. The
+two rules picked identical starters in 9,908 of 9,955 scored team-weeks.
+Of the 47 changes, just three flipped the outcome. Two gained a win
+on Yahoo and one lost a win on ESPN. ESPN had a net −1 win (clustered
+SE 1.00), Yahoo +2 (SE 1.40). Neither cleared the screen. Assigning
+zero to missing scores adds five changed decisions, including two
+Yahoo losses. Net wins then become −1 ESPN and zero Yahoo. With so
+few flips the uncertainty estimates are descriptive. Zero observed
+flips cannot establish zero uncertainty.
+
+[Scores and subgroup tables](reports/lineup_choice_scores.csv) and
+[anonymous decisions](reports/lineup_choices.csv.gz). Each row compares
+one side of a matchup with its own counterfactual. The other side's
+lineup stays fixed. Both sides can be evaluated, so these are team-weeks,
+not independent games. Wins include half a win for a tie.
+
+| Profile | Year | Scored | Changed | Points lineup wins | P(win) wins | Point difference | Repeated |
+|---|---|---:|---:|---:|---:|---:|---:|
+| ESPN | 2022 | 1054 | 7 | 527 | 526 | −51.00 | 2 |
+| ESPN | 2023 | 1098 | 7 | 549 | 549 | +54.40 | 1 |
+| ESPN | 2024 | 1030 | 5 | 515 | 515 | −28.44 | 1 |
+| ESPN | 2025 | 1056 | 2 | 528 | 528 | −13.30 | 0 |
+| Yahoo | 2022 | 1447 | 10 | 723 | 724 | +30.32 | 2 |
+| Yahoo | 2023 | 1470 | 6 | 735 | 735 | −4.38 | 1 |
+| Yahoo | 2024 | 1372 | 3 | 686 | 687 | +15.30 | 0 |
+| Yahoo | 2025 | 1428 | 7 | 714 | 714 | +1.00 | 3 |
+
+| Points lineup win chance | Scored | Changed | Wider margin distribution | Narrower | Wins gained | Lost |
+|---|---:|---:|---:|---:|---:|---:|
+| Below 40% | 2366 | 7 | 7 | 0 | 0 | 0 |
+| 40 to below 50% | 2596 | 16 | 7 | 9 | 2 | 0 |
+| 50 to below 60% | 2618 | 11 | 5 | 6 | 0 | 1 |
+| 60% or more | 2375 | 13 | 2 | 11 | 0 | 0 |
+
+The optimizer took more risk for clear underdogs and usually less
+for strong favorites. None of those decisions flipped the result.
+Closer games accounted for all three flips. Among changes, the
+reported probability differences summed to +0.153 expected wins ESPN
+and +0.192 Yahoo. On independent 20,000-draw fixed-starter samples,
+the same picks gave −0.007 and +0.015 raw expected wins. Those raw
+draws omit display calibration. No changed case had a modeled bench
+swap. Only four ESPN and six Yahoo choices repeated with a fresh
+20,000-draw optimization. Confirmation is still used to choose the
+winner among finalists, so the selected probability gap can be
+optimistic. This does not justify a new threshold based on three flips.
+
+### Archived recommendations
+
+[2026 preset checks](reports/lineup_presets.csv) use the last committed
+ordinary editor before the week's first kickoff, from the skill audit
+manifest. Compare starter sets regardless of slot order. Week 3 had
+no editor and Yahoo Week 7 was incomplete. Among 21 complete comparisons
+17 agreed. Differing players scored −15.30 (ESPN Week 6), −7.48 (Yahoo
+Week 9), +6.60 (Yahoo Week 13) and −5.70 (ESPN Week 14) relative to
+the points choice. These are fixed pregame alternatives. Managers
+could change rosters later.
+
+For a conditional outcome estimate require consecutive snapshot
+points-for differences to agree with both teams' record changes and
+reconstructed actual starters to match the managed team's total.
+Hold the opponent's score fixed, using weekly public skill scores and
+team D/ST and kicking results. Both alternatives won the two Yahoo
+matchups and lost ESPN Week 14 under these assumptions. ESPN Week 6
+failed starter reconciliation and remains unresolved. These estimates
+are separate from the replay and cannot establish a live win gain.
+
+### Full-budget results
+
+[Full-budget scores](reports/lineup_full_scores.csv) and
+[paired decisions](reports/lineup_full.csv.gz). Of 2,688 team-weeks,
+10 lacked a complete starting lineup and 212 had unresolved scores.
+The 2,678 comparable lineups had identical points-baseline scores
+and opposing scores across budgets. Six disagreements at 20,000 draws
+were agreements at 4,000. This check overlaps the main replay.
+
+| Profile | Scored | Changed | Points lineup wins | P(win) wins | Points difference | Repeated |
+|---|---:|---:|---:|---:|---:|---:|
+| ESPN | 1054 | 4 | 527 | 527 | +3.28 | 2 |
+| Yahoo | 1412 | 10 | 706 | 705 | −39.38 | 2 |
+
+No gain at the full budget. The one loss is too little evidence to
+conclude that the points lineup wins more either.
+
+### Method and reproduction
+
+Use 64 synthetic drafts (10 ESPN seats, 14 Yahoo) with the same
+public inputs as the championship strategy replay, including its
+walk-forward defense and team kicker projections. Weekly baseline
+coverage, upgrades, standings and streaming order are shared. The
+baseline path uses the championship replay's zero convention for
+missing past scores. No candidate decisions feed future weeks.
+Each side independently faces the other team's fixed projected
+starters. Skip 6 ESPN and 28 Yahoo short sides out of 4,480 and 6,272.
+Require a public result, verified inactive or snap-only zero for every
+skill starter in both choices and the opposing lineup. Exclude another
+236 and 527 sides respectively from primary scoring. Standard errors
+are for total win differences, clustered over 56 NFL weeks. Players
+recur across weeks and both profiles share NFL results. Probability
+bands use the points lineup's calibrated probability. Risk compares
+the standard deviation of each fixed lineup minus opponent points
+using common confirmation samples.
+
+This is a decision replay using historical projections, including
+fitted components that overlap the test years. It does not reconstruct
+live wire substitutions, actual kickoff-time advice or the impact of
+a lineup on subsequent standings, waivers or championship odds.
+The full-budget check matches the normal draw count. The light page
+uses 5,000 draws and the main replay uses the championship benchmark's
+4,000 draws. No model fitting or player-specific tuning.
+
+Offline reproduction from the committed anonymous panels follows.
+
+```bash
+.venv/bin/python scripts/score_lineup_choices.py reports/lineup_choices.csv.gz --save /tmp/choices.csv
+.venv/bin/python scripts/score_lineup_choices.py reports/lineup_full.csv.gz --save /tmp/full.csv
+.venv/bin/python -m pytest -q tests/test_lineup_choices.py
+```
+
+For a full rebuild, use a complete checkout including 7dbfa653 and the
+weekly audit public caches (player stats, weekly rosters, snaps,
+schedules, play-by-play and kicking inputs). Only load locally generated
+championship caches. Use the unit histories from that revision for
+the archived check.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONHASHSEED=0 STREAMER_CREDIT_FREE=1
+work=$(mktemp -d)
+for part in espn yahoo units
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/replay_lineup_choices.py "$work" "$work/lineup_choices.csv.gz"
+.venv/bin/python scripts/replay_lineup_choices.py "$work" "$work/lineup_full.csv.gz" --draws 20000
+.venv/bin/python scripts/archived_lineup_choices.py > "$work/lineup_presets.csv"
+```

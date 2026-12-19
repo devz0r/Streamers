@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Weekly lineup decision replay, 19 December 2026
+
+[Protocol, results and reproduction](DECISIONS.md#does-optimizing-weekly-win-probability-win-more-games-19-december-2026).
+No demonstrated P(win) advantage over maximizing points. Only 47 of
+9,955 scored team-weeks changed, with two gains and one loss. The
+nested 20,000-draw test had one loss and no gains. Keep production
+unchanged. ESPN Week 6 archived starter totals remain unresolved.
+A useful next test would reserve independent draws for grading the
+selected advantage and check late swaps against actual inactive
+announcements before making any new recommendation rule.
+
 ## Same-game correlations, 19 December 2026
 
 [Results and reproduction](DECISIONS.md#same-game-player-correlations-19-december-2026).
