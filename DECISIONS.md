@@ -12995,3 +12995,32 @@ short live interval to the full playoffs. Counting unknown historical
 outcomes as zero would shift overall bias to −0.12 ESPN and −0.25 Yahoo.
 Both historical breakout and injury matched gaps remain above one point
 in that sensitivity. No production coefficients, workflows or page changed.
+
+## Injury replacement roles (19 December 2026)
+
+### Frozen before role scoring
+
+Retain the weekly projection audit's injury cases for RB, WR and TE.
+QB succession needs a different opportunity model. Compare the current
+forecast, a position mean residual shrunk with 50 zero cases, and a
+position-specific ridge residual with that same intercept. Use the prior
+three completed team games. Measure absent high-volume teammates' carries,
+targets, chances inside the five (inclusive), and third/fourth-down targets.
+Estimate beneficiary shares from his own fraction of remaining positional
+work, adding one success and one failure. Include remaining competition
+and prior points relative to forecast in earlier qualifying replacement
+games for that player on that team this season, shrunk with three zeros.
+Test removing each feature family separately. Missing play detail or
+prior evidence contributes no incremental signal. Fit standardization on
+training years only, ridge penalty 100, cap corrections at three points
+and floor forecasts at zero. No tuning or combining winning ablations.
+
+Train through the preceding season for each of 2023–25. Refit on
+2022–25 only for a descriptive check on the already examined 2026
+Weeks 3–14 and for frozen prospective shadow predictions starting Week 16.
+Primary metric MAE, also report RMSE, bias and sample sizes. Require both
+errors to improve versus current and position-only forecasts overall,
+MAE gains in multiple years and at most one losing year per position and
+league. Require independent prospective confirmation on at least 50
+cases per position and league with gains in two seasons before adoption.
+No ranking changes. Do not count missing logs as negative evidence.
