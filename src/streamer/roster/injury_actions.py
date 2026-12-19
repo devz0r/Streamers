@@ -82,7 +82,7 @@ def actions(snapshot, opt):
             text += " · No reserved backup. Review alternatives before kickoff."
             info.append(timer(deadline, "Starter locks"))
         if early:
-            info.insert(0, timer(kick(early), f"Earlier option · {early.name} locks at", early=True))
+            info.insert(0, timer(kick(early), f"Earlier option · {early.name} locks before expected news ·", early=True))
         yield 1, kick(early) if early else f.deadline, text, " ".join(info), x, p
 
 
