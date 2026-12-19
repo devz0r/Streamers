@@ -11226,3 +11226,42 @@ Both fixed and reseeded six-team brackets matched independent forced-score win a
 .venv/bin/python -m pytest -p no:warnings -n 4 tests/test_hub.py tests/test_playoff_hub.py tests/test_playoff_advancement.py tests/test_season.py tests/test_unit_drift.py tests/test_team_views.py tests/test_pickups.py tests/test_streams.py tests/test_title_moves.py
 timeout 900 .venv/bin/python -m pytest -q -p no:warnings -n 4
 ```
+
+## League freshness and recommendation safety (18 December 2026)
+
+A fresh page could conceal a failed same-week sync. At the Week 15 checkpoint
+ESPN had synced December 18 at 6:16 PM ET. Yahoo's attempt that minute failed
+after a successful sync December 17 at 1:03 PM ET. Offline checks on the
+saved data covered 932 ESPN players and 410 Yahoo players. Both snapshots
+passed roster and projection checks. Only ESPN passed the sync gate.
+
+Adopt six hours as the maximum roster age, matching the site's existing stale
+warning. This is an operational guardrail. It can intentionally interrupt
+overnight advice. A failed attempt pauses advice immediately. Require the
+correct profile, platform, season and week, a verified timestamp, a successful
+attempt and a matching snapshot. Legacy success records have second precision.
+New ones also identify the exact snapshot timestamp. Keep the last good
+snapshot for history and show a fixed public reason for a failure.
+
+Before saving or observing waivers, check league size, team and player identity,
+roster depth, required wire positions, regular-season matchup and the NFL
+schedule. Require each club's full scheduled game count before inferring byes.
+A missing playoff opponent can be a bye. Check kickoff times, coverage of
+pending D/ST and kicker projections and starter results for completed games.
+A verified zero counts. Optional market feeds retain their existing fallbacks.
+These checks cannot identify every silent omission in a populated feed.
+
+Skip unsafe leagues before running personalized projections and recommendations,
+and verify the sync again before publication. Public rankings still work.
+The page displays each roster's own deadline. With JavaScript, open pages
+warn on kickoff and remove expired team advice. The archive is labeled as
+historical. Team views must match the selected team and roster timestamp.
+Recompute pickups on game day and leave out older trades and secondary tabs
+instead of mixing snapshots. This can increase game-day compute time.
+The scoring models and championship objective are unchanged.
+
+Reproduce with `.venv/bin/python -m pytest -q tests/test_freshness.py tests/test_team_views.py tests/test_roster_engine.py tests/test_streams.py`.
+Check `results/<profile>/advice_status.json` and `docs/latest.json` after
+publication. At 390 and 1280 pixels a synthetic browser check covered league
+switching, rejected stale team views, restored owner advice, kickoff warning,
+expiry and continued access to general rankings.

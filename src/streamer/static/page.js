@@ -51,6 +51,33 @@
     });
   }
 
+  // A page can outlive its roster, even on a phone restored from the back cache.
+  function checkSync() {
+    $$(".league-sync[data-expires]").forEach(function (bar) {
+      var root = bar.closest(".profile-panel"), note = $(".sync-note", bar);
+      if (Date.now() < Date.parse(bar.dataset.expires)) {
+        if (Date.now() >= Date.parse(bar.dataset.next) && !note.textContent) {
+          note.textContent = "A game has started since this sync. Refresh and check lineup locks in your league.";
+          bar.classList.add("notice");
+        }
+        return;
+      }
+      delete bar.dataset.expires;
+      root.classList.add("advice-expired");
+      bar.classList.add("notice");
+      bar.setAttribute("role", "alert");
+      note.textContent = "Team advice paused. Reload for a newer roster or check your league directly.";
+      $$(".view-bar, .view-kpis, .view-banner, .team-streams, .owner-only", root).forEach(function (el) { el.remove(); });
+      $$(".card.taken", root).forEach(function (el) { el.classList.remove("taken"); });
+      $$(".sec-pane", root).forEach(function (pane) {
+        if (pane.dataset.tab === "players" || VIEW_TABS.indexOf(pane.dataset.tab) !== -1) {
+          pane.innerHTML = '<p class="sub">This roster has expired. <a href="">Reload the page</a> or see D/ST &amp; K for general rankings.</p>';
+        }
+      });
+      delete original[root.dataset.league];
+    });
+  }
+
   // -- long reasoning, folded --------------------------------------------------
   function fold() {
     $$("div.why").forEach(function (el) {
@@ -154,6 +181,7 @@
   });
 
   window.addEventListener("hashchange", function () {
+    checkSync();
     restore();
     $$(".profile-panel").forEach(function (p) { apply(p.dataset.league); });
   });
@@ -181,6 +209,8 @@
   }
   function swap(lg, tabs, banner) {
     var p = panel(lg), tg = targets(lg);
+    if (p.classList.contains("advice-expired")) return;
+    p.classList.toggle("other-team", !!tabs);
     if (!original[lg]) {
       original[lg] = {};
       Object.keys(tg).forEach(function (k) { if (tg[k]) original[lg][k] = tg[k].innerHTML; });
@@ -207,12 +237,16 @@
       var id = sel.value, opt = sel.options[sel.selectedIndex];
       if (!id) { swap(lg, null, ""); return; }
       sel.disabled = true;
+      swap(lg, {}, "");
       var wait = $(".view-banner", panel(lg));
       if (!wait) { wait = document.createElement("div"); wait.className = "view-banner"; $(".view-bar", panel(lg)).insertAdjacentElement("afterend", wait); }
       wait.textContent = "Loading " + opt.textContent + "…";
       fetch("views/" + lg + "/" + encodeURIComponent(id) + ".json?v=" + encodeURIComponent(sel.dataset.stamp || ""))
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (v) {
+          checkSync();
+          if (!sel.isConnected) return;
+          if (!v.tabs || v.sync !== sel.dataset.stamp || v.team !== id) throw new Error("view mismatch");
           var name = String(v.name).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
           swap(lg, v.tabs, "Seen as <strong>" + name + "</strong>: every “you” on these tabs means them. " +
             (v.full ? "Full simulations, as for your team." :
@@ -222,7 +256,10 @@
           var back = $(".view-back", panel(lg));
           if (back) back.addEventListener("click", function () { sel.value = ""; swap(lg, null, ""); });
         })
-        .catch(function () { var w = $(".view-banner", panel(lg)); if (w) w.remove(); opt.textContent = opt.textContent.replace(/ \(could not load\)$/, "") + " (could not load)"; sel.value = ""; })
+        .catch(function () {
+          sel.value = "";
+          swap(lg, null, "Could not verify that team’s current roster. Showing your team. Reload to retry.");
+        })
         .then(function () { sel.disabled = false; });
     });
   });
@@ -254,6 +291,10 @@
     rows.forEach(function (r) { body.appendChild(r.tr); });
   });
 
+  checkSync();
+  window.addEventListener("pageshow", checkSync);
+  document.addEventListener("visibilitychange", checkSync);
+  setInterval(checkSync, 30000);
   restore();
   tools();
   fold();

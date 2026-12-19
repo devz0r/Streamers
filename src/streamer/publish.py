@@ -22,6 +22,7 @@ import pandas as pd
 from .benchmark import load_benchmark
 from .calibrate import load_history
 from .config import Config, get_config
+from .league import freshness
 from .models.base import spearman
 from .models.ledger import load_ledger
 from .rankings import Rankings, two_week_candidates
@@ -186,7 +187,7 @@ def render_page(
         raise ValueError("nothing to publish")
 
     conf = cfg.publish
-    generated = datetime.now(UTC).strftime("%a %d %b %Y, %H:%M UTC")
+    generated = freshness.eastern(datetime.now(UTC))
     first = ranked[profiles[0]]
     default = cfg.default_profile if cfg.default_profile in profiles else profiles[0]
 
@@ -226,7 +227,7 @@ def render_page(
         '<div class="wrap">',
         '<header class="top"><div class="brand"><img src="icon-192.png" alt="" width="32" height="32"><div>',
         f"<h1>{_e(conf['site_title'])}</h1>",
-        f'<p class="sub">{first.season} season &middot; updated <time class="ago" datetime="{iso}">'
+        f'<p class="sub">{first.season} season &middot; page built <time class="ago" datetime="{iso}">'
         f"{generated}</time></p>",
         f'</div></div><span class="week-pill">Week {first.week}</span></header>',
     ]
@@ -249,7 +250,7 @@ def render_page(
                  if frame is not None and not frame.empty and "team" in frame}
         knames = ({str(t): str(n) for t, n in zip(rankings.kicker["team"], rankings.kicker["display_name"])}
                   if rankings.kicker is not None and not rankings.kicker.empty and "display_name" in rankings.kicker else {})
-        avail = unit_availability(bound, rankings.week, units, knames) if team_panels else {}
+        avail = unit_availability(bound, rankings.week, units, knames) if team and not team.get("_blocked") else {}
         pwin = team.get("_units") or {}
         sections = {k: v for k, v in team.items() if not k.startswith("_")}
         sections["betting"] = _betting_tab(bound)
@@ -264,8 +265,14 @@ def render_page(
         sections["model"] = "".join([team.get("model", ""), _benchmark_section(bound),
                                      _calibration_section(bound, rankings), _ledger_section(bound)])
         parts.append(f'<div class="profile-panel" id="panel-{_e(name)}" data-league="{_e(name)}">')
+        if team.get("_freshness"):
+            if views or team.get("_blocked"):
+                parts.append(team["_freshness"])
+            else:
+                parts.append(f'<div class="notice">Archived roster from {freshness.eastern(team.get("_sync"))}. '
+                             'Use the latest page for current recommendations.</div>')
         if views and team.get("_views"):
-            parts.append(_team_picker(name, team, iso))
+            parts.append(_team_picker(name, team, team.get("_sync", iso)))
         parts.append(f'<div class="view-kpis">{team.get("kpis", "")}</div>')
         parts.append(_section_tabs(name, sections))
         parts.append("</div>")
@@ -341,14 +348,10 @@ def write_views(docs: Path, team_panels) -> int:
             d.mkdir(parents=True, exist_ok=True)
             (d / f"{tid}.json").write_text(json.dumps({"name": v["name"], "full": bool(v.get("full")),
                                                        "tabs": v["tabs"], "note": v.get("note", ""),
-                                                       "built_at": v.get("built_at")}, separators=(",", ":")),
+                                                       "built_at": v.get("built_at"),
+                                                       "sync": team.get("_sync"), "team": str(tid)}, separators=(",", ":")),
                                            encoding="utf-8")
             n += 1
-        if team.get("_cache"):
-            d = root / str(league)
-            d.mkdir(parents=True, exist_ok=True)
-            (d / "_me.json").write_text(json.dumps(team["_cache"], separators=(",", ":"), default=str),
-                                        encoding="utf-8")
     return n
 
 
@@ -428,11 +431,6 @@ def unit_availability(cfg: Config, week: int | None = None,
 
     try:
         snap = load_snapshot(cfg, week)
-    except FileNotFoundError:
-        try:
-            snap = load_snapshot(cfg)
-        except FileNotFoundError:
-            return {}
     except Exception:  # noqa: BLE001 - a label must never block the page
         return {}
     out: dict[tuple[str, str], tuple[str, str]] = {}
@@ -490,7 +488,7 @@ def _ranking_section(
         out.append('<p class="sub"><b>Bust</b> is the chance the team’s kickers score '
                    '5 fantasy points or fewer combined. Shown before kickoff.</p>')
     if pwin:
-        out.append('<p class="sub"><b>P(win)</b> is your chance of winning this week with that unit in your '
+        out.append('<p class="sub owner-only"><b>P(win)</b> is your chance of winning this week with that unit in your '
                    "lineup, on the same simulated games as the rest of your matchup -- so it carries what the "
                    "projection does not: how his score ties to the players in your game, and how wide his range "
                    "is (a favourite wants steady, an underdog wants swings). Shown for units you can start: "
@@ -512,18 +510,18 @@ def _ranking_section(
         if status in _AVAIL_CHIP:
             css, label = _AVAIL_CHIP[status]
             title_attr = f' title="{_e(whose)}"' if whose else ""
-            chips = f'<span class="{css}"{title_attr}>{label}</span>' + chips
+            chips = f'<span class="{css} owner-only"{title_attr}>{label}</span>' + chips
             if status in ("taken", "released"):
                 card_class = " taken"
         pw = (pwin or {}).get(str(getattr(row, "team", ""))) if status in ("available", "yours", "") else None
         why_pw = ""
         if pw:
             vs = "" if pw["mine"] else f" ({pw['d']:+.1f} vs yours)"
-            chips += f'<span class="pw-chip">P(win) {pw["pw"]:.1%}{vs}</span>'
+            chips += f'<span class="pw-chip owner-only">P(win) {pw["pw"]:.1%}{vs}</span>'
             if pw["why"] and not pw["mine"]:
-                why_pw = f'<div class="why"><b>P(win):</b> {pw["why"]}</div>'
+                why_pw = f'<div class="why owner-only"><b>P(win):</b> {pw["why"]}</div>'
         if status == "released":
-            why_pw = ('<div class="why"><b>Released:</b> the platform lists him on no NFL roster, so he '
+            why_pw = ('<div class="why owner-only"><b>Released:</b> the platform lists him on no NFL roster, so he '
                       "cannot score for this team; the projection is the team's kicking, whoever kicks.</div>")
         if hold:
             chips += (
@@ -550,7 +548,7 @@ def _two_week_section(rankings: Rankings, availability: dict | None = None) -> s
             continue
         for row in frame.head(6).itertuples():
             status, _whose = (availability or {}).get((position, str(getattr(row, "team", ""))), ("", ""))
-            tag = f' <span class="opp">{status}</span>' if status else ""
+            tag = f' <span class="opp owner-only">{status}</span>' if status else ""
             rows.append(
                 f"<tr><td>{_e(position)}</td><td class='unit'>{_e(row.display_name)}{tag}</td>"
                 f"<td>{int(row.rank)}</td><td>{_e(getattr(row, 'opponent', ''))}</td>"
@@ -780,6 +778,33 @@ def publish_profiles(
         import logging
 
         logging.getLogger(__name__).warning("D/ST and K consensus skipped: %s", exc)
+    advice = {}
+    for name, panel in (team_panels or {}).items():
+        if not isinstance(panel, dict) or "_freshness" not in panel:
+            continue
+        bound = cfg.for_profile(name)
+        # Recheck at publication. Simulations can take minutes and the saved
+        # roster may have changed since the report was computed.
+        if not panel.get("_blocked"):
+            from .league.store import load_snapshot, read_status
+            from .roster.page import paused_panel
+
+            status = read_status(bound)
+            snap = None
+            try:
+                snap = load_snapshot(bound, week)
+                issue = freshness.advice_issue(snap, status, bound, ranked[name].season, week, datetime.now(UTC))
+                if not issue and panel["_sync"] != snap.synced_at:
+                    issue = freshness.NO_STATUS
+            except Exception:
+                issue = freshness.INCOMPLETE
+            if issue:
+                panel = team_panels[name] = paused_panel(bound, snap, status, issue)
+        advice[name] = dict(week=week, season=ranked[name].season, roster_sync=panel.get("_sync"),
+                            enabled=not panel.get("_blocked"), reason=panel.get("_issue", ""),
+                            team_views=sum(bool(v.get("tabs")) for v in panel.get("_views", {}).values()))
+        (bound.results_dir / "advice_status.json").write_text(
+            json.dumps(advice[name], indent=2) + "\n", encoding="utf-8")
     html = render_page(ranked, cfg, team_panels, views=False)
 
     archive = docs / f"week_{week}.html"
@@ -797,6 +822,7 @@ def publish_profiles(
                 "label": cfg.for_profile(name).profile_description,
                 "season": r.season,
                 "line_source": r.line_source,
+                "advice": advice.get(name),
                 "dst": _json_rows(r.dst),
                 "kicker": _json_rows(r.kicker),
             }
@@ -823,18 +849,17 @@ def publish_profiles(
 
 
 def team_panels_for(
-    ranked: dict[str, Rankings], cfg: Config, allow_network: bool = True
+    ranked: dict[str, Rankings], cfg: Config, allow_network: bool = True, *, now: datetime | None = None
 ) -> dict[str, dict[str, str]]:
     """Render the My-team sections (tab key -> HTML, see
     :data:`streamer.roster.page.TABS`) for each profile with a league snapshot.
 
-    Anything going wrong here -- no snapshot, a projection failure -- is logged
-    and skipped, so the streaming page always publishes.
+    Missing or unsafe inputs produce a league warning and public rankings only.
     """
     import logging
 
     from .league.store import load_snapshot, read_status
-    from .roster.page import render_sync_failure
+    from .roster.page import paused_panel, sync_banner
     from .roster.projections import project_snapshot
     from .roster.vegas import attach as attach_vegas
 
@@ -847,19 +872,31 @@ def team_panels_for(
     for name, rankings in ranked.items():
         bound = cfg.for_profile(name)
         status = read_status(bound)
+        snap = None
         try:
-            snap = load_snapshot(bound, rankings.week)
-        except FileNotFoundError:
             try:
-                snap = load_snapshot(bound)   # newest, if this week's is absent
+                snap = load_snapshot(bound, rankings.week)
             except FileNotFoundError:
-                # No snapshot at all. If a sync was attempted and failed, say
-                # so on the page rather than leaving a silent gap.
-                if status and not status.get("ok"):
-                    panels[name] = {"hub": render_sync_failure(status, bound)}
-                continue
+                # The last good timestamp is useful, even when the week is wrong.
+                try:
+                    snap = load_snapshot(bound)
+                except FileNotFoundError:
+                    pass
+            issue = freshness.advice_issue(snap, status, bound, rankings.season, rankings.week,
+                                           now or datetime.now(UTC))
+            if not issue:
+                issue = freshness.slate_issue(snap, rankings)
+        except Exception as exc:
+            log.warning("%s snapshot check failed (%s)", name, type(exc).__name__)
+            issue = freshness.INCOMPLETE
+        if issue:
+            log.warning("%s advice paused: %s", name, issue)
+            panels[name] = paused_panel(bound, snap, status, issue)
+            continue
         loaded.append((name, bound, snap, status, rankings))
 
+    if not loaded:
+        return panels
     shared = None
     if loaded and allow_network:
         try:
@@ -1028,10 +1065,6 @@ def team_panels_for(
     from .roster.season import attach_playoffs
 
     for name, bound, snap, status, rankings in loaded:
-        if rankings.week > int(snap.rules.get("regular_season_weeks") or 14) and rankings.week != snap.week:
-            snap._playoff_warning = "Waiting for this week’s playoff bracket."
-        else:
-            attach_playoffs(snap, bound)
         use_profile(bound)                # each league's P(win) calibration, for everything built for it
         try:
             if allow_network:
@@ -1045,7 +1078,13 @@ def team_panels_for(
         except Exception as exc:  # noqa: BLE001
             log.warning("prop presence for %s skipped: %s", name, exc)
         try:
-            projected = project_snapshot(snap, bound, rankings, allow_network=allow_network)
+            attach_playoffs(snap, bound)
+            projected = project_snapshot(snap, bound, rankings, allow_network=allow_network, now=now)
+            issue = freshness.projection_issue(snap, projected, rankings)
+            if issue:
+                log.warning("%s advice paused: %s", name, issue)
+                panels[name] = paused_panel(bound, snap, status, issue)
+                continue
             snap._platform_weight = (projected.platform_weight, projected.platform_games)
             try:
                 attach_vegas(snap, bound, allow_network=allow_network and shared is not None,
@@ -1185,11 +1224,14 @@ def team_panels_for(
                                        else league_trades.logged(bound, snap.season))
             except Exception as exc:  # noqa: BLE001 - a card's extra; never block the page
                 log.warning("trades made in %s skipped: %s", name, exc)
-            game_day = is_game_day()
+            game_day = is_game_day(now)
             # (Not ``shared``: that is the sportsbook props pulled for every league.)
-            view_shared = {"cache": read_me_cache(bound) if game_day else {}}
+            view_shared = {}
             panels[name] = _team_panel(snap, bound, rankings, projected, status, primary=True,
                                        shared=view_shared, game_day=game_day, log_waivers=allow_network)
+            panels[name]["_freshness"] = sync_banner(bound, snap)
+            panels[name]["_sync"] = snap.synced_at
+            log.info("%s advice enabled for week %d, roster sync %s", name, snap.week, freshness.eastern(snap.synced_at))
             view_shared["odds"] = getattr(snap, "_season_odds", None)
             panels[name]["_gamelog"] = getattr(snap, "_game_log", None)
             # This week's simulated points for each player, on the top of his game log.
@@ -1205,7 +1247,9 @@ def team_panels_for(
                 panels[name]["_views"] = views
                 panels[name]["_me"] = snap.my_team.name
         except Exception as exc:  # noqa: BLE001
-            log.warning("my-team panel for %s skipped: %s", name, exc)
+            log.warning("%s advice paused (%s)", name, type(exc).__name__)
+            panels[name] = paused_panel(bound, snap, status, freshness.PROJECTIONS)
+    loaded = [entry for entry in loaded if not panels[entry[0]].get("_blocked")]
     if loaded and allow_network:
         # The betting board, once every league's per-stat projections are on.
         try:
@@ -1277,12 +1321,11 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
     the league's views have in common: your season odds (every team's title
     and playoff odds are read off that one simulation) and the lighter season
     simulation the light views price their moves on (built by the first).
-    On ``game_day`` your trade search and free-agent pricing are taken from
-    the last full build (``views/<league>/_me.json``) instead of rerun."""
+    On game day skip the trade search and reprice pickups on the current roster."""
     import logging
 
     from .roster.matchup import build_report
-    from .roster.page import render_sync_failure, team_sections
+    from .roster.page import team_sections
     from .roster.waivers import recommend
 
     log = logging.getLogger(__name__)
@@ -1441,14 +1484,10 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
             try:
                 from .roster import add_drop
 
-                cached = (shared or {}).get("cache") or {}
-                if game_day and primary and cached.get("add_drop"):
-                    report.add_drop = {**cached["add_drop"], "priced_at": cached.get("built_at")}
-                else:
-                    report.add_drop = (add_drop.build(engine, report, n_drops=LIGHT["add_drops"],
-                                                      n_sims=LIGHT["add_sims"], n_full=0,
-                                                      n_skill=LIGHT["add_skill"], n_units=LIGHT["add_units"])
-                                       if light else add_drop.build(engine, report))
+                report.add_drop = (add_drop.build(engine, report, n_drops=LIGHT["add_drops"],
+                                                  n_sims=LIGHT["add_sims"], n_full=0,
+                                                  n_skill=LIGHT["add_skill"], n_units=LIGHT["add_units"])
+                                   if light else add_drop.build(engine, report))
             except Exception as exc:  # noqa: BLE001 - a bonus section
                 log.warning("add/drop table for %s skipped: %s", name, exc)
             if primary and not game_day:
@@ -1471,7 +1510,7 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
                         finder = TradeFinder(snap, engine.model, seen=seen)
                         trading_closed = True
                 elif game_day:
-                    log.info("%s: game day: trades kept from the last full build", name)
+                    log.info("%s: game day: trade search paused", name)
                 elif light:
                     pass                    # other teams' trades are not shown (only yours and full views)
                 else:
@@ -1552,19 +1591,6 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
                     d["why"] = "bye" if p.on_bye else "out" if (p.is_out and not p.locked) else "final"
         except Exception as exc:  # noqa: BLE001 - the charts are a bonus
             log.warning("score distributions skipped: %s", exc)
-    if primary and status and not status.get("ok") and snap.week != rankings.week:
-        panel["hub"] = render_sync_failure(status, bound, stale_week=snap.week) + panel.get("hub", "")
-    if primary:
-        cached = (shared or {}).get("cache") or {}
-        if game_day and cached.get("trades"):
-            when = str(cached.get("built_at", ""))[11:16]
-            panel["trades"] = (f'<p class="sub">Game day: trades as found at {_e(when)} UTC, the last full '
-                               "build; they are searched again once the games are over.</p>" + cached["trades"])
-        if not game_day:
-            panel["_cache"] = {"trades": panel.get("trades"), "add_drop": report.add_drop,
-                               "built_at": datetime.now(UTC).isoformat(timespec="minutes")}
-        elif cached:
-            panel["_cache"] = cached
     return panel
 
 
@@ -1598,22 +1624,6 @@ def is_game_day(now: datetime | None = None) -> bool:
     return (et.weekday() == 6 and minutes >= 12 * 60 + 30) or (et.weekday() == 0 and minutes < 4 * 60)
 
 
-def _views_dir(bound: Config) -> Path:
-    return bound.docs_dir / "views" / bound.profile
-
-
-def _read_json(path: Path) -> dict:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-def read_me_cache(bound: Config) -> dict:
-    """Your trades and free-agent pricing from the last full build."""
-    return _read_json(_views_dir(bound) / "_me.json")
-
-
 def _team_views(snap, bound: Config, rankings, projected, shared: dict | None = None,
                 game_day: bool = False) -> dict[str, dict]:
     """Every other team's tabs (team id -> {name, full, tabs, note}). Teams
@@ -1622,7 +1632,7 @@ def _team_views(snap, bound: Config, rankings, projected, shared: dict | None = 
     of them; every team's title and playoff odds come from yours (with
     ``roster.views.only_full``, only the ``full`` teams are built). On game
     day only the lineup, this week's win odds and the summary are rebuilt;
-    the other tabs are kept from the last full build. Stops starting new
+    older recommendations are withheld. Stops starting new
     views past ``roster.views.budget_minutes``; a team left out says so."""
     import dataclasses
     import logging
@@ -1665,7 +1675,6 @@ def _team_views(snap, bound: Config, rankings, projected, shared: dict | None = 
         try:
             view = view_as(snap, team.team_id)
             if game_day:
-                prev = _read_json(_views_dir(bound) / f"{tid}.json")
                 cfg = bound if is_full else _light_cfg(bound)
                 report = build_report(view, cfg)
                 report.light = not is_full
@@ -1673,15 +1682,12 @@ def _team_views(snap, bound: Config, rankings, projected, shared: dict | None = 
                     report.season = dataclasses.replace(odds, mine=odds.team_ids.index(tid))
                 report.stakes = shared.get("playoff_stakes", {}).get(tid)
                 panel = team_sections(view, report, [], cfg)
-                tabs = dict(prev.get("tabs") or {})
-                tabs.update({k: panel[k] for k in ("hub", "lineup", "kpis") if panel.get(k)})
+                tabs = {k: panel[k] for k in ("hub", "lineup", "kpis") if panel.get(k)}
                 if panel.get("streams"):
                     tabs["team_streams"] = panel["streams"]
-                when = str(prev.get("built_at", ""))[11:16]
-                note = ("Game day: the lineup, this week's win odds and the summary are live; the other tabs "
-                        + (f"are from {when} UTC." if when else "fill in after the games."))
+                note = "Game day. Only the current lineup, odds and summary are shown for this team."
                 out[tid] = {"name": team.name, "full": is_full, "tabs": tabs, "note": note,
-                            "built_at": prev.get("built_at")}
+                            "built_at": datetime.now(UTC).isoformat(timespec="minutes")}
             else:
                 panel = _team_panel(view, bound, rankings, projected, None, primary=False, light=not is_full,
                                     seen=seen, shared=shared)
@@ -1691,8 +1697,8 @@ def _team_views(snap, bound: Config, rankings, projected, shared: dict | None = 
                 out[tid] = {"name": team.name, "full": is_full, "tabs": tabs,
                             "built_at": datetime.now(UTC).isoformat(timespec="minutes")}
         except Exception as exc:  # noqa: BLE001 - one team's view never blocks the page
-            log.warning("view as %s (%s) skipped: %s", team.name, bound.profile, exc)
+            log.warning("%s team view skipped (%s)", bound.profile, type(exc).__name__)
             out[tid] = {"name": team.name, "full": is_full, "tabs": None}
-        log.info("%s: view as %s (%s%s) in %.0fs", bound.profile, team.name, "full" if is_full else "light",
+        log.info("%s: team view (%s%s) in %.0fs", bound.profile, "full" if is_full else "light",
                  ", game day" if game_day else "", time.monotonic() - start)
     return out

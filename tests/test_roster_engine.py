@@ -334,18 +334,20 @@ def test_my_team_panel_renders(cfg):
 
 
 def test_sync_failure_panel_says_what_went_wrong(cfg):
-    from streamer.roster.page import render_sync_failure
+    from streamer.league.freshness import safe_error
+    from streamer.roster.page import paused_panel
 
     status = {"platform": "yahoo", "week": 2, "ok": False,
               "at": "2026-09-15T13:27:31+00:00",
-              "error": "Yahoo rejected the refresh token. Run `streamer yahoo-auth` again"}
-    html = render_sync_failure(status, cfg)
-    assert "YAHOO sync failed" in html
-    assert "refresh token" in html
-    assert "no team panel" in html
-    # A stale snapshot is a different message: there IS a panel, just an old one.
-    stale = render_sync_failure(status, cfg, stale_week=1)
-    assert "week 1" in stale and "no team panel" not in stale
+              "error": "Yahoo rejected the refresh token. Private detail"}
+    bound = cfg.for_profile("yahoo")
+    reason = safe_error(status["error"])
+    html = paused_panel(bound, None, status, reason)["_freshness"]
+    assert "Yahoo sync failed" in html and "9:27 AM ET" in html
+    assert "refresh token" in html and "Private" not in html
+    assert "No readable roster" in html
+    stale = paused_panel(bound, snapshot(week=1), status, reason)
+    assert "week 1" in stale["_freshness"] and "hub" not in stale
 
 
 # ---------------------------------------------------------------------------

@@ -40,7 +40,9 @@ def capture(snap, b, *a, **k):
     return {}
 publish._team_panel = capture
 publish._team_views = lambda *a, **k: {}
-publish.team_panels_for(ranked, cfg, allow_network=False)
+panels = publish.team_panels_for(ranked, cfg, allow_network=False)
+if "snap" not in got:
+    raise SystemExit(panels[PROFILE].get("_issue") or "No verified league projections")
 snap, bound = got["snap"], got["cfg"]
 me = snap.my_team
 print(f"{PROFILE}: week {snap.week}, synced {snap.synced_at[:16]}; you are {me.name} {me.wins}-{me.losses}, {me.points_for:.2f} points")

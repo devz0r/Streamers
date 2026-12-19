@@ -162,8 +162,9 @@ def cmd_rank(args: argparse.Namespace, cfg: Config) -> int:
 
         panels = team_panels_for(ranked, cfg, allow_network=not args.offline)
         result = publish_profiles(ranked, cfg, panels)
-        print(f"\n  published -> {result.index_path}"
-              + (f" (with My-team panels: {', '.join(panels)})" if panels else ""))
+        print(f"\n  published -> {result.index_path}")
+        for name, panel in panels.items():
+            print(f"  {name} team advice: {panel.get('_issue') or 'enabled'}")
     return 0
 
 

@@ -32,13 +32,24 @@ def test_view_files_are_written_and_old_ones_cleared(tmp_path):
     assert files == ["7.json"]
     got = json.loads((tmp_path / "views" / "espn" / "7.json").read_text())
     assert got == {"name": "Let Kevin Cook", "full": True, "tabs": {"hub": "<p>k</p>"}, "note": "",
-                   "built_at": None}
+                   "built_at": None, "sync": None, "team": "7"}
 
 
-def test_your_cache_is_written_for_game_day(tmp_path):
-    panels = {"espn": {"hub": "x", "_cache": {"trades": "<p>t</p>", "add_drop": {"adds": []}, "built_at": "2026"}}}
-    publish.write_views(tmp_path, panels)
-    assert json.loads((tmp_path / "views" / "espn" / "_me.json").read_text())["trades"] == "<p>t</p>"
+def test_game_day_does_not_copy_previous_advice(tmp_cfg, monkeypatch):
+    from streamer.roster import matchup, page
+    from types import SimpleNamespace
+
+    s = _league([1., 1., 1., 1.])
+    stale = {"tabs": {"trades": "old", "waivers": "old"}}
+    root = tmp_cfg.docs_dir / "views" / tmp_cfg.profile
+    root.mkdir(parents=True)
+    for team in s.teams:
+        (root / f"{team.team_id}.json").write_text(json.dumps(stale))
+    monkeypatch.setattr(matchup, "build_report", lambda *a: SimpleNamespace())
+    monkeypatch.setattr(page, "team_sections", lambda *a: {"lineup": "new"})
+    monkeypatch.setitem(tmp_cfg.raw["roster"], "views", {"enabled": True})
+    views = publish._team_views(s, tmp_cfg, None, None, game_day=True)
+    assert views and all(v["tabs"] == {"lineup": "new"} for v in views.values())
 
 
 def test_game_day_is_sunday_afternoon_to_early_monday_eastern(monkeypatch):

@@ -1,7 +1,7 @@
 """The "My team" panel for the published page.
 
-Rendered per profile when a league snapshot exists; silently omitted when it
-does not, so the streaming page never depends on a sync having run.
+Each league gets its own sync status. Public rankings remain available
+when recommendations are paused.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import re
 import numpy as np
 
 from ..config import Config
+from ..league import freshness
 from ..league.model import LeagueSnapshot, short_status
 from .matchup import MatchupReport
 from .title_moves import move_text
@@ -187,8 +188,7 @@ def team_sections(
 
     # -- hub ---------------------------------------------------------------
     head = (f'<p class="sub">{_e(snapshot.league_name or snapshot.platform.upper())} &middot; '
-            f"{_e(me.name)} ({me.wins}-{me.losses}) &middot; synced "
-            f"{_e(snapshot.synced_at[:16].replace('T', ' '))} UTC{_refresh_link()}</p>")
+            f"{_e(me.name)} ({me.wins}-{me.losses})</p>")
     cur = report.current_win_probability
     gain = "" if cur is None else f" (from {_pct(cur)} as set)"
     opp_line = ""
@@ -2318,27 +2318,36 @@ def _sources(snapshot, cfg: Config) -> str:
     )
 
 
-def render_sync_failure(status: dict, cfg: Config, stale_week: int | None = None) -> str:
-    """A short note for a league whose sync did not succeed.
-
-    Silence reads as "nothing to report"; a league that could not be reached
-    has plenty to report, and the reason is what tells you how to fix it.
-    """
-    platform = str(status.get("platform") or cfg.profile).upper()
-    when = str(status.get("at") or "")[:16].replace("T", " ")
-    reason = str(status.get("error") or "no reason recorded")
-    if stale_week is not None:
-        lead = (f"Your {platform} league could not be synced for week "
-                f"{status.get('week')}, so the panel below is week {stale_week}.")
-    else:
-        lead = f"Your {platform} league could not be synced, so there is no team panel."
+def sync_banner(cfg: Config, snap: LeagueSnapshot) -> str:
+    synced = freshness.instant(snap.synced_at)
+    expiry = synced + freshness.MAX_AGE
+    kickoffs = (freshness.instant(p.kickoff) for p in snap.all_players())
+    next_start = min((k for k in kickoffs if k and k > synced), default=None)
     return (
-        '<h2>My team</h2>'
-        f'<div class="card"><div class="row"><div class="rank">!</div>'
-        f'<div><span class="name">{_e(platform)} sync failed</span></div></div>'
-        f'<div class="why">{_e(lead)} {_e(reason)}'
-        f'{(" Last attempt " + _e(when) + " UTC.") if when else ""}</div></div>'
+        f'<div class="league-sync" role="status" data-expires="{expiry.isoformat()}" '
+        f'data-next="{next_start.isoformat() if next_start else ""}">'
+        f'<strong>{_e(cfg.profile_label)} roster sync</strong> '
+        f'{freshness.eastern(synced)} &middot; expires {freshness.eastern(expiry)}'
+        f'{_refresh_link()}<div class="sync-note"></div></div>'
     )
+
+
+def paused_panel(cfg: Config, snap: LeagueSnapshot | None, status: dict | None, issue: str) -> dict:
+    """Leave public rankings available without giving any roster-dependent advice."""
+    last = (f"Last roster sync {freshness.eastern(snap.synced_at)} (week {snap.week})."
+            if snap else "No readable roster snapshot.")
+    attempt = freshness.eastern((status or {}).get("at"))
+    failed = status and status.get("ok") is False
+    title = "sync failed" if failed else "team advice paused"
+    detail = f" Last attempt {attempt}." if attempt != "unknown" else ""
+    banner = (
+        f'<div class="notice league-sync" role="alert"><strong>{_e(cfg.profile_label)} {title}</strong>'
+        f'<div>{_e(issue)} {_e(last + detail)}</div>'
+        '<div>Check your league directly before making moves. Lineups, waiver advice, trades and odds '
+        f'return after a successful refresh. Public rankings remain available.{_refresh_link()}</div></div>'
+    )
+    return {"_freshness": banner, "_blocked": True, "_issue": issue,
+            "_sync": snap.synced_at if snap and freshness.instant(snap.synced_at) else None}
 
 
 #: Breaking news shown open on the hub; the rest sit behind "more".

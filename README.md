@@ -244,13 +244,17 @@ the default.
 | Sunday 13:11-21:11 hourly | `refresh`, as inactives come out | no |
 | Thursday, Sunday, Monday 22:55 and 23:55 | `refresh`, right after night-game inactives (6:55 PM ET either side of the clock change) | no |
 
-GitHub starts scheduled runs when it has capacity, so they often land hours
-after the scheduled time; the "synced" time on each panel says exactly when the
-page was last built.
+GitHub starts scheduled runs when it has capacity. The header shows the page
+build time. Each league shows the roster sync time and expiry in Eastern time.
+Team recommendations pause after a failed sync, after six hours, or when the
+rosters, waiver pool, schedule, projections or game locks fail verification.
+Check the platform directly while advice is paused. General rankings remain
+available without ownership or lineup-specific win odds. An open page warns
+when a kickoff passes and removes expired advice with JavaScript enabled.
 
 A `refresh` re-syncs both leagues and rebuilds the page from the lines and props
-earlier runs bought, in a few minutes. On game days it reuses the trade and
-add/drop work from the last full build. You can run one yourself any time: each panel has a "refresh" link
+earlier runs bought. On game days it reprices pickups, skips the trade search
+and limits other team views to newly computed sections. Each panel has a refresh link
 that opens the workflow (*Run workflow*, job `refresh`). Other manual jobs:
 `both`, `update`, `publish`, and the probes `yahoo-probe`, `fantasypros-probe`,
 `sgo-probe`, `sleeper-probe`, `news-probe`, plus `dstk-blend`, `wind-fit` and

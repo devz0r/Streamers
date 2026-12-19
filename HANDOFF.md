@@ -1,5 +1,22 @@
 # HANDOFF: streamer
 
+## League freshness, 18 December 2026
+
+Check `results/{espn,yahoo}/advice_status.json` after each refresh. A successful
+deployment can contain a paused league. Compare the week, roster sync, enabled
+flag and view count with that league's sync_status.json. The last Yahoo attempt
+before this change failed because its saved session had expired. Renew the
+connection in Actions secrets and run weekly.yml with job refresh. Confirm
+the new Yahoo snapshot time, enabled advice and rebuilt views. Never copy
+session data into logs or the repository.
+
+The gates live in league/freshness.py, league/store.py and publish.py. Run
+`.venv/bin/python -m pytest -q tests/test_freshness.py tests/test_team_views.py`.
+Historical analysis reads saved snapshots directly. For a golden comparison
+check that both builds actually rendered the intended team panels. A paused
+league has no recommendations to compare. See “League freshness and recommendation safety”
+in DECISIONS.md.
+
 ## Playoff Hub, 18 December 2026
 
 Weekly lineup and streaming gains now use the verified knockout bracket,

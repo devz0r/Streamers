@@ -433,3 +433,10 @@ td.tr-c { white-space: nowrap; }
 .gl-now td { background: var(--hover, rgba(127,127,127,.12)); }
 .gl-table td, .gl-table th { white-space: normal; }
 .gl-table td.gl-line { min-width: 9em; }
+
+.league-sync { font-size: 13px; line-height: 1.55; margin: 12px 0; color: var(--muted); }
+.league-sync strong { color: var(--text); }
+.league-sync.notice { color: var(--text); }
+.league-sync.notice strong { color: var(--warn); }
+.other-team .owner-only { display: none; }
+.other-team .card.taken { opacity: 1; }
