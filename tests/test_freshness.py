@@ -175,6 +175,7 @@ def test_lost_fixture_is_not_a_bye():
 def test_publication_rechecks_each_league_and_clears_old_views(tmp_cfg, monkeypatch):
     from streamer import dstk_consensus
     from streamer.roster.page import sync_banner
+    from streamer.roster.injury_alerts import Notice
 
     monkeypatch.setattr(dstk_consensus, "update", lambda *a: None)
     panels, ranked = {}, {}
@@ -187,10 +188,15 @@ def test_publication_rechecks_each_league_and_clears_old_views(tmp_cfg, monkeypa
         panels[name] = {"hub": f"{name} moves", "lineup": "starters", "_sync": s.synced_at,
                         "_freshness": sync_banner(cfg, s),
                         "_views": {"2": {"tabs": {"hub": "moves"}, "name": "Rival"}}}
+        panels[name]["_injury_notices"] = [Notice("1", "decision", "Test decision", "Check",
+                                                   datetime.now(UTC) + timedelta(hours=1))]
         ranked[name] = ranks()
     assert publish.write_views(tmp_cfg.docs_dir, panels) == 2
     store.record_sync(tmp_cfg.for_profile("yahoo"), 5, False, "Yahoo session has expired. private")
     publish.publish_profiles(ranked, tmp_cfg, panels)
+    for suffix in ("xml", "ics"):
+        assert "Test decision" in (tmp_cfg.docs_dir / f"injuries-espn.{suffix}").read_text()
+        assert "Test decision" not in (tmp_cfg.docs_dir / f"injuries-yahoo.{suffix}").read_text()
     profiles = json.loads((tmp_cfg.docs_dir / "latest.json").read_text())["profiles"]
     assert profiles["espn"]["advice"]["enabled"] and profiles["espn"]["advice"]["team_views"] == 1
     assert not profiles["yahoo"]["advice"]["enabled"] and profiles["yahoo"]["advice"]["team_views"] == 0

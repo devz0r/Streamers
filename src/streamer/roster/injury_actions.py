@@ -38,6 +38,13 @@ def instructions(f, p, how):
     return escape(" ".join(steps))
 
 
+def early_option(f, roster, starters):
+    early = [p for p in roster if p.player_id not in starters and not p.locked and not p.in_ir_slot
+             and not p.is_out and not p.unsigned and p.week_value > 0 and kick(p)
+             and kick(p) <= f.deadline and lineup._eligible(p, f.slot)]
+    return max(early, key=lambda p: p.week_value, default=None)
+
+
 def actions(snapshot, opt):
     """Return urgent changes first, then contingency plans by next decision."""
     roster = snapshot.my_team.roster
@@ -63,10 +70,7 @@ def actions(snapshot, opt):
         x = f.starter
         if x.locked or not kick(x) or not f.deadline.tzinfo:
             continue
-        early = [p for p in roster if p.player_id not in starters and not p.locked and not p.in_ir_slot
-                 and not p.is_out and not p.unsigned and p.week_value > 0 and kick(p)
-                 and kick(p) <= f.deadline and lineup._eligible(p, f.slot)]
-        early = max(early, key=lambda p: p.week_value, default=None)
+        early = early_option(f, roster, starters)
         p = f.priced
         how = next((h for c, h in f.options if p and c.player_id == p.player_id), None)
         text = f"{escape(x.name)} · {x.play_probability:.0%} to play"

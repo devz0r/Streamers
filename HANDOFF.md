@@ -1,5 +1,13 @@
 # HANDOFF: streamer
 
+## Injury subscriptions, 19 December 2026
+
+[Design and checks](DECISIONS.md#opt-in-game-day-injury-notifications-19-december-2026).
+[Subscription URLs](README.md#game-day-injury-alerts). Primary team
+only. Existing refreshes publish RSS and calendar files, with active
+state under each results directory. Delivery and alarms depend on
+client subscription and polling. No delivery telemetry.
+
 ## Game-day injury actions, 19 December 2026
 
 [Tracking scope and grading](DECISIONS.md#game-day-injury-actions-19-december-2026).

@@ -805,6 +805,17 @@ def publish_profiles(
                             team_views=sum(bool(v.get("tabs")) for v in panel.get("_views", {}).values()))
         (bound.results_dir / "advice_status.json").write_text(
             json.dumps(advice[name], indent=2) + "\n", encoding="utf-8")
+    from .roster import injury_alerts
+
+    for name in injury_alerts.PROFILES:
+        if name not in ranked:
+            continue
+        bound = cfg.for_profile(name)
+        panel = (team_panels or {}).get(name)
+        items = panel.pop("_injury_notices", None) if isinstance(panel, dict) else None
+        if not advice.get(name, {}).get("enabled"):
+            items = None
+        injury_alerts.publish(bound, docs, ranked[name].season, week, items, datetime.now(UTC))
     html = render_page(ranked, cfg, team_panels, views=False)
 
     archive = docs / f"week_{week}.html"
@@ -1580,6 +1591,12 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
             log.warning("Injury action tracking unavailable (%s)", type(exc).__name__)
     panel = team_sections(snap, report, moves, cfg)
     if primary:
+        from .roster import injury_alerts
+
+        if log_waivers:
+            panel["_injury_notices"] = list(injury_alerts.notices(snap, report.optimisation))
+        panel["hub"] += injury_alerts.links(snap.profile)
+
         from .roster.page import unit_pwin
 
         try:

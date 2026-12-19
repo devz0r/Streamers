@@ -426,3 +426,27 @@ Play-by-play, schedules and closing lines from
 [nflverse](https://github.com/nflverse) via
 [`nflreadpy`](https://pypi.org/project/nflreadpy/). Live odds optionally from
 [The Odds API](https://the-odds-api.com/). MIT licensed. Not betting advice.
+
+### Game-day injury alerts
+
+Subscribe once per league. Use a reader with notifications enabled
+for RSS. Choose **Subscribe by URL** in a calendar app so reminders
+can update when the plan changes. Importing a file once leaves a
+stale copy. The Hub also has subscription links for the primary team.
+
+| League | Decisions and replacement changes | Calendar reminders |
+|---|---|---|
+| ESPN | [RSS](https://devz0r.github.io/Streamers/injuries-espn.xml) | [Calendar URL](https://devz0r.github.io/Streamers/injuries-espn.ics) |
+| Yahoo | [RSS](https://devz0r.github.io/Streamers/injuries-yahoo.xml) | [Calendar URL](https://devz0r.github.io/Streamers/injuries-yahoo.ics) |
+
+Each feed follows the site's managed team. Viewing another team
+doesn't change subscriptions. A watch is conditional. Verify the
+inactive list and all affected slot locks before acting. Calendars
+request an alert at expected inactive news and 30 minutes before a
+deadline. Some clients ignore alarms on subscribed calendars. Times
+in RSS are Eastern and calendar events use your device time zone.
+
+Updates follow successful page deployments. Refresh schedules,
+reader polling and calendar caching can delay or miss changes.
+Failed league syncs pause new advice. Previously delivered reminders
+can remain on your phone. No transactions are automated.

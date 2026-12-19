@@ -13935,3 +13935,34 @@ ungraded. Platform scoring differences, unrelated roster moves
 and the timing of score corrections limit attribution. These are
 estimates versus leaving inactive starters in place. No measured
 saved wins were available at implementation.
+
+## Opt-in game-day injury notifications, 19 December 2026
+
+Publish a separate RSS feed and subscribed calendar for the primary
+ESPN and Yahoo teams. Both follow the existing injury card, including
+the recommended bench, wire and FLEX steps. An earlier usable reserve
+gets a separate decision time. Each replacement deadline uses the
+earliest relevant kickoff. Exact locks and completed decisions are
+omitted on rebuild. Playoff byes, failed syncs and missing advice
+produce no actionable items. Alternate team views cannot create alerts.
+
+RSS uses a stable per-decision identifier until a material change,
+including entering the final hour on a refresh. A probability-only
+change does not resend the watch. Persist active state per profile in
+results under injury_notifications.json. Expired items disappear on
+refresh. Reappearing advice after a pause is a new decision. The
+calendar keeps stable event IDs across changes. It requests reminders
+at the estimated inactive check and 30 minutes before each deadline.
+Use existing page deployment and opt-in clients. No subscription
+database, external messages, credentials or workflow changes.
+
+These are public feeds of football decisions. No manager identity,
+league identifiers or browser sessions are included. Delivery depends
+on the refresh cadence and the subscriber's app. Neither reading an
+alert nor acting on it is inferred. The execution grader is unchanged.
+Tests cover simulated alerts, publication suppression after a failed
+sync, escaping, exact deadlines, changes and deduplication.
+
+```bash
+.venv/bin/python -m pytest -q tests/test_injury_alerts.py tests/test_injury_actions.py tests/test_freshness.py
+```
