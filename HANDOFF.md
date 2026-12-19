@@ -1,5 +1,18 @@
 # HANDOFF: streamer
 
+## Measured pickup replay, 19 December 2026
+
+[Full results](DECISIONS.md#rival-pickup-volume-and-championship-replication-19-december-2026).
+Across 192 new paired drafts the title engine won 17–19 on ESPN and
+33–24 on Yahoo against a three-request rule. Neither passed. No live
+change. Eight weeks per league support a pickup-volume scenario. Only five
+ESPN executions matched, with none confirmed on Yahoo and no eligible
+pre-clear forecasts. Simulated volume fell short in both formats.
+Run `.venv/bin/python scripts/score_pickup_replay.py reports/pickup_replay.csv reports/pickup_history.csv`.
+Next investigate missed ESPN upgrades versus gains on the same seeds.
+The CSV stores season totals. Replay with decision tracing to examine
+claim choices. Continue collecting timely forecasts and execution history.
+
 ## Rival waiver competition, 19 December 2026
 
 See [the matched replay](DECISIONS.md#multiple-competing-waiver-requests-19-december-2026)

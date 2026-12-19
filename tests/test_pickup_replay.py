@@ -83,3 +83,14 @@ def test_paired_decision_requires_repeatable_gains():
     assert decision(d)[2]
     d.iloc[[50, 74]] = -1
     assert not decision(d)[2]
+
+
+def test_committed_panel_is_complete_and_reproduces_tables(capsys):
+    from score_pickup_replay import report, validate
+    panel = pd.read_csv(ROOT / "reports/pickup_replay.csv")
+    report(panel, pd.read_csv(ROOT / "reports/pickup_history.csv"))
+    assert capsys.readouterr().out in (ROOT / "DECISIONS.md").read_text()
+    with pytest.raises(ValueError, match="paired"):
+        validate(panel.iloc[1:])
+    with pytest.raises(ValueError, match="Inconsistent"):
+        validate(panel.assign(rival_wins=panel.desired + 1))

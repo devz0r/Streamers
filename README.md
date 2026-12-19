@@ -86,8 +86,9 @@ uses identical drafts and historical NFL scores to compare five management
 strategies through the championship in both formats. It includes
 [paired results](reports/championship_replay.csv), reproduction commands and
 checks on waiver volume and [multiple rival requests](DECISIONS.md#multiple-competing-waiver-requests-19-december-2026).
-These synthetic leagues cannot establish
-the size of a live championship advantage.
+A [192-draft replication](DECISIONS.md#rival-pickup-volume-and-championship-replication-19-december-2026)
+using observed weekly pickup volumes found mixed results by league.
+These synthetic leagues cannot establish the size of a live championship advantage.
 
 **Trades** are priced in title odds for you and judged for the other side the
 way the market values players. **Waiver** drops are tried cheapest to your title

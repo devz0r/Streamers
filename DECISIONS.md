@@ -11852,3 +11852,136 @@ positive net after omitting any year and a two-sided exact paired sign
 test below .025 per format (two comparisons). Report all seasons, title
 flips, playoffs, regular wins and points. Drafts share NFL outcomes, so
 even a pass establishes only simulation evidence. No live change.
+
+### What the transaction archive supports
+
+Protocol `cce1d04f`, implementation `7c222557`. The
+[weekly aggregate file](reports/pickup_history.csv) stores sorted counts
+with no manager linkage. Rival slots were present in every Wednesday
+snapshot. In the table below, active means at least one pickup and repeat
+means two or more. Counts use the union of observed rival holdings and
+matching executed waiver adds from the pre-clear pool.
+
+|League|Weeks|Rival team-weeks|Player-weeks|Missing listings|Pickups|Active|Repeat|Matched waiver executions|Eligible forecasts|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|ESPN|8|72|2400|0|39|26|8|5|0|
+|Yahoo|8|104|800|3|27|20|6|0|0|
+
+The last pre-clear sync before 2 am Wednesday ET defines the pool. The
+first Wednesday sync from 4 am to before 5 pm ET defines holdings. None
+of those morning snapshots had a successful execution feed read at sync.
+Subsequent ESPN history confirmed five Week 15 pickups, all already in
+the holdings. The sixth recorded rival waiver add was on Friday. Yahoo
+had no execution history. ESPN's 641 forecast rows were too late for
+these windows and Yahoo had none. No forecast accuracy score is available.
+
+These counts describe visible pickups from a capped listing. An empty week
+means no pickups observed in that pool. Missing listings remain unknown.
+The sample mixes waiver and free adds, all positions and potential coverage
+needs. The replay assigns that volume to optional skill upgrades after
+coverage, which can overstate pressure. Conversely omitted players,
+eliminated teams and unfilled requests can lower simulated volume. Weekly
+resampling preserves bursts but discards persistent manager tendencies.
+The conditional alternatives are assumptions. Rival request counts include
+unused backups and contested counts include listed alternatives. Use
+realized wins for the pickup comparison.
+
+### Reproduction
+
+From a checkout with [the paired panel](reports/pickup_replay.csv), the
+first command reproduces all scores offline. The second regenerates the
+volume input given the league archives at `18e8763c`.
+
+```bash
+.venv/bin/python scripts/score_pickup_replay.py reports/pickup_replay.csv reports/pickup_history.csv
+.venv/bin/python scripts/pickup_history.py /tmp/pickup-history.csv
+.venv/bin/python -m pytest -q tests/test_pickup_replay.py tests/test_rival_queues.py tests/test_championship_replay.py
+```
+
+For the full simulation, use the same Python 3.11 public inputs and
+coverage audit as “Championship strategy replay”. Use a new output
+directory unless resuming the identical code, settings and files.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in units espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/grade_championship.py "$work" --coverage
+.venv/bin/python scripts/grade_pickup_replay.py "$work" reports/pickup_history.csv "$work/pairs"
+.venv/bin/python scripts/score_pickup_replay.py "$work/pairs" reports/pickup_history.csv --save "$work/results.csv"
+```
+
+### Matched draft results
+
+E denotes the engine, V the three-request rule. Gains and losses count
+drafts won by only one of the policies. Wins and points are regular-season
+means. Paired tests use discordant titles only, with ties omitted. The
+combined totals are descriptive. The previous historical input limitations
+apply, including closing lines, weekly status timing and the cancelled game
+treated as a bye. Earlier draft panels use other rival rules and seeds and
+are excluded from the tests.
+
+|Format|Year|Drafts|Titles E/V|Gains/losses|Net|Playoffs E/V|Wins E/V|Points E/V|
+|---|---|---:|---|---|---:|---|---|---|
+|espn|2022|24|6/5|4/3|+1|19/18|7.96/7.67|1738.2/1721.3|
+|espn|2023|24|1/4|1/4|-3|17/18|7.71/7.92|1726.3/1775.9|
+|espn|2024|24|7/4|5/2|+3|18/15|7.92/8.04|1757.9/1744.0|
+|espn|2025|24|3/6|2/5|-3|17/17|7.29/7.29|1731.4/1711.6|
+|espn|all|96|17/19|12/14|-2|71/68|7.72/7.73|1738.4/1738.2|
+|yahoo|2022|24|10/5|9/4|+5|21/20|10.00/9.29|1902.0/1850.9|
+|yahoo|2023|24|7/6|3/2|+1|19/17|8.69/8.44|1882.6/1858.1|
+|yahoo|2024|24|7/7|3/3|+0|20/20|8.29/8.38|1820.5/1811.5|
+|yahoo|2025|24|9/6|5/2|+3|19/19|8.88/8.60|1858.6/1833.9|
+|yahoo|all|96|33/24|20/11|+9|79/76|8.96/8.68|1865.9/1838.6|
+|both|2022|48|16/10|13/7|+6|40/38|8.98/8.48|1820.1/1786.1|
+|both|2023|48|8/10|4/6|-2|36/35|8.20/8.18|1804.4/1817.0|
+|both|2024|48|14/11|8/5|+3|38/35|8.10/8.21|1789.2/1777.8|
+|both|2025|48|12/12|7/7|+0|36/36|8.08/7.95|1795.0/1772.8|
+|both|all|192|50/43|32/25|+7|150/144|8.34/8.20|1802.2/1788.4|
+
+|Format|Net omitting 2022 / 23 / 24 / 25|Paired p|Decision|
+|---|---|---:|---|
+|espn|-3 / +1 / -5 / +1|0.84502|defer|
+|yahoo|+4 / +8 / +9 / +6|0.14961|defer|
+
+|Format|Source|Team-weeks|Pickups|Per week|Any|Two or more|
+|---|---|---:|---:|---:|---:|---:|
+|espn|observed|72|39|0.542|36.1%|11.1%|
+|espn|engine target|12227|6605|0.540|36.0%|10.9%|
+|espn|engine realized|12227|5666|0.463|33.9%|8.6%|
+|espn|volume target|12243|6617|0.540|36.0%|10.9%|
+|espn|volume realized|12243|5580|0.456|33.7%|8.4%|
+|yahoo|observed|104|27|0.260|19.2%|5.8%|
+|yahoo|engine target|17183|4609|0.268|19.7%|6.0%|
+|yahoo|engine realized|17183|3894|0.227|18.1%|4.1%|
+|yahoo|volume target|17208|4616|0.268|19.8%|6.0%|
+|yahoo|volume realized|17208|3869|0.225|18.0%|4.1%|
+
+|Format|Policy|Filed|Won|Lost|Invalid|Won share|
+|---|---|---:|---:|---:|---:|---:|
+|espn|engine|1483|893|590|0|60.2%|
+|espn|volume|3222|1646|1546|30|51.1%|
+|yahoo|engine|1807|1316|491|0|72.8%|
+|yahoo|volume|3158|2081|1024|53|65.9%|
+
+### Decision
+
+Defer both formats. The engine won 50/192 versus 43/192 and reached the
+playoffs 150 versus 144 times. ESPN lost two net titles, slipped in two
+years and was essentially flat on points. Yahoo gained nine, finished
+level or ahead in all four years and stayed positive on every year
+omission. Its 20 gains versus 11 losses still fell short of the paired
+evidence threshold. These results do not establish a live championship
+advantage or justify changing the live policy.
+
+Rivals achieved 84–86% of sampled pickup targets after competition and
+roster restrictions. Against the engine, ESPN rivals averaged 0.463
+pickups per team-week versus 0.542 observed and Yahoo 0.227 versus 0.260.
+Both also fell short on multiple pickups. The engine won a higher share
+of its requests but made fewer successful adds. A selective policy can
+raise hit rate without improving title outcomes. Prioritize investigating
+ESPN's missed upgrades on the paired loss paths, retaining all winning
+paths as controls. Use fresh data for any subsequent adoption decision.
