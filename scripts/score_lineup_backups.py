@@ -11,13 +11,13 @@ from score_pickup_replay import decision
 ARMS = ("engine", "backups", "screen")
 
 
-def validate(d):
+def validate(d, drafts=FRESH):
     if set(d.arm) != set(ARMS):
         raise ValueError("Unexpected policy")
     for arm in ARMS[1:]:
         pair = d[d.arm.isin(["engine", arm])].copy()
         pair.loc[pair.arm == arm, "arm"] = "backups"
-        validate_pairs(pair, drafts=FRESH)
+        validate_pairs(pair, drafts=drafts)
     counts = d[[*COUNTS, "ever_started", "starts", "paired"]]
     s = d[d.arm == "screen"]
     if ((counts < 0).any().any() or (counts % 1 != 0).any().any()

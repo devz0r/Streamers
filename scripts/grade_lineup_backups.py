@@ -56,7 +56,9 @@ def premium(rank, size, week):
 
 
 class Screen:
-    def __init__(self, data):
+    def __init__(self, data, *, require_gain=True, charge_priority=True):
+        self.require_gain = require_gain
+        self.charge_priority = charge_priority
         self.cfg = data.cfg
         self.byes = {team: set(weeks) for team, weeks in data.bye.items()}
         if data.year == 2022:
@@ -70,6 +72,7 @@ class Screen:
             return {}
         bye = (snap.week == 15 and snap.my_team.team_id in cr.playoff_state(snap, self.cfg).bye_ids)
         price = premium(snap.my_team.waiver_rank, len(snap.teams), snap.week)
+        floor = lr.UPGRADE if self.require_gain else 0.
         result = {}
         for target, choices in candidates.items():
             accepted = []
@@ -78,15 +81,31 @@ class Screen:
                 edge = gain(snap, add, cut, self.byes, bye)
                 if edge is None:
                     self.counts["rejected_depth"] += 1
-                elif edge < lr.UPGRADE:
+                elif self.require_gain and edge < floor:
                     self.counts["rejected_gain"] += 1
-                elif edge < lr.UPGRADE + price:
+                elif self.charge_priority and price > 0 and edge < floor + price:
                     self.counts["rejected_priority"] += 1
                 else:
                     accepted.append((edge, (add, cut)))
             if accepted:
                 result[target] = [pair for _, pair in sorted(accepted, key=lambda x: -x[0])]
         return result
+
+
+def path(data, first, seed, mine, history, arm, policy):
+    audit = Trace(data.points)
+    row = season(data, first, seed, mine, None, "engine", history, backup_policy=policy, audit=audit)
+    if policy is None:
+        row.update(dict.fromkeys(BACKUP_FIELDS, 0))
+    stints = [s for s in audit.stints if s["depth"]]
+    if len(stints) != row["rescued"]:
+        raise ValueError("Unmatched backup acquisitions")
+    starts = [start for s in stints for start in s["starts"]]
+    paired = [points - alt for _, points, _, alt in starts if alt is not None]
+    row.update(arm=arm, ever_started=sum(bool(s["starts"]) for s in stints),
+               starts=len(starts), paired=len(paired), points_over_bench=round(sum(paired), 6))
+    row.update({k: policy.counts[k] if isinstance(policy, Screen) else 0 for k in COUNTS})
+    return row, audit
 
 
 def run(job):
@@ -100,18 +119,7 @@ def run(job):
             first = cr.initial(data.rows[1], lr.ESPN, seed, mine)
             rows = []
             for arm, policy in [("engine", None), ("backups", backups), ("screen", Screen(data))]:
-                audit = Trace(data.points)
-                row = season(data, first, seed, mine, None, "engine", history, backup_policy=policy, audit=audit)
-                if policy is None:
-                    row.update(dict.fromkeys(BACKUP_FIELDS, 0))
-                stints = [s for s in audit.stints if s["depth"]]
-                if len(stints) != row["rescued"]:
-                    raise ValueError("Unmatched backup acquisitions")
-                starts = [start for s in stints for start in s["starts"]]
-                paired = [points - alt for _, points, _, alt in starts if alt is not None]
-                row.update(arm=arm, ever_started=sum(bool(s["starts"]) for s in stints),
-                           starts=len(starts), paired=len(paired), points_over_bench=round(sum(paired), 6))
-                row.update({k: policy.counts[k] if arm == "screen" else 0 for k in COUNTS})
+                row, _ = path(data, first, seed, mine, history, arm, policy)
                 rows.append(row)
                 print(seed, arm, flush=True)
             pd.DataFrame(rows).drop(columns="limit").to_csv(dest / f"{seed}.csv", index=False)
