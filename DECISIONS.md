@@ -13608,3 +13608,123 @@ display, compare the original gap to the fresh estimate by absolute
 error against the audit sample and report how often a two-SE interval
 spans zero. An interval addresses simulation noise only. Do not infer
 user behavior or model accuracy from simulated draws.
+
+### Reproduction and interpretation
+
+[Anonymous decisions](reports/lineup_verification.csv.gz) include
+both budgets. [Matchup scores](reports/verification_scores.csv) show
+both baselines, season-week clustered errors on total win differences,
+wins gained and lost, and points deltas. Main excludes unknown player
+outcomes and zero counts them as zero for sensitivity. Both skip
+incomplete starting lineups. Favorites start at a points-lineup
+probability of 50%. [Simulation diagnostics](reports/verification_uncertainty.csv)
+use all decisions with different starters regardless of subsequent
+score availability. Diagnostic edges and errors are in probability
+units. Empty groups have no estimates.
+
+[Display examples](reports/verification_examples.md) reproduce the
+page's whole-percent formatting for both starter sets and show what
+a separate check could communicate. They use reconstructed forecasts.
+The original numbers are selected on the confirmation draws, so
+their apparent gap can reflect which finalist got lucky. The fresh
+comparison holds both finalists fixed, uses one shared opponent score
+per draw, credits half a win for ties, and applies each profile's
+calibration. Estimate paired standard error by differentiating the
+calibration curve at each win rate and taking the sample SD of the
+difference of the weighted win indicators divided by the square root
+of draws. The audit sample has its own sampling error. The consistency
+count compares the two estimates within two combined standard errors.
+Intervals near zero and one can be unreliable.
+
+This replay does not simulate all live features. Both alternatives
+have the same unit assignments and opponent starters. There are no
+in-progress games, opponent bench moves or emergency waiver adds.
+The independent samples include modeled bench replacements if
+eligible. Real scores grade fixed starters. A projection difference
+within 0.000001 points counts as a tie. The original 20,000-draw
+reselection and raw fixed-starter check from the prior replay remain
+in the panel for comparison. Neither participates in the gate.
+Budgets overlap and share the same verification streams for the
+same decision. Do not add their samples together.
+
+Run offline from the repository root.
+
+```bash
+.venv/bin/python scripts/score_lineup_verification.py reports/lineup_verification.csv.gz --save /tmp/lineup-check
+.venv/bin/python -m pytest -q tests/test_lineup_verification.py tests/test_lineup_choices.py
+```
+
+To rebuild from the public inputs described in the previous section,
+use the same championship caches generated locally.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONHASHSEED=0 STREAMER_CREDIT_FREE=1
+work=$(mktemp -d)
+for part in espn yahoo units
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/verify_lineup_choices.py "$work" "$work/verify"
+.venv/bin/python scripts/score_lineup_verification.py "$work/verify/lineup_verification.csv.gz" --save "$work/check"
+```
+
+### Results and decision
+
+Reject the verification rule for live recommendations. It removed
+most departures from the points lineup but produced no extra wins
+against the current optimizer at either budget. With light draws
+it lost three games that the current optimizer won. The small number
+of flips also prevents a strong conclusion that the current rule is
+better. Leave the lineup, odds, rankings and page unchanged.
+
+| Draws | Profile | Scored | Changed | Kept | Points wins | Current wins | Verified wins | Points vs current |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 20,000 | ESPN | 1,052 | 6 | 3 | 526 | 527 | 527 | −1.80 |
+| 20,000 | Yahoo | 1,422 | 4 | 1 | 711 | 711 | 711 | +6.94 |
+| 5,000 | ESPN | 2,104 | 12 | 4 | 1,052 | 1,054 | 1,052 | +8.52 |
+| 5,000 | Yahoo | 2,854 | 8 | 4 | 1,427 | 1,428 | 1,427 | −44.88 |
+
+Of 2,688 full-budget team-weeks, 10 were short and 204 had
+unresolved scores. Of 5,376 light team-weeks, 18 were short and 400
+had unresolved scores. Zero sensitivity gave the same win deltas.
+In the full run all four retained changes tied on projected points.
+Only the 2023 ESPN favorite picked up a win versus points, also won
+by the incumbent. In the light run the verification rule cost ESPN a
+win in 2022 and another in 2024 (one favorite, one underdog, pooled
+SE 1.40 wins). Yahoo lost one underdog win in 2024 (SE 1.00).
+Other seasons were unchanged. A zero observed SE with no flips is
+uninformative. See the linked tables for all strata.
+
+### How much confidence to show
+
+The separate estimate tracked the simulator's own advantage more
+closely in all four comparisons. Below, errors are mean absolute
+differences from the 80,000-draw audit in **percentage points**.
+Visible means rounding showed a higher win percentage for the
+optimized lineup. Unclear counts visible cases where the fresh
+interval included zero. Simulation checks include a light Yahoo
+disagreement with incomplete real scores.
+
+| Draws | Profile | Different | Repeated | Original error | Fresh error | Visible | Unclear |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 20,000 | ESPN | 6 | 2 | 0.224 | 0.087 | 2 | 2 |
+| 20,000 | Yahoo | 4 | 1 | 0.372 | 0.086 | 1 | 1 |
+| 5,000 | ESPN | 12 | 2 | 0.893 | 0.215 | 9 | 5 |
+| 5,000 | Yahoo | 9 | 1 | 0.729 | 0.279 | 8 | 4 |
+
+No change that sacrificed projected points was selected again in
+the independent optimization. Of six such changes at full budget,
+none passed the fresh rule. Of 16 at light budget, three passed.
+None of the audit point estimates reached a half percentage point.
+No disagreements had simulated injury replacements. Nine of ten
+full and twelve of 21 light intervals included zero. Even some
+apparently decisive fresh estimates reversed sign on audit.
+For example a light Yahoo comparison showing 47% versus 48%
+rechecked at +0.56 points but audited at −0.04.
+
+The examples support testing a plain “too close to call” cue where
+the apparent gap is within simulation noise. They cannot establish
+how managers will respond. An interval around the selected gap from
+the original draws would ignore selection. A separate estimate still
+has uncertainty, and the audit measures model agreement only.
+Do not claim improved real-world win odds from these diagnostics.

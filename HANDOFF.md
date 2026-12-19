@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Independent lineup verification, 19 December 2026
+
+[Decision, tables and commands](DECISIONS.md#independent-lineup-verification-19-december-2026).
+Fresh paired estimates better matched an 80,000-draw check. Requiring
+verification gained no wins at full budget and lost three at light
+budget. Keep the live optimizer and page unchanged. Review the
+[display examples](reports/verification_examples.md) before testing
+how a “too close to call” cue affects manager choices. A simulation
+interval cannot establish real matchup accuracy. No changed lineups
+had contingency swaps, which remain a separate question.
+
 ## Weekly lineup decision replay, 19 December 2026
 
 [Protocol, results and reproduction](DECISIONS.md#does-optimizing-weekly-win-probability-win-more-games-19-december-2026).
