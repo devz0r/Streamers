@@ -13295,3 +13295,26 @@ log checkpoint, including eligible free agents. Grade from Week 16 of
 against the frozen 2022–25 residual offsets, with the same shrinkage,
 bands, eligibility and scoring. Keep missing feeds pending. No eligible
 frozen rows at this cutoff. No changes to rankings or recommendations.
+
+## Same-game player correlations, 19 December 2026
+
+### Protocol before scoring
+
+Use the 2022–25 weekly skill audit population, adding walk-forward
+team defenses. Pair all distinct eligible players in each game within
+each profile. Exclude unknown outcomes from grading only. Check QB
+stacks, same-team receivers, opponents and defenses by position pair
+and closing total bands below 42, 42 to under 48, and 48+. Separately
+check archived 2026 skill players from the same pregame editor draws.
+No tuning on those outcomes.
+
+Compare lineup draws with independent columns and a fixed 50% mixture
+of the two at game level. Keep player distributions fixed. Primary
+score is mean CRPS across pair sums and differences, equal weight per
+pair. Report both components, seasons and profiles. Check predicted
+score correlations against correlations of standardized forecast errors.
+Compare the futures game factor to the lineup factor on the same
+roles. Require lower pooled loss and at most one worse season in each
+profile versus both alternatives for a new mixture. Replay overlaps the
+fit of the base correlation table. Require independent evidence and a
+decision test before altering production.
