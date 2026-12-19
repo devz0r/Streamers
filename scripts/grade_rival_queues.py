@@ -35,7 +35,35 @@ def rival_queue(snap, team, noise, limit):
     return queue
 
 
-def clear(state, pool, queues, mine):
+def alternatives(snap, team, noise, budget):
+    """Reserve primary targets first, then attach two fallback choices per cut."""
+    if not budget:
+        return []
+    primary = rival_queue(snap, team, noise, budget)
+    used = {p.player_id for p, _ in primary}
+    ranked = sorted(snap.free_agents, key=lambda p: -lr._value(p) * noise[p.player_id])
+    queue = []
+    for add, cut in primary:
+        queue.append((add, cut))
+        backups = 0
+        for p in ranked:
+            if (p.player_id not in used and not p.is_long_term_out and p.position == add.position
+                    and lr._value(p) >= lr._value(cut) + lr.UPGRADE):
+                queue.append((p, cut))
+                used.add(p.player_id)
+                backups += 1
+                if backups == 2:
+                    break
+    return queue
+
+
+def sample_week(history, key, mine):
+    rng = np.random.default_rng([key, 1000])
+    sizes = rng.permutation(history[rng.integers(len(history))])
+    return dict(zip((i for i in range(len(sizes) + 1) if i != mine), sizes))
+
+
+def clear(state, pool, queues, mine, *, conditional=False):
     """Process one successful request per turn, skipping failed requests in place."""
     counts = Counter(p.player_id for q in queues.values() for p, _ in q)
     stats = state.stats
@@ -60,14 +88,17 @@ def clear(state, pool, queues, mine):
             state.order.remove(i)
             state.order.append(i)
             wins[i] += 1
+            if conditional and i != mine:
+                pending[i] = [(p, c) for p, c in pending[i] if c.player_id != cut.player_id]
         elif i == mine:
             stats["illegal"] += 1
     stats["won"] += wins[mine]
     stats["rival_wins"] += sum(wins.values()) - wins[mine]
+    stats["rival_active"] += sum(i != mine and n > 0 for i, n in wins.items())
     stats["rival_repeat"] += sum(n > 1 for i, n in wins.items() if i != mine)
 
 
-def season(data, first, seed, mine, limit, arm):
+def season(data, first, seed, mine, limit, arm, history=None):
     state = deepcopy(first)
     stats = state.stats
     for w in WEEKS:
@@ -80,6 +111,7 @@ def season(data, first, seed, mine, limit, arm):
             pool = {p.player_id: p for p in snap.free_agents}
             cr.coverage(snap, [i for i in state.order if i in active], pool)
             queues = {}
+            budgets = sample_week(history, key, mine) if history is not None else {}
             # Draw over the whole player list before subsetting to the current wire.
             ids = sorted(p.player_id for p in data.rows[w])
             for i in sorted(active):
@@ -89,16 +121,24 @@ def season(data, first, seed, mine, limit, arm):
                 else:
                     rng = np.random.default_rng([key, i])
                     noise = dict(zip(ids, rng.lognormal(-.5 * .15**2, .15, len(ids))))
-                    queues[i] = rival_queue(snap, state.teams[i], noise, limit)
-            clear(state, pool, queues, mine)
+                    if history is None:
+                        queues[i] = rival_queue(snap, state.teams[i], noise, limit)
+                    else:
+                        k = int(budgets[i])
+                        stats["desired"] += k
+                        stats["participating"] += int(k > 0)
+                        stats["multiple"] += int(k > 1)
+                        queues[i] = alternatives(snap, state.teams[i], noise, k)
+            clear(state, pool, queues, mine, conditional=history is not None)
         cr.check(state)
         sides = cr.starters(snap, pairs, active, data.units[w], mine, True, key, stats)
         cr.settle(state, w, pairs, sides, data.points, mine)
     team = state.teams[mine]
     if team.wins + team.losses + team.ties != 14 or len(state.results) != 5:
         raise ValueError("Unfinished draft")
+    extra = () if history is None else ("desired", "participating", "multiple", "rival_active")
     return dict(profile=data.cfg.profile, season=data.year, seed=seed, seat=mine, limit=limit, arm=arm,
-                wins=team.wins + team.ties / 2, points=team.points_for, **{k: stats[k] for k in FIELDS})
+                wins=team.wins + team.ties / 2, points=team.points_for, **{k: stats[k] for k in FIELDS + extra})
 
 
 def run(job):
