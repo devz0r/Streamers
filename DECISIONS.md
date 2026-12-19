@@ -13433,3 +13433,11 @@ gain beyond two clustered standard errors and at most one worse season
 per profile to claim an advantage. This is a fixed-starter comparison.
 Do not assume managers execute contingency swaps. Keep separate any
 actual archived preset checks.
+
+### Supplemental check after the historical screen
+
+Only 10 of 47 fully scored changes repeated at 20,000 draws. Run
+the full 20,000-draw budget from scratch on the first two offsets
+1301 and 1302 in every profile-season, including all agreements,
+with the original seed. Keep every other rule and the separate
+20,000-draw recheck. This nested diagnostic is exploratory.
