@@ -18,6 +18,7 @@ from ..config import Config
 from ..league import freshness
 from ..league.model import LeagueSnapshot, short_status
 from .matchup import MatchupReport
+from . import injury_actions
 from .title_moves import move_text
 from .trades import deadline_text
 from .waiver_plans import paired_drop
@@ -60,9 +61,7 @@ def _fallback_card(opt) -> str:
         head = (f"<p class='sub'><b>{_e(f.starter.name)}</b> ({_e(f.slot)}, "
                 f"{f.starter.play_probability:.0%} to play): inactives about {day}{when.strftime('%-I:%M %p')} ET.")
         if not f.options:
-            out.append(head + " Nobody could take his slot then: his game is the last of yours and you "
-                       "will have no open roster spot or IR slot -- a free agent would need a drop, and "
-                       "players whose games have begun cannot be dropped.</p>")
+            out.append(head + " No eligible backup found for that window. Check your bench and available free agents.</p>")
             continue
         rows = []
         for c, how in f.options:
@@ -76,9 +75,7 @@ def _fallback_card(opt) -> str:
                 step += f"; move {move[0].name} to {f.slot} and start {c.name} at {move[1]}"
             rows.append(f"<li>{_e(c.name)} ({_e(c.position)}, {_e(c.team or '--')}) "
                         f"{c.week_value:.1f} -- {_e(step)}{mark}</li>")
-        tail = ("" if any(h != HOW_BENCH for _c, h in f.options) else
-                " (no free agent counted: you will have no open roster spot or IR slot then)")
-        out.append(head + tail + f"</p><ul class='sub'>{''.join(rows)}</ul>")
+        out.append(head + f"</p><ul class='sub'>{''.join(rows)}</ul>")
     out.append("<p class='sub'>A free agent must be a free agent then, not on waivers; check before relying "
                "on one. The page refreshes about 6:55 PM ET before Thursday, Sunday and Monday night games, "
                "after their inactives.</p>")
@@ -208,7 +205,8 @@ def team_sections(
         matchup = '<div class="card"><b>Playoff bye</b> &middot; No lineup needed this week.</div>'
     if getattr(snapshot, "_playoff_warning", ""):
         head += f'<p class="card">Title odds unavailable. {_e(snapshot._playoff_warning)}</p>'
-    out["hub"] = head + _hub(report, uid, cfg) + matchup + _news(snapshot)
+    alerts = "" if _playoff_bye(snapshot) else injury_actions.card(snapshot, opt, tab_link(uid, "lineup", "Review lineup"))
+    out["hub"] = head + alerts + _hub(report, uid, cfg) + matchup + _news(snapshot)
     out["kpis"] = kpi_tiles(snapshot, report)
 
     # -- lineup ------------------------------------------------------------
@@ -376,6 +374,7 @@ def _lineup_core(snapshot: LeagueSnapshot, report: MatchupReport, has_vegas: boo
         )
     vegas_head = "<th>Vegas</th>" if has_vegas else ""
     lineup = [
+        "" if _playoff_bye(snapshot) else injury_actions.card(snapshot, opt),
         '<p class="sub">Playoff bye. No lineup needed this week.</p>' if _playoff_bye(snapshot) else
         f'<p class="sub">vs {_e(report.opponent_name or "?")}: P(win) <b>{_pct(report.win_probability)}</b>'
         f"{_e(gain)}</p>",
@@ -397,7 +396,8 @@ def _lineup_core(snapshot: LeagueSnapshot, report: MatchupReport, has_vegas: boo
     else:
         lineup.append('<p class="sub">Your set lineup is already the recommended one.</p>')
     lineup.append(_bench(snapshot, opt, has_vegas))
-    lineup.append(_fallback_card(opt))
+    if not _playoff_bye(snapshot):
+        lineup.append(_fallback_card(opt))
     lineup.append(
         '<p class="sub">Range is the middle 70% of simulated outcomes (15th to 85th '
         "percentile), with teammates and opponents correlated as they are on the field.</p>")

@@ -52,7 +52,22 @@
   }
 
   // A page can outlive its roster, even on a phone restored from the back cache.
+  function injuryClocks() {
+    $$(".inj-clock").forEach(function (el) {
+      var minutes = Math.ceil((Number(el.dataset.lock) * 1000 - Date.now()) / 60000);
+      $("b", el).textContent = minutes <= 0 ? " · Locked — check your league" :
+        minutes <= 60 ? " · " + minutes + " min left" : "";
+      el.classList.toggle("urgent", minutes <= 60);
+      if (minutes <= 0 && !el.classList.contains("early-lock")) {
+        var item = el.closest(".inj-item");
+        $("strong", item).textContent = "Window closed";
+        item.classList.add("closed");
+      }
+    });
+  }
+
   function checkSync() {
+    injuryClocks();
     $$(".league-sync[data-expires]").forEach(function (bar) {
       var root = bar.closest(".profile-panel"), note = $(".sync-note", bar);
       if (Date.now() < Date.parse(bar.dataset.expires)) {
@@ -228,6 +243,7 @@
       $(".view-bar", p).insertAdjacentElement("afterend", b);
     }
     fold();
+    injuryClocks();
     apply(lg);
   }
   $$("select.team-pick").forEach(function (sel) {

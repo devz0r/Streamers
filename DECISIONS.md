@@ -13897,3 +13897,41 @@ difference in wins clustered by NFL season-week.
   time, actual inactive news time, starter and backup locks, and
   whether the manager acted. These scenarios cannot measure alert
   delivery or user execution. No evidence here estimates title gains.
+
+## Game-day injury actions, 19 December 2026
+
+The Hub and Lineup now put the next injury decision ahead of the
+full lineup. The clock uses scheduled kickoff in ET. Inactive news
+is expected approximately 90 minutes earlier. An earlier bench
+alternative can lock before then. A replacement or FLEX mover must
+still be unlocked at the expected announcement, including at an
+exact tie. A watch is conditional. Act now reflects a change from
+the current starters. Team refreshes rerun the existing optimizer
+and update instructions from newly available statuses. An open
+page updates countdowns only. Reload for new data. No automated
+transactions, notifications or new probabilities.
+
+Live primary builds record the latest pre-lock plan for each mapped
+NFL starter in the user's set lineup in results per profile under
+injury_actions.json. Freeze against both player and schedule locks.
+Record the first out sighting if observed with an actionable
+replacement. Observe the latest synced roster after both scheduled
+kickoffs. A match requires the backup starting and the original
+starter present but benched. Missing or dropped players can leave
+an action unresolved. A match does not prove that the manager saw
+or followed the advice. Unmapped, no-cover and alternate-team views
+are outside the tracked sample.
+
+Run `.venv/bin/python scripts/grade_injury_actions.py` after weekly
+stats, snaps, roster listings and next-week snapshots arrive. A
+conditional saved win requires a matched substitution, verified
+weekly inactive with no participation, scored backup and a winning
+margin strictly smaller than the sum of unique such replacements'
+scores. Hold all other results fixed. Count each matchup once.
+Regular-season margins use consecutive points-for totals and record
+changes. Single-week playoffs require the recorded winner and
+available matchup scores. Incomplete or unsupported results remain
+ungraded. Platform scoring differences, unrelated roster moves
+and the timing of score corrections limit attribution. These are
+estimates versus leaving inactive starters in place. No measured
+saved wins were available at implementation.

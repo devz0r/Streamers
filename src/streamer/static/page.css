@@ -440,3 +440,11 @@ td.tr-c { white-space: nowrap; }
 .league-sync.notice strong { color: var(--warn); }
 .other-team .owner-only { display: none; }
 .other-team .card.taken { opacity: 1; }
+
+.injury-actions { border-left: 4px solid var(--warn); overflow-wrap: anywhere; }
+.injury-actions h3 { margin-top: 0; }
+.inj-item { padding: .65rem 0; border-top: 1px solid var(--line-2); line-height: 1.5; }
+.inj-item strong { color: var(--warn); margin-right: .4rem; }
+.inj-clock { display: block; color: var(--text); font-variant-numeric: tabular-nums; }
+.inj-clock.urgent b { color: var(--bad); }
+.inj-item.closed { color: var(--muted); }

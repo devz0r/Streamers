@@ -1,5 +1,13 @@
 # HANDOFF: streamer
 
+## Game-day injury actions, 19 December 2026
+
+[Tracking scope and grading](DECISIONS.md#game-day-injury-actions-19-december-2026).
+Primary live refreshes log actionable recommendations and later
+roster evidence. Run `.venv/bin/python scripts/grade_injury_actions.py`
+after the week settles. A missing grade is pending. Monitor coverage
+of NFL IDs, post-lock snapshots and confirmed playoff margins.
+
 ## Injury contingencies and kickoff order, 19 December 2026
 
 [Study, tables and commands](DECISIONS.md#injury-contingencies-and-kickoff-order-19-december-2026).

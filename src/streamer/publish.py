@@ -1570,6 +1570,14 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
     report.notes.extend(n for n in projected.notes if "not playing" in n)
     report.notes.extend(projected.lock_notes)
     moves = recommend(snap, min_gain=float(bound.raw["roster"]["waiver_min_gain"]))
+    if log_waivers and primary and snap.my_team.team_id not in getattr(snap, "_playoff_byes", set()):
+        try:
+            from .roster import injury_actions
+
+            n = injury_actions.record(snap, report.optimisation, bound)
+            log.info("%s injury actions recorded %d", name, n)
+        except Exception as exc:
+            log.warning("Injury action tracking unavailable (%s)", type(exc).__name__)
     panel = team_sections(snap, report, moves, cfg)
     if primary:
         from .roster.page import unit_pwin

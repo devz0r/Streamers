@@ -342,7 +342,7 @@ HOW_BENCH, HOW_OPEN, HOW_IR = "bench", "open spot", "IR slot"
 
 def _in_time(b: PlayerRow, kx: datetime) -> bool:
     kb = _kick(b)
-    return kb is not None and kb >= kx - INACTIVES_LEAD
+    return kb is not None and kb > kx - INACTIVES_LEAD
 
 
 def _reach(c: PlayerRow, slot: str, x: PlayerRow, lineup: dict[str, list[PlayerRow]],
