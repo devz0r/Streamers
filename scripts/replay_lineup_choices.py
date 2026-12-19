@@ -18,7 +18,7 @@ def totals(players, points):
     return round(float(np.nansum(values)), 6), bool(np.isfinite(values).all())
 
 
-def decide(roster, slots, opponent, seed, draws):
+def decide(roster, slots, opponent, seed, draws, verification=None):
     def run(n, key):
         return lineup.optimise(roster, slots, opponent, n_sims=n, seed=key, opponent_mode="ideal")
 
@@ -37,6 +37,8 @@ def decide(roster, slots, opponent, seed, draws):
 
     evidence["risk"] = margin(b).std() - margin(a).std()
     if changed:
+        if verification:
+            evidence.update(verification(roster, opponent, a, b, seed))
         second = run(20000, seed + 1000000000)
         evidence["repeat"] = second.best_win.player_ids == b.player_ids
         # Fresh, fixed-starter estimate of the original decision, independent of selection.
@@ -52,7 +54,7 @@ def decide(roster, slots, opponent, seed, draws):
     return evidence, [p for _, p in a.flat()], [p for _, p in b.flat()]
 
 
-def run(task):
+def run(task, verification=None):
     folder, profile, year, draws = task
     logging.disable(logging.WARNING)
     data = inputs(folder, profile, year)
@@ -64,7 +66,10 @@ def run(task):
         raise ValueError("Ambiguous scores")
     rows = []
     with patch.object(nflverse, "games_frame", lambda cfg: data.games):
-        for offset in range(1301, 1303 if draws == 20000 else 1309):
+        offsets = range(1301, 1303 if draws == 20000 else 1309)
+        if verification:
+            offsets = range(1501, 1503 if draws == 20000 else 1505)
+        for offset in offsets:
             seed = year*1000 + offset
             state = cr.initial(data.rows[1], fmt, seed, 0)
             for w in range(1, 15):
@@ -84,7 +89,7 @@ def run(task):
                         rows.append(dict(**key, short=True))
                         continue
                     roster = [p for p in snap.teams[i].roster if lr._plays(p)] + sides[i][-2:]
-                    evidence, ev, win = decide(roster, slots, sides[j], seed*256 + w*16+i, draws)
+                    evidence, ev, win = decide(roster, slots, sides[j], seed*256 + w*16+i, draws, verification)
                     totals_by_arm = [totals(ps, points) for ps in (ev, win, sides[j])]
                     scores, complete = zip(*totals_by_arm)
                     rows.append(dict(**key, **evidence, short=False, complete=all(complete),
