@@ -12767,3 +12767,42 @@ when 2023 was omitted. Do not select it from these outcomes.
 All 720 paths reconciled, including identical outcomes where the acquisition
 histories matched within a draft. A separate rerun of seed 2022971 matched
 all archived fields for engine, backups and both. Keep production unchanged.
+
+## Weekly projection error audit (19 December 2026)
+
+### Protocol fixed before scoring
+
+Audit ESPN and Yahoo separately. Use the public weekly championship
+replay forecasts from 2022–25 Weeks 1–17 and a separate check of the
+last eligible pre-kickoff live blend from 2026 Weeks 3–14. No 2026
+fitting. Use each league's scoring. Include scheduled, completed games
+with a forecast of at least five points for RB/WR/TE or twelve for QB.
+Require an observed skill stat line, a matched snap row on a complete
+team feed (zero without a stat line), or a verified inactive listing
+(zero). Leave other missing outcomes ungraded. Check offensive participants
+separately. Exclude Mixon from estimates. Never label a breakout using
+the target game's outcome.
+
+Define workload as carries plus targets, or pass attempts plus carries
+for QB. Compare the last offensive appearance to the three before it,
+same team, position and season. Require the last appearance in the
+team's immediately preceding game. A breakout scored at least 20 after
+averaging under eight. Rising or falling workload changes by at least
+four chances (eight for QB). Late opportunities are rising workloads
+in Weeks 13–17. Also report earlier rises and the full late slate.
+For injury opportunities take the highest projected available player at
+the same position as an explicitly out or injured-reserve teammate who
+had at least eight chances per team game (four WR/TE, twenty QB) in the
+prior three team games. Require three prior team games. This identifies
+plausible beneficiaries, without assuming they inherited the role.
+
+Report count, signed bias (actual minus projection), MAE and RMSE for
+each group. Compare bias with other players in the same season, position
+and two-point forecast band. Require at least ten other cases per band.
+A repeated directional concern requires at least 20 matched cases in each
+of three years with the same sign and an overall absolute matched gap
+of at least one point. Show sparse cells. As a diagnostic test a simple
+additive group bias offset, estimated only from earlier seasons with 50
+zero-bias pseudo-observations, clipped at zero projected points. Compare
+paired MAE and RMSE in 2023–25. Evaluate each group independently.
+No tuning or live changes. This is a retrospective audit.
