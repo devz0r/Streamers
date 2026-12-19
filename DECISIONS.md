@@ -11818,3 +11818,37 @@ formats combined. Keep live policy unchanged. Collect more pre-clearance
 forecasts paired with confirmed transactions before estimating how often
 a real claim succeeds. Continue to distinguish missing observations from
 uncontested claims.
+
+## Rival pickup volume and championship replication (19 December 2026)
+
+### Protocol fixed before scoring
+
+Use 24 new drafts per format and year, 2022–25, i = 801–824 with the
+same seed, seat and engine settings as “Multiple competing waiver
+requests”. Pair the engine and volume rule on each draft, including the
+same lineup and streaming optimizer. No trades. Keep mandatory coverage,
+rolling priority and active playoff teams. Do not tune on these results.
+
+Use 2026 Weeks 8–15 per format at `18e8763c`. Measure the distribution
+of Wednesday pickups across rival teams from the last pre-clear waiver
+pool. Use observed holdings and count confirmed waiver executions in that
+window even if subsequently dropped, deduplicating by team and player.
+Require all rival slots observed. Check missing listings and forecast
+eligibility separately. Keep zero-pickup weeks. Sample one whole observed
+week uniformly with replacement per simulated week, randomly assign its
+pickup counts to all rival seats and ignore eliminated seats. Treat counts
+as desired optional skill additions. Retain the prior noisy rival ranking
+and legal bench upgrade threshold. Allow up to two same-position backup
+options per cut after primary choices, skipping remaining alternatives on
+success. This approximates replacement requests when targets collide.
+Check achieved pickup and repeat rates against the observed targets.
+Hidden claims, positions and precise waiver versus free pickup mix remain
+unidentified. This is a retrospective scenario using later behavior and
+historical scores, not a prospective forecast test.
+
+Primary metric is paired title difference per format. Require positive
+overall change, gains in at least two seasons, losses in at most one,
+positive net after omitting any year and a two-sided exact paired sign
+test below .025 per format (two comparisons). Report all seasons, title
+flips, playoffs, regular wins and points. Drafts share NFL outcomes, so
+even a pass establishes only simulation evidence. No live change.
