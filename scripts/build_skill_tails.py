@@ -58,7 +58,7 @@ def snapshots(commits, kicks):
     return chosen
 
 
-def extract(html, teams):
+def extract(html, teams, *, paired=False):
     seen = set()
     for profile, payload in EDITOR.findall(html):
         if profile in seen:
@@ -78,13 +78,14 @@ def extract(html, teams):
             draws = samples[:, i]
             low, high = np.quantile(draws, [.15, .85])
             yield dict(profile=profile, name=normalize_name(p["n"]), position=p["pos"],
+                       **({"draws": draws, "team_key": team} if paired else {}),
                        team=team, forecast=p["p"], floor15=low, ceiling85=high,
                        boom=(draws >= lineup.BIG_WEEK).mean(), bust=(draws <= 5).mean())
     if seen != {"espn", "yahoo"}:
         raise ValueError("Missing editor")
 
 
-def archived(output):
+def archived(output, *, paired=False):
     cfg = get_config("espn")
     calendar, _ = deadlines.calendar(cfg, 2026)
     games = weekly.calendar(cfg.raw_dir, 2026)
@@ -101,7 +102,7 @@ def archived(output):
         for (stamp, sha), teams in chosen.items():
             html = git("show", f"{sha}:{path}")
             editor = 'class="ed-data"' in html
-            result = list(extract(html, teams)) if editor else []
+            result = list(extract(html, teams, paired=paired)) if editor else []
             rows.extend(dict(week=week, year=2026, late=week >= 13, **r) for r in result)
             manifest.append(dict(week=week, commit=sha, saved_et=stamp.tz_convert("America/New_York"),
                                  teams=" ".join(sorted(teams)), editor=editor, eligible=len(result)))
