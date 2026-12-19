@@ -12596,3 +12596,37 @@ than either control, but regular-season scoring averaged about nine
 points below the engine and eight above the previous rule. No production
 or page change. The contribution of each individual screen remains
 unidentified because the checks were tested together.
+
+## ESPN backup component validation (19 December 2026)
+
+### Frozen protocol
+
+Use 120 fresh ESPN drafts from 2022–25, 30 per year, seed 1000 × year
++ i for i = 851–880. Each seat appears three times per year. Run all six
+policies on every draft. Keep the measured rival budgets, primary queues,
+rolling order, lineup decisions, schedules, scoring and bracket rules of
+the lineup-aware replay. No trades. No retuning after scoring.
+
+Use the engine without backups and the original conditional backups as
+external controls. In four additional policies hold the candidate pool,
+same cut, protection against losing a filled slot, three-week lineup
+score, byes and ranking by that score constant. Vary only two switches.
+
+* Neither keeps all depth-safe options, even negative lineup changes.
+* Lineup requires at least 1.5 weighted projected lineup points.
+* Priority alone requires the previous rank premium in projected lineup
+  points, with no floor when the premium is zero.
+* Both requires the sum, exactly the previous lineup-aware screen.
+
+Compare lineup against neither and both against priority for the lineup
+effect. Compare priority against neither and both against lineup for the
+priority effect. Require each component to pass in both settings. Require
+positive paired title difference, two or more winning years, at most one
+losing year, positive net after removing each year and a two-sided exact
+paired sign test below .0125 (four contrasts). Count all drafts for the
+totals and only title flips for the test. Also show each policy against
+both external controls descriptively. A component must also improve on
+the engine and prior backups before deployment consideration. Report
+regular points, wins, playoff berths, backup wins and starts. Separate
+drafts with changed acquisitions from tied outcomes. No claims about
+live effects from synthetic leagues sharing four NFL seasons.
