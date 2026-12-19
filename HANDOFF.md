@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Injury role validation, 19 December 2026
+
+[Protocol, scores and commands](DECISIONS.md#injury-replacement-roles-19-december-2026).
+The detailed model raised pooled MAE for every tested position in both
+leagues. The simpler position correction showed a small consistent RB
+gain. No changes to player values. Both shadow numbers are instrumented
+in the existing skill log beginning Week 16. Check collection and run
+`.venv/bin/python scripts/grade_role_shadow.py` after scores and snaps land.
+No eligible records at the audit cutoff. Require independent evidence
+before adoption. Reproduce history with
+`.venv/bin/python scripts/grade_injury_roles.py reports/injury_cases.csv`.
+
 ## Weekly projection audit, 19 December 2026
 
 [Definitions, results and reproduction](DECISIONS.md#weekly-projection-error-audit-19-december-2026).

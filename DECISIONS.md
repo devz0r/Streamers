@@ -13024,3 +13024,130 @@ MAE gains in multiple years and at most one losing year per position and
 league. Require independent prospective confirmation on at least 50
 cases per position and league with gains in two seasons before adoption.
 No ranking changes. Do not count missing logs as negative evidence.
+
+### Reproduction and evidence
+
+Protocol `744b0600`, implementation `27dd9ddb`. The
+[anonymous observations](reports/injury_cases.csv) and
+[full scores including every feature removal](reports/injury_scores.csv)
+are sufficient to rerun all comparisons without caches. The frozen
+[shadow coefficients](src/streamer/roster/injury_roles.json) are used
+only for logging. Run with Python 3.11.
+
+```bash
+.venv/bin/python scripts/grade_injury_roles.py reports/injury_cases.csv
+.venv/bin/python -m pytest -q tests/test_injury_roles.py tests/test_weekly_projection_audit.py tests/test_forecast_deadlines.py
+.venv/bin/python scripts/grade_role_shadow.py
+```
+
+For a rebuild use the inputs from the preceding audit at `33415c86` plus
+public play-by-play for 2022–26. Write to a new directory. The rebuild
+checks every selected player-week against the original group definition.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/grade_injury_roles.py "$work" --save "$work"
+```
+
+The original model already awards some missing workload based on volume
+and available teammates' snaps. This test predicts its remaining error.
+For each category multiply high-volume absent players' previous three-game
+total divided by three by (beneficiary count + 1) / (non-absent positional
+count + 2). Competition is the other remaining players' carries and targets
+per game. Goal-line chances are runs and targets at or inside the five.
+Passing is a third/fourth-down target proxy. It misses blocking, routes
+without targets and early-down passing work. These overlap with total
+carries and targets. The test measures forecast value, not observed
+causal transfers. Previous is the running sum of earlier replacement
+errors with stat lines divided by their count plus three. Without a prior
+case the feature is zero. Unavailable play detail uses training means.
+
+There were 307 historical cases per profile including 78 training-only
+cases in 2022. All had complete labels. The scoring profiles largely
+share player-weeks. Current is a reconstructed weekly forecast through
+2025 and the last eligible live blend for Weeks 3–14 of 2026. Historical
+models can overlap evaluation years. Current-week statuses and closing
+lines are historical proxies for what was available. No 2026 outcome
+enters coefficient fitting. The 2026 check is descriptive and excluded
+from pooled results. The two leagues are not independent replications.
+
+### Forward results
+
+Bias is actual minus predicted for the current and full role forecasts.
+Position is the shrunk position-only intercept. Lower MAE and RMSE are
+better. The second table gives pooled MAE after removing a feature minus
+full MAE. Positive values favor including it.
+
+|League|Pos|Year|N|Current MAE|Position MAE|Roles MAE|Current RMSE|Position RMSE|Roles RMSE|Current bias|Roles bias|
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|espn|RB|2023|31|7.687|7.673|7.946|9.747|9.715|10.001|2.115|2.056|
+|espn|RB|2024|24|6.477|6.414|6.388|7.136|7.177|7.117|-0.017|-0.722|
+|espn|RB|2025|25|5.782|5.710|5.794|7.267|7.112|7.123|2.146|1.485|
+|espn|RB|2026|30|5.411|5.409|5.378|7.107|6.979|7.039|1.481|0.653|
+|espn|RB|pooled|80|6.729|6.682|6.806|8.282|8.236|8.355|1.485|1.044|
+|espn|TE|2023|4|8.750|8.654|8.781|10.878|10.757|10.741|6.870|6.812|
+|espn|TE|2024|12|4.813|4.621|4.669|5.660|5.511|5.512|1.617|0.897|
+|espn|TE|2025|6|3.967|4.501|4.806|5.220|5.331|5.481|-0.330|-1.755|
+|espn|TE|2026|4|5.062|5.420|5.445|5.720|5.991|6.105|-1.863|-2.994|
+|espn|TE|pooled|22|5.298|5.322|5.454|6.813|6.735|6.763|2.041|1.250|
+|espn|WR|2023|31|6.824|6.837|6.977|9.978|9.912|10.084|1.922|1.549|
+|espn|WR|2024|46|6.823|6.785|6.884|8.851|8.780|8.799|1.203|0.273|
+|espn|WR|2025|50|8.282|8.191|8.242|9.945|9.762|9.751|2.523|1.689|
+|espn|WR|2026|46|5.347|5.588|5.894|6.716|7.026|7.466|-1.124|-2.485|
+|espn|WR|pooled|127|7.398|7.351|7.441|9.572|9.456|9.502|1.898|1.142|
+|yahoo|RB|2023|31|7.753|7.739|8.013|9.778|9.746|10.026|2.170|2.116|
+|yahoo|RB|2024|24|6.475|6.412|6.382|7.134|7.177|7.114|-0.019|-0.740|
+|yahoo|RB|2025|25|5.785|5.711|5.796|7.271|7.113|7.126|2.150|1.480|
+|yahoo|RB|2026|27|5.519|5.358|5.402|7.252|7.007|7.098|2.444|1.542|
+|yahoo|RB|pooled|80|6.755|6.707|6.831|8.297|8.251|8.367|1.507|1.060|
+|yahoo|TE|2023|4|8.747|8.655|8.771|10.874|10.758|10.730|6.867|6.808|
+|yahoo|TE|2024|12|4.813|4.625|4.666|5.661|5.515|5.512|1.607|0.895|
+|yahoo|TE|2025|6|3.968|4.497|4.800|5.220|5.329|5.475|-0.332|-1.746|
+|yahoo|TE|2026|4|6.005|6.005|5.984|6.280|6.393|6.467|-0.665|-1.829|
+|yahoo|TE|pooled|22|5.298|5.323|5.449|6.812|6.736|6.759|2.035|1.250|
+|yahoo|WR|2023|31|6.826|6.838|6.979|9.981|9.914|10.088|1.913|1.539|
+|yahoo|WR|2024|46|6.825|6.788|6.886|8.851|8.781|8.800|1.199|0.271|
+|yahoo|WR|2025|50|8.283|8.193|8.242|9.945|9.763|9.751|2.517|1.685|
+|yahoo|WR|2026|47|5.987|6.222|6.516|7.196|7.474|7.892|-1.052|-2.361|
+|yahoo|WR|pooled|127|7.399|7.353|7.443|9.572|9.458|9.504|1.892|1.137|
+
+|League|Pos|carries|targets|goal|passing|competition|previous|
+|---|---|---:|---:|---:|---:|---:|---:|
+|espn|RB|-0.027|-0.019|-0.008|-0.029|-0.015|-0.011|
+|espn|TE|-0.011|-0.071|+0.035|-0.014|-0.046|-0.027|
+|espn|WR|+0.005|+0.015|-0.068|-0.019|+0.001|-0.064|
+|yahoo|RB|-0.027|-0.019|-0.008|-0.029|-0.015|-0.011|
+|yahoo|TE|-0.011|-0.070|+0.036|-0.013|-0.043|-0.027|
+|yahoo|WR|+0.004|+0.015|-0.068|-0.019|+0.001|-0.064|
+
+### Decision and prospective log
+
+Keep the current forecast. Full roles increased pooled MAE in all six
+position/profile comparisons. No RB feature removal worsened pooled MAE.
+For WR, targets helped modestly but removing goal-line or prior performance
+features reduced error more. The 22 TE cases per profile are sparse.
+Do not select a new combination from these removals.
+
+The position-only RB correction lowered MAE in each forward season and
+improved pooled RMSE in both profiles. The improvement was under 0.05
+points per affected forecast. In 2026 it reduced RB MAE by about 0.16
+on Yahoo but only 0.002 on ESPN. Both alternatives increased live WR MAE.
+This evidence warrants prospective checks only.
+
+Starting 2026 Week 16, the existing pregame skill log can store
+`roles_v1`, `roles_v1_position` and the computation timestamp
+`roles_v1_at`. No change to rankings, values or published projections.
+The log requires prior team stat coverage and uses only visible absences
+and currently mapped players. Feed gaps can reduce coverage. The grader
+requires a timely baseline and timely shadow calculation before both
+saved and current kickoff. It grades completed games with usable outcome
+feeds and leaves unobserved results pending. At 11:11 am ET on
+19 December 2026 neither league had eligible records. First verify
+collection during Week 16 and rerun after final scores and snaps arrive.
+The historical gate failed for full roles, so prospective tracking of that
+alternative is diagnostic only.
