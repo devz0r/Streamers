@@ -13728,3 +13728,32 @@ how managers will respond. An interval around the selected gap from
 the original draws would ignore selection. A separate estimate still
 has uncertainty, and the audit measures model agreement only.
 Do not claim improved real-world win odds from these diagnostics.
+
+## Injury contingencies and kickoff order, 19 December 2026
+
+### Protocol before scoring
+
+Use draft offsets 1701–1708 in the previous championship baseline
+path, every seat and regular-season week 1–14 of 2022–25 in both
+profiles. Restore scheduled kickoffs before deciding. Freeze
+opponent starters, team defenses, kickers and acquisition decisions.
+Compare starting the highest projected lineup unchanged with executing
+its bench plans, then moving later starters to FLEX, then selecting
+starters using expected points with coverage. Also evaluate the
+light 5,000-draw P(win) choice with coverage where a possible sit
+exists. Compare it to its own fixed starters and to the covered
+points lineup. For a late questionable starter with an earlier
+healthy same-position reserve who would lock before inactive news,
+compare committing to that reserve with waiting. Use the highest
+projected such reserve per starter, without reuse.
+
+Only a weekly inactive listing without game participation triggers
+the simulated action. Use strict kickoff locks, no free agents, and
+no credit for an unknown result. Use a 90-minute news window and
+60-minute sensitivity. Check earlier injury-report timestamps where
+available. These are scenarios, not timestamped announcement logs.
+Report paired wins (ties worth half), points, exposures and changes,
+cluster by NFL season-week, and count distinct inactive events.
+Require overall improvement beyond two clustered SEs and gains in
+multiple seasons with at most one worse per profile before changing
+policy. Test mechanics separately from outcome evidence.
