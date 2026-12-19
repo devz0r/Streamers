@@ -12186,3 +12186,83 @@ is paired championship difference. Retain the previous conservative gate
 of positive total, multiple winning years, at most one losing year,
 positive after omitting any one year and two-sided exact paired sign
 test below .025. No tuning. This tests simulated policy behavior only.
+
+### Reproduction and scope
+
+Protocol `b4014416`, implementation `140f543f`. The
+[draft panel](reports/espn_backups.csv) reproduces the tables offline.
+
+```bash
+.venv/bin/python scripts/score_espn_backups.py reports/espn_backups.csv
+.venv/bin/python -m pytest -q tests/test_espn_backups.py tests/test_espn_claim_audit.py tests/test_rival_queues.py tests/test_pickup_replay.py tests/test_championship_replay.py
+```
+
+For a full run, use Python 3.11 and the public inputs described in
+“Championship strategy replay”. Use the frozen 2026 pickup history
+in the repository and fresh output directories.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in units espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/grade_championship.py "$work" --coverage
+.venv/bin/python scripts/grade_espn_backups.py "$work" "$work/pairs"
+.venv/bin/python scripts/score_espn_backups.py "$work/pairs" --save "$work/results.csv"
+```
+
+Seeds are 1000 × year + i. The managed seat is i modulo ten. The same
+historical limitations apply, including shared NFL outcomes, weekly
+statuses and closing lines that may arrive after clearance, and the
+cancelled game treated as a bye. The sampled rival budgets reflect
+eight Wednesday snapshots with incomplete transaction coverage. Losing
+rival claims are unobserved. The simulation assumes a queue can use
+the same conditional drop and preserve priority after failure. It
+does not verify platform execution or submit claims.
+
+### Fresh draft results
+
+Primary attempts exclude backups. The original queue stays first on a
+given board. A successful backup can change later weeks' rosters, priority,
+opponents and subsequent primary requests. Covered counts original targets
+with at least one alternative. Planned counts all alternatives. Activated
+counts covered targets lost to a rival. Lost, invalid and won refer to
+backup attempts. Second wins are included in won. Gains and losses count
+drafts where only the backup policy or only the engine won the championship.
+
+|Season|Policy|Drafts|Titles|Playoffs|Mean wins|Mean points|Primary attempts|Primary wins|Total wins on wire|
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|2022|engine|12|2|8|8.67|1742.5|156|97|97|
+|2022|backups|12|1|7|8.17|1739.5|166|95|142|
+|2023|engine|12|0|9|8.08|1736.9|215|133|133|
+|2023|backups|12|3|11|8.50|1739.1|193|116|167|
+|2024|engine|12|2|9|7.58|1762.1|188|109|109|
+|2024|backups|12|2|9|7.92|1772.5|187|100|147|
+|2025|engine|12|3|10|7.17|1714.3|152|93|93|
+|2025|backups|12|1|9|7.08|1708.2|169|100|151|
+|all|engine|48|7|36|7.88|1738.9|711|432|432|
+|all|backups|48|7|36|7.92|1739.8|715|411|607|
+
+|Season|Gains/losses|Net titles|Covered|Planned|Activated|Attempts|Lost|Invalid|Won|Second wins|Drafts with wins|
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|2022|0/1|-1|125|239|55|75|28|0|47|14|12|
+|2023|3/0|+3|144|266|62|86|35|0|51|17|12|
+|2024|2/2|+0|132|233|61|87|40|0|47|20|12|
+|2025|1/3|-2|119|227|54|69|18|0|51|13|12|
+|all|6/6|+0|520|965|232|317|121|0|196|64|48|
+
+Net titles omitting 2022 / 23 / 24 / 25 were +1 / -3 / +0 / +2. Paired p = 1.00000. Decision was defer.
+
+### Decision
+
+Keep the existing engine. Backups filled 196/232 activated slots (84.5%),
+including 64 on the second option. All 48 candidate paths used at least
+one successful backup. They won 21 fewer primary claims and 175 more
+total claims. The primary difference can reflect changing boards as
+well as priority expenditure. Average points rose by less than one
+over the regular season. Both arms made 36 playoffs and won seven
+titles. Six title gains were offset by six losses. Only 2023 improved,
+and two seasons deteriorated. The result fails the adoption rule and
+leaves the true effect uncertain. No live policy or page change.

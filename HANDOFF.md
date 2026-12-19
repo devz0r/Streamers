@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Conditional ESPN backups, 19 December 2026
+
+[Method, results and commands](DECISIONS.md#conditional-espn-waiver-backups-19-december-2026).
+On 48 fresh paired drafts, backup claims recovered 196 of 232 eligible
+misses. Both strategies won seven championships and made 36 playoffs.
+Six title gains, six losses. No adoption. Run
+`.venv/bin/python scripts/score_espn_backups.py reports/espn_backups.csv`.
+The tested rule uses same-position season value after all primary requests.
+Before testing additional rules, trace whether backup wins reach the
+starting lineup and which later primary opportunities are displaced.
+Continue collecting timely forecasts and execution history.
+
 ## ESPN claim audit, 19 December 2026
 
 [Decision traces, fresh results and reproduction](DECISIONS.md#espn-waiver-decision-audit-19-december-2026).
@@ -9,9 +21,6 @@ priority crossing. On 48 fresh drafts engine / volume / idle fallback /
 drop guard won 8 / 9 / 5 / 3 titles. Both changes rejected. No live change.
 Run `.venv/bin/python scripts/score_espn_trace.py reports/espn_claim_trace.csv`
 and `.venv/bin/python scripts/grade_espn_policies.py reports/espn_policies.csv`.
-Next test conditional backups after a failed claim, preserving the first
-choice and cut, on unused seeds. Continue collecting timely forecasts
-and execution history.
 
 ## Measured pickup replay, 19 December 2026
 

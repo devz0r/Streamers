@@ -86,3 +86,15 @@ def test_illegal_primary_does_not_activate_backup():
     clear(state, {"x": x, "y": y}, {0: [(x, cut)]}, 0, backups={"x": [(y, cut)]})
     assert state.stats["illegal"] == 1 and not state.stats["attempts"]
     assert state.order == [0, 1, 2]
+
+
+def test_frozen_pairs_and_backup_accounting(capsys):
+    import pandas as pd
+    from score_espn_backups import report, validate
+    panel = pd.read_csv(ROOT / "reports/espn_backups.csv")
+    report(panel)
+    assert capsys.readouterr().out in (ROOT / "DECISIONS.md").read_text()
+    with pytest.raises(ValueError, match="unmatched"):
+        validate(panel.iloc[1:])
+    with pytest.raises(ValueError, match="Inconsistent"):
+        validate(panel.assign(attempts=0))
