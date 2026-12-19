@@ -67,7 +67,7 @@ BACKUP_FIELDS = ("covered", "planned", "activated", "attempts", "rescued", "seco
                  "backup_lost", "backup_illegal")
 
 
-def clear(state, pool, queues, mine, *, conditional=False, backups=None):
+def clear(state, pool, queues, mine, *, conditional=False, backups=None, on_win=None):
     """Process one successful request per turn, skipping failed requests in place."""
     counts = Counter(p.player_id for q in queues.values() for p, _ in q)
     stats = state.stats
@@ -113,6 +113,8 @@ def clear(state, pool, queues, mine, *, conditional=False, backups=None):
                         stats["activated"] += 1
                         pending[i].append(option)
         elif cr.acquire(state.teams[i], pool, add, cut):
+            if on_win is not None:
+                on_win(i, add, cut, level)
             state.order.remove(i)
             state.order.append(i)
             wins[i] += 1
@@ -131,7 +133,7 @@ def clear(state, pool, queues, mine, *, conditional=False, backups=None):
     stats["rival_repeat"] += sum(n > 1 for i, n in wins.items() if i != mine)
 
 
-def season(data, first, seed, mine, limit, arm, history=None, *, review=None, observe=None, backup_policy=None):
+def season(data, first, seed, mine, limit, arm, history=None, *, review=None, observe=None, backup_policy=None, audit=None):
     state = deepcopy(first)
     stats = state.stats
     for w in WEEKS:
@@ -166,9 +168,15 @@ def season(data, first, seed, mine, limit, arm, history=None, *, review=None, ob
             if observe is not None and mine in active:
                 observe(w, snap, state, pool, queues, mine)
             options = backup_policy(snap, queues[mine]) if backup_policy and mine in active else None
-            clear(state, pool, queues, mine, conditional=history is not None, backups=options)
+            watching = audit is not None and mine in active
+            if watching:
+                audit.before(w, state, pool, queues, mine, options)
+            clear(state, pool, queues, mine, conditional=history is not None, backups=options,
+                  on_win=audit.win if watching else None)
         cr.check(state)
         sides = cr.starters(snap, pairs, active, data.units[w], mine, True, key, stats)
+        if audit is not None and w > 1 and mine in active:
+            audit.after(snap, sides[mine], any(mine in pair for pair in pairs))
         cr.settle(state, w, pairs, sides, data.points, mine)
     team = state.teams[mine]
     if team.wins + team.losses + team.ties != 14 or len(state.results) != 5:
