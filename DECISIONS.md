@@ -13185,3 +13185,113 @@ two improving seasons with at most one worse in each profile. These
 are diagnostics only. The underlying shape was fit on overlapping
 history. A change to simulations requires independent confirmation
 and a coherent joint distribution, including a check on decision quality.
+
+### Findings and decision
+
+Keep the scoring distribution unchanged. The 70% range is close in the
+aggregate. The tails differ for specific players. The only pooled
+correction to meet both profiles' historical screen was for scores of
+five or less. The Brier gain was small, 0.000193 ESPN and 0.000387
+Yahoo. Track it against future scores. Changing a single event
+probability would leave the lineup draws inconsistent. This audit
+establishes no gain in P(win), P(title), lineup choices or same-game
+correlations.
+
+| Source | Profile | Scored | Below floor | Above ceiling | Inside | 20+ forecast / observed | ≤5 forecast / observed |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Replay 2022–25 | ESPN | 11,906 | 14.1% | 14.7% | 71.1% | 15.6 / 15.3% | 27.4 / 26.9% |
+| Replay 2022–25 | Yahoo | 12,151 | 14.3% | 14.8% | 70.9% | 18.1 / 17.9% | 27.0 / 26.6% |
+| Editor 2026 | ESPN | 144 | 18.1% | 11.1% | 70.8% | 19.5 / 17.4% | 21.3 / 24.3% |
+| Editor 2026 | Yahoo | 137 | 11.7% | 10.2% | 78.1% | 21.1 / 19.7% | 21.0 / 27.0% |
+
+- The replay used 12,044 ESPN and 12,366 Yahoo forecasts. Leave 138
+  and 215 unknown scores unresolved. Counting every unknown as a zero
+  changes coverage to 70.4% and 69.7%. Offensive snaps only give 71.5%
+  and 71.3%. Count verified inactive and snap-only zeros in the primary
+  analysis. The profiles share many players and games.
+- TE exceeded the ceiling 17.2% and 16.9% of the time (1,888 and 1,890).
+  QB busted 8.7% and 9.1% versus 7.8% expected in each (1,657 and 1,896).
+  Projected lead replacements for high-workload absences beat their
+  ceilings 21.4% and 21.0% (318 and 328). Recent breakout players did so
+  21.7% and 21.0% (152 and 157). See weekly audit for the exact flags.
+  The earlier live mean check found different breakout behavior, so
+  applying a historical upside bonus would be premature.
+- When the simulator used a play/sit mixture (643 and 650), about 24%
+  landed exactly on the floor. A 15th percentile at zero can have far
+  fewer than 15% strictly below it. Report ties separately. These
+  players reached 20+ less often than forecast (8.2 vs 11.5% ESPN,
+  8.8 vs 11.7% Yahoo).
+- The 281 archived cases include only two managed rosters over twelve
+  weeks. Both had more busts than forecast. Yahoo TE had 12 in 26
+  against 27.8% predicted. Small groups and repeated players limit the
+  inference. No historical subgroup or correction was selected on 2026.
+
+[All baseline scores by season, position, band and situation](reports/tail_summary.csv)
+include interval width, boundary mass, coverage, Brier and quantile
+losses. [Event reliability](reports/tail_reliability.csv) uses occupied
+bins by lower bound, including 1 in the last bin.
+[Paired forward results](reports/tail_forward.csv) include every
+position and year with baseline, candidate, changes and fold totals.
+Negative deltas improve. The first year supplies training only.
+
+| Profile | Target | N | Baseline | Candidate | Δ 2023 | Δ 2024 | Δ 2025 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| ESPN | 20+ | 8951 | .115707 | .115846 | +.000019 | +.000243 | +.000156 |
+| ESPN | ≤5 | 8951 | .164670 | .164477 | +.000022 | −.000558 | −.000049 |
+| ESPN | Floor | 8951 | 1.360300 | 1.360965 | +.002834 | −.000786 | −.000065 |
+| ESPN | Ceiling | 8951 | 1.900559 | 1.904721 | +.002002 | +.004537 | +.005934 |
+| Yahoo | 20+ | 9148 | .121671 | .121713 | −.000067 | +.000392 | −.000193 |
+| Yahoo | ≤5 | 9148 | .162687 | .162300 | −.000177 | −.000803 | −.000189 |
+| Yahoo | Floor | 9148 | 1.422195 | 1.420421 | −.002561 | −.002445 | −.000327 |
+| Yahoo | Ceiling | 9148 | 1.972974 | 1.976189 | +.002622 | +.004274 | +.002775 |
+
+The 2023/24/25 samples were 2,988/2,947/3,016 ESPN and
+3,074/3,004/3,070 Yahoo. Both profiles also passed the screen for WR
+floor, WR boom, WR bust and TE bust in position slices. These are
+exploratory splits. The ceiling correction hurt every season.
+
+### Provenance and reproduction
+
+The historical panel matches the weekly audit before scoring. Integrate
+the lineup sampler's piecewise linear inverse CDF, including endpoint
+atoms, zero clipping and sits, without drawing random numbers. This is a
+reconstruction with model overlap (2021–25 shape), independent only in
+how offsets were trained. The original skill forecast logs omitted
+distribution inputs.
+
+For the separate 2026 check use Git history through 35952b68 and full
+regular-season kickoff timestamps. For each team in Weeks 3–14 take
+the last commit touching that week's page strictly before kickoff.
+[Snapshot manifest in ET](reports/tail_archive.csv) records all 33
+selected revisions. Week 3 ATL–GB had no editor. The other 32 stored
+5,000 confirmation draws in tenths per player. Use the ordinary
+editor, omit locked and final players and match unique normalized
+name, team, position and week to public weekly roster IDs for labels.
+All eligible rows matched. These are rounded draws from the committed
+pages, so threshold estimates may differ slightly from the full
+simulation. Git commit time cannot establish the exact time someone
+viewed the page. Archived play flags and workload cohorts are unavailable.
+
+Reproduce the tables offline from the [anonymous panel](reports/skill_tails.csv.gz).
+
+```bash
+.venv/bin/python scripts/score_skill_tails.py reports/skill_tails.csv.gz --save /tmp/tail-check
+.venv/bin/python -m pytest -q tests/test_skill_tails.py tests/test_forecast_deadlines.py
+```
+
+To rebuild, use the full Git checkout and the public inputs and commands
+in the weekly projection audit above through generation of weekly.parquet.
+Then run the following in the same shell.
+
+```bash
+.venv/bin/python scripts/build_skill_tails.py "$work" "$work/weekly.parquet" "$work/tails"
+.venv/bin/python scripts/score_skill_tails.py "$work/tails/skill_tails.csv.gz" --save "$work/tails"
+```
+
+Future refreshes write tail_v1 fields at the existing pre-kickoff skill
+log checkpoint, including eligible free agents. Grade from Week 16 of
+2026 through Week 17 each season using
+`.venv/bin/python scripts/grade_skill_tails.py`. Compare ≤5 Brier
+against the frozen 2022–25 residual offsets, with the same shrinkage,
+bands, eligibility and scoring. Keep missing feeds pending. No eligible
+frozen rows at this cutoff. No changes to rankings or recommendations.

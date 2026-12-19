@@ -1,5 +1,19 @@
 # HANDOFF: streamer
 
+## Weekly skill distributions, 19 December 2026
+
+[Protocol, results, linked tables and rebuild](DECISIONS.md#skill-scoring-distributions-19-december-2026).
+24,057 historical and 281 archived editor forecasts. Range coverage
+was close to 70% in history. Replacement and breakout ceilings were
+exceeded about 21% of the time. Keep the live sampler unchanged.
+Only the pooled bust correction cleared both historical screens.
+After the next refresh check tail_v1 fields in the existing skill
+logs. Run `.venv/bin/python scripts/grade_skill_tails.py` when Week 16
+scores and snaps arrive. No frozen records yet. Require independent
+confirmation and test the whole distribution and lineup choices before
+adoption. The offline audit runs with
+`.venv/bin/python scripts/score_skill_tails.py reports/skill_tails.csv.gz`.
+
 ## Injury role validation, 19 December 2026
 
 [Protocol, scores and commands](DECISIONS.md#injury-replacement-roles-19-december-2026).
