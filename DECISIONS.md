@@ -12454,3 +12454,35 @@ wins across the two strategies. The actual strategies also differed in
 rosters, coverage, add targets and matchups. The broader last-clearance
 comparison overlaps the backup-only comparison. No championship gain
 was demonstrated. Keep the current policy and live presentation unchanged.
+
+## Lineup-aware ESPN waiver backups (19 December 2026)
+
+### Protocol frozen before scoring
+
+Use 48 new ESPN drafts, i = 971–982 in 2022–25. Run each with the current
+engine, the original conditional backups and one lineup-aware policy.
+Retain the measured pickup replay's drafts, matchups, coverage, rival
+budgets, priority, lineups and scoring. No trades. Preserve all primary
+requests and cuts. Screen only the original two conditional alternatives
+per eligible request. No new claims in idle windows.
+
+Compare the best projected skill lineup with and without the exact swap
+on the post-coverage roster, including flex and bench depth. Score the
+current week and next two through Week 17, weighting gains and losses
+1, 0.75 and 0.5. Use this week's projections now and current rest-of-season
+values later, excluding NFL byes, known return restrictions and season-ending
+absences. Ignore a known current fantasy bye. Do not anticipate the 2022
+cancellation in future lineup estimates. Assume future fantasy games occur.
+Reject swaps that reduce filled slots in any evaluated week. Require at
+least 1.5 weighted lineup points plus up to 1.5 more for priority, linear
+from last to first in the queue, scaled by remaining weeks capped at two.
+Rank qualifying backups by net lineup gain. These weights and thresholds
+are fixed heuristics. Score each swap independently before other requests
+clear. The rank premium approximates future claim cost.
+
+Primary comparison is paired titles against the unchanged engine. Also
+compare against the earlier backups. Require positive totals, gains in
+multiple years, at most one declining year, positive net omitting any one
+year and two-sided exact paired p below .025 for both comparisons. Report
+playoffs, regular wins and points, activation and start rates, and paired
+bench differences. No tuning on the results.
