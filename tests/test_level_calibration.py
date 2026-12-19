@@ -38,8 +38,13 @@ def test_the_fitting_script_can_switch_it_off(monkeypatch):
     assert lc.apply("RB", 22.0, CONF) < 22.0                  # a fit handed in is still applied (the grading does)
 
 
-def test_the_season_simulator_reads_a_calibrated_level_and_the_row_keeps_its_value():
+def test_the_season_simulator_reads_a_calibrated_level_and_the_row_keeps_its_value(monkeypatch):
+    from streamer.config import get_config
     from streamer.league.model import PlayerRow
+
+    # WR calibration is profile-specific. A preceding Yahoo replay disables it.
+    monkeypatch.setattr(lc, "_SEASON_ON", lc._SEASON_ON)
+    lc.use_profile(get_config("espn"))
 
     p = PlayerRow(player_id="1", name="A", position="WR", team="KC", ros_value=22.0, projection=20.0)
     level = lc.season_level(p)
