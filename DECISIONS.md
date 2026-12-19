@@ -13579,3 +13579,32 @@ done
 .venv/bin/python scripts/replay_lineup_choices.py "$work" "$work/lineup_full.csv.gz" --draws 20000
 .venv/bin/python scripts/archived_lineup_choices.py > "$work/lineup_presets.csv"
 ```
+
+## Independent lineup verification, 19 December 2026
+
+### Protocol before scoring
+
+Use new draft offsets 1501–1504 for the 5,000-draw light optimizer
+and 1501–1502 at the normal 20,000 draws. Keep budgets separate.
+Follow the previous paired replay, same profiles, seasons, seats,
+baseline rosters, locked-in weekly unit assignments and score checks.
+These drafts share historical NFL outcomes with the earlier study.
+
+Test one gate. For different starters that sacrifice projected points,
+run a fresh 20,000 paired draws against the same opponent. Retain the
+choice only if its calibrated edge reaches both 0.5 percentage points
+and two paired standard errors. Leave equal projections alone.
+Use an independent 80,000-draw sample to grade the original choice
+and check the verification interval. Also check a fresh optimization
+at 20,000 draws. Show full and light results by profile and season.
+Report changes, reversals, repeated selections, predicted and audit
+edges, wins and points versus both current and points lineups. Track
+favorites and underdogs separately.
+
+Primary is actual paired wins. Require improvement over both baselines
+beyond two season-week clustered SEs, at most one worse season and
+gains in multiple seasons per profile before changing policy. For
+display, compare the original gap to the fresh estimate by absolute
+error against the audit sample and report how often a two-SE interval
+spans zero. An interval addresses simulation noise only. Do not infer
+user behavior or model accuracy from simulated draws.
