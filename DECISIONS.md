@@ -12630,3 +12630,140 @@ the engine and prior backups before deployment consideration. Report
 regular points, wins, playoff berths, backup wins and starts. Separate
 drafts with changed acquisitions from tied outcomes. No claims about
 live effects from synthetic leagues sharing four NFL seasons.
+
+### Reproduction and interpretation
+
+Frozen protocol `ceaacd46`, implementation `fd85627b`. Regenerate the
+tables offline from the [720 season paths](reports/backup_components.csv).
+
+```bash
+.venv/bin/python scripts/score_backup_components.py reports/backup_components.csv
+.venv/bin/python -m pytest -q tests/test_backup_components.py tests/test_lineup_backups.py tests/test_espn_backups.py
+```
+
+To run the seasons again use Python 3.11 and the public inputs under
+“Championship strategy replay”. Use a fresh output directory. Existing
+draft files are skipped for restart, so only resume with identical inputs
+and code. Within a draft, repeat primary decisions can reuse add and cut
+keys when the seeded board has identical serialized content and the
+decision left that content unchanged. Each path uses its own roster objects.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1 PYTHONHASHSEED=0
+work=$(mktemp -d)
+for part in units espn yahoo
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/grade_championship.py "$work" --coverage
+.venv/bin/python scripts/grade_backup_components.py "$work" "$work/pairs"
+.venv/bin/python scripts/score_backup_components.py "$work/pairs" --save "$work/results.csv"
+```
+
+Each comparison uses the same 120 drafts. The six policies share the
+same underlying NFL results. The candidate main effects are evaluated
+at both levels of the other switch. No pooling of dependent contrasts.
+The rank premium is a heuristic in projected lineup points. Opening
+priority can overstate the cost if another primary already won. Neither
+retains the common depth guard and lineup ordering, whereas backups
+uses the original season-value ordering. No proposed switch changes
+how priority actually rolls.
+
+Wins and points are regular-season means. Primary and backup wins are
+successful optional acquisitions. Ever started counts backup stints
+used at least once. The mean edge compares realized starter points with
+the highest-projected legal bench replacement on paired starts. Changed
+drafts have different ordered weekly acquisition and cut histories.
+Acquisition path numbers are local to each seed. Year columns show net
+titles. Gains and losses count drafts won by just one policy. All ties
+remain in the season totals. Only discordant outcomes enter the exact
+paired tests. The original limitations on closing lines, weekly status
+timing, cancelled game treatment, simulated rolling claims and partial
+pickup observations still apply. New draft seeds do not create new
+independent NFL seasons.
+
+### Matched results
+
+|Year|Policy|Drafts|Titles|Playoffs|Wins|Points|Primary wins|Backup wins|Ever started|Starts|Paired|Mean edge|
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|2022|engine|30|3|24|8.17|1726.50|262|0|0|0|0|N/A|
+|2022|backups|30|3|23|8.07|1715.70|288|137|95|323|288|+2.37|
+|2022|neither|30|6|25|8.17|1714.50|287|129|97|319|287|+2.22|
+|2022|lineup|30|4|25|8.23|1737.02|274|73|69|200|179|+1.67|
+|2022|priority|30|3|25|8.10|1727.15|276|96|89|288|257|+2.32|
+|2022|both|30|4|25|8.23|1736.79|273|67|63|187|168|+1.97|
+|2023|engine|30|3|23|7.43|1740.47|298|0|0|0|0|N/A|
+|2023|backups|30|8|20|7.43|1750.00|267|94|75|257|229|+2.90|
+|2023|neither|30|9|20|7.47|1750.08|270|93|74|245|217|+3.27|
+|2023|lineup|30|6|20|7.37|1737.08|279|50|48|176|148|+3.35|
+|2023|priority|30|6|24|7.53|1747.66|285|88|76|262|232|+4.12|
+|2023|both|30|4|18|7.33|1737.33|278|41|38|137|114|+3.83|
+|2024|engine|30|7|23|7.47|1749.88|300|0|0|0|0|N/A|
+|2024|backups|30|5|23|7.53|1748.27|289|108|85|299|271|+2.71|
+|2024|neither|30|4|23|7.40|1743.65|294|108|83|299|268|+2.51|
+|2024|lineup|30|6|21|7.47|1747.13|287|64|55|219|198|+4.07|
+|2024|priority|30|7|23|7.40|1738.69|289|81|65|246|221|+4.06|
+|2024|both|30|7|21|7.57|1750.98|288|57|48|191|174|+3.96|
+|2025|engine|30|5|19|7.05|1725.93|273|0|0|0|0|N/A|
+|2025|backups|30|2|18|7.08|1725.27|265|102|68|198|175|+3.87|
+|2025|neither|30|2|20|7.18|1726.17|257|104|71|222|196|+4.40|
+|2025|lineup|30|2|19|7.22|1726.76|248|54|46|177|157|+4.34|
+|2025|priority|30|1|20|7.22|1725.48|247|80|63|222|197|+4.02|
+|2025|both|30|2|19|7.25|1724.25|249|48|42|169|148|+4.08|
+|all|engine|120|18|89|7.53|1735.69|1133|0|0|0|0|N/A|
+|all|backups|120|18|84|7.53|1734.81|1109|441|323|1077|963|+2.86|
+|all|neither|120|21|88|7.55|1733.60|1108|434|325|1085|968|+2.98|
+|all|lineup|120|18|85|7.57|1737.00|1088|241|218|772|682|+3.34|
+|all|priority|120|17|92|7.56|1734.74|1097|345|293|1018|907|+3.58|
+|all|both|120|17|83|7.60|1737.34|1088|213|191|684|604|+3.41|
+
+|Policy|Considered|Depth veto|Gain veto|Priority veto|Planned|Activated|Attempts|Backup wins|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|neither|2430|24|0|0|2406|517|693|434|
+|lineup|2443|35|1195|0|1213|321|392|241|
+|priority|2482|31|0|769|1682|425|539|345|
+|both|2444|33|1208|128|1075|284|345|213|
+
+#### Component tests
+
+|Candidate vs reference|Changed drafts|2022|2023|2024|2025|Net|Gains/losses|Net omitting 22 / 23 / 24 / 25|Paired p|Decision|
+|---|---:|---:|---:|---:|---:|---:|---|---|---:|---|
+|lineup vs neither|100|-2|-3|+2|+0|-3|11/14|-1 / +0 / -5 / -3|0.69004|defer|
+|both vs priority|67|+1|-2|+0|+1|+0|5/5|-1 / +2 / +0 / -1|1.00000|defer|
+|priority vs neither|81|-3|-3|+3|-1|-4|7/11|-1 / -1 / -7 / -3|0.48068|defer|
+|both vs lineup|18|+0|-2|+1|+0|-1|1/2|-1 / +1 / -2 / -1|1.00000|defer|
+
+#### Descriptive controls
+
+|Candidate vs reference|Changed drafts|2022|2023|2024|2025|Net|Gains/losses|Net omitting 22 / 23 / 24 / 25|Paired p|Decision|
+|---|---:|---:|---:|---:|---:|---:|---|---|---:|---|
+|neither vs engine|118|+3|+6|-3|-3|+3|17/14|+0 / -3 / +6 / +6|0.72010|descriptive|
+|neither vs backups|33|+3|+1|-1|+0|+3|4/1|+0 / +2 / +4 / +3|0.37500|descriptive|
+|lineup vs engine|101|+1|+3|-1|-3|+0|10/10|-1 / -3 / +1 / +3|1.00000|descriptive|
+|lineup vs backups|104|+1|-2|+1|+0|+0|11/11|-1 / +2 / -1 / +0|1.00000|descriptive|
+|priority vs engine|108|+0|+3|+0|-4|-1|9/10|-1 / -4 / -1 / +3|1.00000|descriptive|
+|priority vs backups|95|+0|-2|+2|-1|-1|7/8|-1 / +1 / -3 / +0|1.00000|descriptive|
+|both vs engine|94|+1|+1|+0|-3|-1|8/9|-2 / -2 / -1 / +2|1.00000|descriptive|
+|both vs backups|106|+1|-4|+2|+0|-1|11/12|-2 / +3 / -3 / -1|1.00000|descriptive|
+
+### Decision
+
+Defer both components. The lineup threshold cost three net titles without
+the priority charge and tied with it. The charge cost four net titles
+without the threshold and one with it. None of the four comparisons
+cleared the gate. Adding priority to lineup changed only 18 acquisition
+paths, with just three title flips. These estimates leave considerable
+uncertainty about small effects.
+
+The combined policy's earlier three-title advantage over the engine did
+not replicate. It won 17 versus 18 and made 83 playoffs versus 89.
+Lineup alone produced 218 starters from 241 successful backups (90.5%)
+versus 325 from 434 (74.9%) under neither. This improvement in selectivity
+coincided with 313 fewer backup starts. Priority alone reached 92 playoffs
+but won 17 titles. The highest title count, 21 under neither, is descriptive.
+That arm trailed the engine in 2024 and 2025 and lost its overall lead
+when 2023 was omitted. Do not select it from these outcomes.
+
+All 720 paths reconciled, including identical outcomes where the acquisition
+histories matched within a draft. A separate rerun of seed 2022971 matched
+all archived fields for engine, backups and both. Keep production unchanged.

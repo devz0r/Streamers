@@ -86,3 +86,20 @@ def test_four_comparisons_use_stricter_threshold_and_year_sensitivity():
     assert compare(delta)[-2:] == (.015625, False)
     delta.iloc[31] = 1
     assert compare(delta)[-1]
+
+
+def test_component_panel_and_archived_tables(capsys):
+    from score_backup_components import report, validate
+    d = pd.read_csv(ROOT / "reports/backup_components.csv")
+    report(d)
+    assert capsys.readouterr().out in (ROOT / "DECISIONS.md").read_text()
+    with pytest.raises(ValueError, match="unmatched"):
+        validate(d.iloc[1:])
+    with pytest.raises(ValueError, match="Same acquisitions"):
+        validate(d.assign(acquisition_path=0))
+    # Preserve option totals while falsely charging an inactive switch.
+    row = d[(d.arm == "lineup") & (d.rejected_gain > 0)].index[0]
+    d.loc[row, "rejected_gain"] -= 1
+    d.loc[row, "rejected_priority"] += 1
+    with pytest.raises(ValueError, match="Disabled"):
+        validate(d)

@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## ESPN backup components, 19 December 2026
+
+[Full comparisons and commands](DECISIONS.md#espn-backup-component-validation-19-december-2026).
+120 fresh drafts, i = 851–880, 2022–25. Engine / prior backups / neither /
+lineup / priority / both won 18 / 18 / 21 / 18 / 17 / 17 titles. Neither
+component improved title counts in either setting. The highest observed
+count came from a descriptive control with two losing years. No live change.
+Run `.venv/bin/python scripts/score_backup_components.py reports/backup_components.csv`.
+Treat these seeds as evaluated. Prefer new prospective waiver evidence
+before revisiting the rank penalty.
+
 ## Lineup-aware ESPN backups, 19 December 2026
 
 [Full comparisons and commands](DECISIONS.md#lineup-aware-espn-waiver-backups-19-december-2026).
@@ -7,8 +18,6 @@
 lineup screen won 4 / 8 / 7 titles. The screen improved backup starter
 usage to 73/78 but failed both adoption comparisons. No live change.
 Reproduce with `.venv/bin/python scripts/score_lineup_backups.py reports/lineup_backups.csv`.
-Treat these seeds as evaluated. Further validation should distinguish
-the effect of the priority charge from that of the lineup threshold.
 
 ## ESPN waiver usage, 19 December 2026
 
