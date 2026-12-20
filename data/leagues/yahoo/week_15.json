@@ -5347,7 +5347,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 14.8,
           "season_avg": null,
           "percent_owned": 97.0,
           "projection": null,
@@ -7882,7 +7882,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 13.53,
           "season_avg": null,
           "percent_owned": 100.0,
           "projection": null,
@@ -7956,14 +7956,14 @@
           "name": "Justice Hill",
           "position": "RB",
           "team": "BAL",
-          "status": "Q",
+          "status": "",
           "slot": "RB",
           "eligible_slots": [
             "RB",
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 7.7,
           "season_avg": null,
           "percent_owned": 38.0,
           "projection": null,
@@ -11808,7 +11808,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 16.42,
           "season_avg": null,
           "percent_owned": 99.0,
           "projection": null,
@@ -13197,7 +13197,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 8.74,
           "season_avg": null,
           "percent_owned": 47.0,
           "projection": null,
@@ -13440,7 +13440,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 7.27,
           "season_avg": null,
           "percent_owned": 28.0,
           "projection": null,
@@ -14667,7 +14667,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 4.91,
           "season_avg": null,
           "percent_owned": 17.0,
           "projection": null,
@@ -16137,7 +16137,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 11.41,
           "season_avg": null,
           "percent_owned": 86.0,
           "projection": null,
@@ -16299,7 +16299,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": null,
+          "platform_projection": 8.53,
           "season_avg": null,
           "percent_owned": 64.0,
           "projection": null,
@@ -33429,7 +33429,7 @@
     }
   ],
   "matchup": null,
-  "synced_at": "2026-12-20T21:30:55.664908+00:00",
+  "synced_at": "2026-12-20T21:55:36.954367+00:00",
   "extra": {
     "source": "yahoo-web",
     "playing": [
