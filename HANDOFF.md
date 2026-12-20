@@ -1,5 +1,15 @@
 # HANDOFF: streamer
 
+## Two-pick draft replay, 20 December 2026
+
+[Commands](DRAFT.md#run-the-two-pick-replay) ·
+[Findings](DECISIONS.md#two-pick-draft-replay-20-december-2026).
+The timing policy lost in all four years on 6,850 eligible R4 turns.
+No production change. The public files lack verified draft times.
+Next obtain timestamped preseason boards and draft start times. Replace
+the prior-year-only ranking and rerun survival calibration before expanding
+to TE or championship simulations. Keep private boards outside Git.
+
 ## Draft construction, 20 December 2026
 
 [Reproduce](DRAFT.md#reproduce-the-construction-study) ·

@@ -308,3 +308,24 @@ timing conditional on the two positions. It cannot price a TE alternative.
   and substitute outside the tracked players. Neither identifies opponent
   reactions. Report season differences and equal-room means, including
   ties. No policy adoption from this proxy experiment.
+
+### Run the two-pick replay
+
+Use the public cache from [public draft research](#public-draft-research)
+and local nflverse player_stats and rosters_weekly parquet files for
+2020–25 plus snap_counts for seasons with missing player totals (2025).
+The scorer requires a new output file.
+
+```sh
+cache="$HOME/.streamer-research/sleeper-73e88a86"
+.venv/bin/python scripts/public_drafts.py "$cache"
+out=$(mktemp -d)/results.csv
+OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/draft_pick_replay.py "$cache" data/raw "$out"
+cmp "$out" reports/draft_pick_replay.csv
+```
+
+[Results](DECISIONS.md#two-pick-draft-replay-20-december-2026).
+The public study provides no verified room timestamps. Current-year ADP,
+drafted-player lists and Week 1 rosters are excluded from the decision
+board. This conservative proxy misses roster changes and rookies.
+Use only as a research diagnostic.

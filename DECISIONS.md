@@ -1,5 +1,80 @@
 # Decisions
 
+## Two-pick draft replay, 20 December 2026
+
+[Design and commands](DRAFT.md#two-pick-replay-design) ·
+[Aggregate grades, all baselines and room standard errors](reports/draft_pick_replay.csv)
+
+**Reject the timing rule on this board.** It lost to taking the higher
+prior scorer first in every season. No draft, lineup or title change.
+The public boards lack verified start times and the public timestamp
+lookup was unavailable. The experiment isolates a specific timing choice
+with a stale board. It cannot measure the return on using accurate
+preseason projections.
+
+Of 1,159 audited 12-team rooms in 2022–25, 1,158 had an eligible turn.
+In R4, with one RB and at least one WR through R3, take the top remaining
+RB then a WR next turn or vice versa. Remove all earlier picks. Rank by
+positive previous-year Weeks 1–17 fantasy points plus league reception
+credit, using unique prior roster ID and position mappings. No rookies,
+injury updates, retirements or full custom scoring. Actual points are
+also through Week 17. No lineup optimization or replacement credits.
+A missing stat total in 1,815 repeated candidate slots in 2025 was scored
+zero after checking reserve listings in 16 weeks and no offensive snaps.
+The script stops on unresolved absences.
+
+Train the needs model on all earlier public seasons. Intervening managers
+pick twice, updating their own needs. They ignore the focal team's pick,
+so both paths share 256 draws of position demand. For each position,
+estimate the chance of taking each remaining rank 1–3 or deeper from
+earlier R4–5 picks since 2021, with one pseudocount per bucket. Move
+ranks up after each removal. Approximate exhaustion of the first three
+with the fourth player's value, even if he too might be taken. Choose
+the larger projected drop from waiting, breaking ties toward RB.
+Use realized player points only to grade both paths under these same
+probabilities. This is model-dependent. In the separate logged check
+exclude actual focal picks inside either top four and exhausted lists.
+Remove intervening opponents' recorded selections from the waiting list.
+This assumes a blocked pick is replaced outside that list and ignores
+any further adaptation. The resulting subset is selected.
+
+Average within each room then across rooms. Delta is the policy's
+two-player seasonal points minus higher prior points first.
+
+| Year | Turns | Higher first | Timing | Delta | Logged turns | Logged delta |
+|---|---:|---:|---:|---:|---:|---:|
+| 2022 | 1079 | 323.71 | 311.95 | −11.75 | 887 | −3.31 |
+| 2023 | 1470 | 294.21 | 294.15 | −0.07 | 1195 | −23.79 |
+| 2024 | 2346 | 270.88 | 263.88 | −7.00 | 1428 | −0.55 |
+| 2025 | 1955 | 184.60 | 176.64 | −7.96 | 1132 | −26.49 |
+| All | 6850 | 260.78 | 254.13 | −6.65 | 4642 | −13.48 |
+
+The rule changed the order 52.3% of the time. Always taking WR first
+scored 264.82 in simulation versus 247.50 for RB first. Logged results
+reversed that ordering (237.42 vs 252.45). Neither supports a fixed rule.
+Room standard errors ignore common player outcomes and repeated managers.
+
+### Survival to the next turn
+
+For each position's best remaining player, omit turns where the actual
+manager took him. Score against the real gap before R5. Compare Brier
+(lower wins) to prior observed survival by position and seat with one
+pseudocount per outcome. Rows cover 6,545 RB and 6,569 WR forecasts.
+
+| Year | RB baseline | RB model | WR baseline | WR model |
+|---|---:|---:|---:|---:|
+| 2022 | .1575 | .1712 | .1794 | .1884 |
+| 2023 | .2135 | .1780 | .1977 | .1672 |
+| 2024 | .0613 | .0815 | .2425 | .1694 |
+| 2025 | .4695 | .4348 | .2089 | .2001 |
+| All | .2292 | .2203 | .2116 | .1813 |
+
+RB deteriorated twice. WR passed the numerical screen, but the
+opportunity-cost policy failed and calibration varied markedly. In 2025
+the leading RB survived 35.6% against a forecast of 85.7%. A stale
+leader can recur across hundreds of rooms. Require timestamped player
+projections, actual eligibility and platform ranks before revisiting.
+
 ## Draft construction, 20 December 2026
 
 [Design and commands](DRAFT.md#draft-construction-study-design) ·
