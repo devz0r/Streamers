@@ -45,7 +45,7 @@
       "players": 131,
       "weeks": 4,
       "pairs": 0.7892376681614349,
-      "miss": 3.79,
+      "miss": 3.7899999999999996,
       "ours_pairs": 0.7850746268656716,
       "ours_miss": 3.8082442748091605,
       "scope": "played"
@@ -67,7 +67,7 @@
       "pairs": 0.7881219903691814,
       "miss": null,
       "ours_pairs": 0.784,
-      "ours_miss": 3.9881967213114757,
+      "ours_miss": 3.988196721311476,
       "scope": "played"
     },
     {
