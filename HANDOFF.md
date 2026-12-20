@@ -1,5 +1,12 @@
 # HANDOFF: streamer
 
+## Opponent research, 20 December 2026
+
+[Grade the two private boards](DRAFT.md#opponent-behavior-and-availability).
+Needs improves position loss in both rooms. Next obtain dated rankings
+and more drafts and test legal roster constraints. Do not feed the
+experimental probabilities into live decisions or title simulations yet.
+
 ## Historical draft replay, 20 December 2026
 
 [Runbook](DRAFT.md#paired-historical-replay) and

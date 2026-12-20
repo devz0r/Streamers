@@ -147,3 +147,37 @@ profiles and 2022–2025. Each repeat covers every seat. Inspect unmatched
 counts in seats.csv (players drafted across the whole room who lack any
 weekly projection), changed boards, roster depths, and paired gains/losses
 in summary.csv. Use --repeats only to examine simulation noise.
+
+## Opponent behavior and availability
+
+[Two-room evaluation](DECISIONS.md#opponent-draft-behavior-20-december-2026).
+With Python 3.11, the two private recap CSVs and local nflverse 2025 player
+statistics, run the following into a new directory.
+
+```sh
+OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/grade_draft_opponents.py \
+    ~/.streamer-drafts /tmp/opponent-audit
+```
+
+In addition to the retention fields, provide player and position (QB, RB,
+WR, TE, DST, K). Use full chronological snake boards. The CSV outputs
+contain aggregate scores and simulated distributions only.
+
+For experiments use `streamer.roster.draft_opponents`. Fit on an independent
+room with `fit` and estimate `rank_rates` on that room's pre-draft ranking.
+Encode positions by their index in POSITIONS. Use the following sequence
+for each proposed pick. Only the observed prefix and the proposed selection
+belong in the history. Reconstruct the remaining board after that selection.
+
+```python
+counts = next_turn(model, teams, rounds, prefix_including_proposal)
+odds = availability(counts, remaining_by_position, rank_probabilities)
+```
+
+The result maps (position index, player key) to probability of surviving
+until the same manager's next turn. Consecutive picks give certainty.
+A final pick returns None. Players outside the top three remaining at each
+skill position have no estimate. Keep missing estimates unknown.
+A ranking change requires re-estimating the rank probabilities using
+historical rankings from that source. Keep draft boards and raw pick
+histories private. No live integration or trading of draft picks is assumed.

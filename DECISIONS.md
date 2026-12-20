@@ -1,5 +1,70 @@
 # Decisions
 
+## Opponent draft behavior, 20 December 2026
+
+[Reproduce](DRAFT.md#opponent-behavior-and-availability) ·
+[Scores, counts and calibration](reports/draft_opponent_scores.csv) ·
+[Room distributions](reports/draft_opponent_rooms.csv)
+
+One 2026 ESPN room (10 × 16) and one Yahoo room (14 × 15). Train on the
+other entire room in each direction. These are retrospective transfer
+checks. Both drafts were already studied, share the same NFL season and
+have different rules. Neither direction establishes prospective accuracy.
+
+Fit penalized multinomial probabilities over six positions. Five stages
+cover rounds 1–3, 4–6, 7–9, remaining middle rounds and final three.
+Stage intercept penalty 1. Shared slope penalty 4. Needs adds unfilled
+position starters, count capped at three, and indicators for already holding
+a QB/TE or DST/K of that position. Runs adds count of that position over
+the previous four picks. No manager identifiers, individual preferences,
+hard roster limits, remaining player quality or direct FLEX covariate.
+Simulated rooms need not form legal final lineups.
+
+Score next position before every pick. After each observed selection,
+simulate 512 paths with updated seat holdings until the manager's next
+pick. Skip final picks and automatic consecutive turns for grading.
+Across 135 ESPN and 182 Yahoo gaps score whether at least 1, 2 and 3
+players at each position go, using half-count smoothing. Counts and
+players repeat across overlapping gaps. Score binary events with log
+loss clipped to [0.000001,0.999999] and Brier. Position scores use
+multiclass log loss and summed multiclass Brier.
+
+No verified dated ADP. For an independent proxy rank the four skill
+positions by positive 2025 regular-season PPR totals, omitting ambiguous
+names. Match normalized name and position. Coverage 129/140 ESPN and
+170/189 Yahoo skill picks. This omits rookies and can leave retired
+players high. From training picks estimate the chance of selecting each
+of the first three remaining ranks or another player, pooling positions
+with add-one smoothing and 20 prior picks. Advance a player's rank when
+someone ahead goes. Average survival over simulated demand. This assumes
+constant rank probabilities. Score whether each current top-three player
+goes before the next turn (1,620 and 2,184 player opportunities). Risk
+bins in the CSV use lower bounds 0, 0.1, 0.25 and 0.5.
+
+|Held out|Model|Position loss|Demand loss|Player loss|Player Brier|
+|---|---|---:|---:|---:|---:|
+|ESPN|Stage|1.496046|0.360363|0.428793|0.136274|
+|ESPN|Needs|1.378298|0.343793|0.424293|0.135386|
+|ESPN|Runs|1.377392|0.343556|0.424244|0.135388|
+|Yahoo|Stage|1.506652|0.325953|0.505087|0.167406|
+|Yahoo|Needs|1.405996|0.324910|0.504411|0.167429|
+|Yahoo|Runs|1.406953|0.326155|0.505313|0.167688|
+
+Across 2,048 simulated rooms per model, needs predicts 5.56 ESPN and
+7.94 Yahoo teams drafting multiple QBs (seven observed in each), and
+6.35 and 7.21 multiple TEs (seven and ten observed). The observed eight
+later QB picks per league include third QBs. Yahoo WR count 78 exceeds
+the simulated 10th–90th percentile range 62–75. First-pick statistics
+use room length plus one for absence. Triples count overlapping windows.
+The secondary run diagnostic conditions on the last two picks matching.
+Adding runs improves that subset in both rooms but hurts Yahoo overall.
+The backup diagnostics condition on holding at least one at that position.
+
+Keep roster needs for further research. Defer the run effect and player
+odds in production. Yahoo player Brier worsened slightly despite lower
+log loss. Require more rooms, independent draft-day rankings and legal
+roster simulation before revisiting championship comparisons.
+
 ## Paired draft replay, 20 December 2026
 
 [Commands and board schema](DRAFT.md#paired-historical-replay) ·
