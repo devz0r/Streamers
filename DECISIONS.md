@@ -1,5 +1,98 @@
 # Decisions
 
+## Preseason projections, 20 December 2026
+
+[Design and reproduction](DRAFT.md#preseason-projection-experiment) ·
+[All MAE, RMSE and subgroup rows](reports/preseason_scores.csv) ·
+[Replay and availability](reports/preseason_replay.csv) ·
+[Paired board comparison](reports/preseason_paired.csv)
+
+**Keep for research.** Projections improved in every season. Rookie
+capital, usage and age each helped in all four years. The timing rule
+still lost overall, and draft results depended heavily on 2024. No
+production or title-model change. No model was refitted after inspection.
+
+### Points through Week 17
+
+One observation per eligible RB or WR season, full PPR. Lower mean
+absolute error is better. Each removal compares to the full specification.
+The last column counts seasons in which including the group hurt MAE.
+
+| Model | 2022 | 2023 | 2024 | 2025 | All | Worse |
+|---|---:|---:|---:|---:|---:|---:|
+| Prior, zero for rookies | 42.087 | 42.746 | 44.023 | 43.463 | 43.053 | |
+| Fitted prior and rookie indicator | 41.288 | 40.149 | 42.894 | 39.942 | 41.063 | |
+| Full | 39.142 | 35.865 | 38.982 | 36.349 | 37.599 | |
+| Remove rookie capital | 40.998 | 38.449 | 40.766 | 38.347 | 39.657 | 0 |
+| Remove usage | 39.475 | 36.152 | 39.295 | 37.091 | 38.014 | 0 |
+| Remove age | 39.302 | 35.904 | 39.275 | 36.384 | 37.731 | 0 |
+| Remove experience | 39.100 | 35.955 | 38.877 | 36.109 | 37.528 | 3 |
+| Remove efficiency | 38.876 | 35.674 | 38.916 | 36.461 | 37.492 | 3 |
+| Remove trade | 39.004 | 35.898 | 38.956 | 36.482 | 37.597 | 2 |
+| Remove vacated workload | 38.946 | 35.775 | 38.975 | 36.397 | 37.535 | 3 |
+| Remove injuries | 39.061 | 36.103 | 39.080 | 36.001 | 37.578 | 2 |
+
+Overall RMSE fell from 64.42 (prior) and 56.91 (fitted) to 53.22.
+Injuries and vacated workload helped RMSE slightly but failed MAE.
+Compared to fitted, MAE fell from 57.55 to 41.07 on 212 rookies,
+38.62 to 37.09 on 1,430 veterans and 63.58 to 62.37 among the
+288 prior top-36 RBs and WRs. Only 26 player-seasons involved matched
+trades. There were 164 with recorded vacated volume and 606 with
+prior injury flags. Sparse coverage limits conclusions.
+
+All 2,047 completed regular-season games through Week 17 across
+2018–25 had stats from both teams. No recorded stats counts as zero
+season points, including players who never played again. This is a
+scoring convention, not a claim of verified inactivity. Removing the
+349 such labels from the evaluation leaves 1,293 cases with fitted
+MAE 44.31 versus full 41.53. The narrower replay checks missing totals
+separately against reserve and snap evidence.
+
+Age uses birth year for veterans and reported draft age for rookies,
+with a slope change at 27. Experience includes a second-year indicator.
+Usage includes stat weeks, attempts, targets, opportunities per stat
+week and late workload. Yardage rates add ten denominator opportunities.
+Rookie capital is log(300 / overall selection). Trade features include
+prior points interacted with a move. Vacancies count prior same-position
+carries and targets of traded players matched to their last team.
+The injury variables count prior Out and RES/PUP weeks. They miss
+August injury news. Free-agent changes, undrafted rookies and veterans
+without positive prior scoring are absent from the respective inputs.
+Historical records can be revised. August 1 is a reconstructed scenario
+and cannot establish availability at each undated fantasy draft.
+
+### Draft consequences
+
+Rerun the [two-pick design](DRAFT.md#two-pick-replay-design) with the
+full preseason specification at each league's reception rate, rebuilding
+rank hazards. Each row averages within room, then across rooms. Higher
+first means choosing the higher projected scorer in R4. The two picks
+always add one RB and one WR. The logged column compares higher first
+across boards on their common observable subset.
+
+| Year | Turns | Old higher first | New higher first | New timing | Timing minus higher | Logged board gain |
+|---|---:|---:|---:|---:|---:|---:|
+| 2022 | 1079 | 323.71 | 336.30 | 335.26 | −1.04 | +17.44 |
+| 2023 | 1470 | 294.21 | 307.83 | 298.00 | −9.83 | −30.07 |
+| 2024 | 2346 | 270.88 | 392.90 | 395.21 | +2.31 | +130.34 |
+| 2025 | 1955 | 184.60 | 142.94 | 143.15 | +0.21 | −68.90 |
+| All | 6850 | 260.78 | 292.29 | 290.76 | −1.53 | +18.14 |
+
+Among 1,158 rooms the higher-first board change gained 31.51 simulated
+pair points. Removing 2024 reversed it to −9.81. The 3,875 common logged
+turns in 1,127 rooms reversed to −33.03 without 2024. Candidate identities
+and calibrated rank hazards change together. Both checks reuse player
+outcomes across rooms, so room standard errors understate uncertainty.
+A player without scoring stats appeared in 1,751 candidate slots in
+2025. Prior reserve flags cannot capture all preseason absences.
+
+On the new board survival Brier improved from .2412 to .2288 for RB
+and .2344 to .2217 for WR relative to seat history. Both lost twice.
+Top remaining RB survival was predicted at 70.8% versus 53.0% observed.
+Do not promote either forecast or the timing adjustment. Obtain dated
+availability, platform ranks and actual room times before further tests.
+No postseason or championship outcomes were measured.
+
 ## Two-pick draft replay, 20 December 2026
 
 [Design and commands](DRAFT.md#two-pick-replay-design) ·

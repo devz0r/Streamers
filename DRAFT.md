@@ -356,3 +356,43 @@ replay. Train projections for each reception setting and rebuild historical
 rank hazards from out-of-year predictions starting in 2021. Compare the
 same eligible turns and report logged sensitivity separately since tracked
 players and exclusions change. No live adoption or title inference.
+
+### Reproduce preseason projections and replay
+
+From a full Python 3.11 development checkout with public nflverse caches
+under data/raw, use the following commands. The new inputs are public
+nflverse releases and a pinned DynastyProcess ID crosswalk. Only GSIS
+and Sleeper ID columns are read from the latter. Keep all inputs local.
+
+```sh
+set -e
+cache="$HOME/.streamer-research/sleeper-73e88a86"
+.venv/bin/python scripts/public_drafts.py "$cache"
+root=$(mktemp -d)
+base=https://github.com/nflverse/nflverse-data/releases/download
+for y in $(seq 2018 2025); do
+    ln -s "$PWD/data/raw/player_stats_$y.parquet" "$root/"
+    if [ "$y" -lt 2020 ]; then
+        curl -fsSL "$base/weekly_rosters/roster_weekly_$y.parquet" -o "$root/rosters_weekly_$y.parquet"
+    else
+        ln -s "$PWD/data/raw/rosters_weekly_$y.parquet" "$root/"
+    fi
+    if [ "$y" -lt 2021 ]; then
+        curl -fsSL "$base/injuries/injuries_$y.parquet" -o "$root/injuries_$y.parquet"
+    else
+        ln -s "$PWD/data/raw/injuries_$y.parquet" "$PWD/data/raw/snap_counts_$y.parquet" "$root/"
+    fi
+done
+ln -s "$PWD/data/raw/schedules.parquet" "$root/"
+for source in draft_picks trades; do
+    curl -fsSL "$base/$source/$source.parquet" -o "$root/$source.parquet"
+done
+curl -fsSL https://raw.githubusercontent.com/dynastyprocess/data/b1fabd09eaf6863948ad648eddc65f549e02422b/files/db_playerids.csv -o "$root/ids.csv"
+checks="$PWD/reports/preseason_sources.sha256"
+(cd "$root" && sha256sum -c "$checks")
+OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/preseason.py "$cache" "$root" "$root/results"
+for file in "$root"/results/*.csv; do cmp "$file" "reports/$(basename "$file")"; done
+```
+
+If public release files change, review the differences before updating
+any fingerprints. [Results](DECISIONS.md#preseason-projections-20-december-2026).

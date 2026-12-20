@@ -192,6 +192,10 @@ def run(rooms, data, root):
         for y in range(2021, 2026)
         for rate in {r.points for r in rooms}
     }
+    return replay(rooms, data, root, boards)
+
+
+def replay(rooms, data, root, boards):
     rows = []
     for year in range(2022, 2026):
         missing = set()
@@ -208,7 +212,7 @@ def run(rooms, data, root):
                     x[1] for values in options.values() for x in values if x[1] not in actual
                 )
                 results = grade(r, i, stop, options, *predictions, baseline[i - 36], actual)
-                rows.append(dict(year=year, room=index, **results))
+                rows.append(dict(year=year, room=index, pick=i, **results))
         verify_zeroes(root, year, missing)
     return pd.DataFrame(rows)
 

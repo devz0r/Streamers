@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Preseason projections, 20 December 2026
+
+[Reproduce](DRAFT.md#reproduce-preseason-projections-and-replay) ·
+[Results](DECISIONS.md#preseason-projections-20-december-2026).
+The August 1 RB/WR model improved points MAE in all four seasons.
+Age, usage and rookie pick capital passed the research screen. The
+two-pick replay gain reversed without 2024. No live change. Next secure
+dated health and eligibility, platform boards and actual draft times.
+Test player concentration and transfer to both league sizes before
+using any draft rule. Keep source data and private boards outside Git.
+
 ## Two-pick draft replay, 20 December 2026
 
 [Commands](DRAFT.md#run-the-two-pick-replay) ·
