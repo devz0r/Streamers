@@ -564,3 +564,26 @@ order. A larger weight allows greater disagreement. All policies use
 the same opponents within each paired scenario. The focal manager
 sees only the shared market, their own board and earlier selections.
 [Evidence and limitations](DECISIONS.md#full-draft-market-replay-20-december-2026).
+
+## Title optimizer design
+
+Freeze before scoring. Repeat the primary full-draft ADP scenarios,
+one seed per seat, 2022–25, both opponent settings and formats. Compare
+each legal position's market leader and the next player at the benchmark
+position, including the two unit rounds. Replan each turn. For each
+candidate complete the snake three times with independent opponent
+orders drawn separately from the evaluation room, shared across choices.
+Use ADP on future focal turns. Forecast titles from each completion
+with 256 paired synthetic seasons, regular wins, points tiebreak,
+two byes and a six-team bracket. Keep ADP unless a candidate gains
+at least one estimated percentage point. Report all decisions as
+aggregate diagnostics. The maximum of noisy estimates is optimistic.
+
+Use prior seasons since 2020 to estimate skill scoring and availability
+by position and reference price. Approximate depth and replacement in
+the inner simulation. Never supply current NFL results, weekly forecasts
+or actual opponent preferences to the selector. Grade decisions with
+the unchanged historical weekly engine, including claims and Week 1
+drafted units. Require more titles, at most one worse year, consistent
+opponent settings and evidence beyond one season. Research only given
+the undated reference markets and synthetic opponents.
