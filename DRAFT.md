@@ -454,3 +454,32 @@ for file in "$status_dir"/results/*.csv; do cmp "$file" "reports/$(basename "$fi
 ```
 
 [Findings](DECISIONS.md#preseason-roles-and-availability-20-december-2026).
+
+## Market replay design
+
+Freeze before scoring. Use the existing draft-ID hash split. Compute
+Sleeper mean pick (undrafted costs pick 181, later picks capped there)
+and market order from reference rooms only. Test other rooms in 2022–25.
+Undated drafts mean this is a retrospective information experiment.
+It cannot validate a live forecast. Never use evaluation picks in the
+reference pool. The player universe is the independent preseason panel.
+
+Fit position ridge as in the role study, adding log market pick, pick,
+drafted fraction and market order. Optionally add independently archived
+Sleeper board rank with market order as fallback. Compare full PPR MAE.
+Estimate lower 10th and upper 90th percentiles using prior forward errors
+in top-60 vs later ADP buckets, with pooled fallback below 30 observations.
+Report coverage. Fit separately for each reception rate.
+
+At the same R4 turns, compare role, market order, blended projection,
+lower-bound and expected cost of waiting decisions. Take one RB and
+one WR. Forecast passing each of the top four blended candidates per
+position from reference picks conditional on surviving the focal pick,
+with five prior observations from pooled rank/position rates. Compare
+with pooled and ADP cutoff forecasts by Brier on identical observable
+cases. Approximate expected fallback from independent survival and a
+fourth-rank floor. Evaluate actual pair points using the logged gap
+only where every policy is observable and the focal manager selected
+outside all tracked lists. Assume blocked opponents substitute outside
+the lists. Report equal-room means, exclusions and player concentration
+including leave-one-player-out ranges. No adoption from this experiment.
