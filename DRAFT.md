@@ -278,3 +278,33 @@ retrospectively and cannot be used as draft-day information. The
 [results](DECISIONS.md#draft-construction-20-december-2026) include
 two additional exploratory checks, exact-round timing and first player
 at the position held fixed by season. Neither selects a draft rule.
+
+## Two-pick replay design
+
+First decision experiment, frozen before scoring. Use public 12-team rooms
+from 2022–25. At each R4 turn with exactly one RB and at least one WR,
+compare taking another RB now and a WR in R5 against the reverse order.
+Both paths add one of each. The starting roster and available players
+come only from the first three rounds and earlier R4 picks. This tests
+timing conditional on the two positions. It cannot price a TE alternative.
+
+* Missing verified room dates preclude current-year market inputs.
+  Rank returning RBs and WRs by previous regular season points through
+  Week 17, adjusted for points per reception, with stable ID tie breaks.
+  Keep even players who subsequently miss the year. No rookie forecasts.
+* Simulate intervening position counts with the needs model fitted on
+  earlier rooms only, 256 paired draws. Estimate top-three remaining
+  rank hazards from earlier seasons' R4–5 picks on the same proxy,
+  starting in 2021. Use rank four as a floor for expected value.
+  Choose the position with more expected points lost by waiting.
+  Compare to higher prior points first, unconditional RB and WR first.
+* Grade predicted survival of the best available player at each position
+  against actual intervening selections when the current manager did
+  not take him. Compare Brier with position-specific historical survival
+  by snake seat. Score paired full-season points through Week 17 using
+  simulated availability, then separately check the logged opponent
+  sequence when the actual R4 selection was outside both top fours.
+  The latter assumes opponents keep their original choices unless blocked
+  and substitute outside the tracked players. Neither identifies opponent
+  reactions. Report season differences and equal-room means, including
+  ties. No policy adoption from this proxy experiment.
