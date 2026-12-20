@@ -1,5 +1,15 @@
 # HANDOFF: streamer
 
+## Full draft market replay, 20 December 2026
+
+[Reproduce](DRAFT.md#reproduce-the-full-draft) ·
+[Results](DECISIONS.md#full-draft-market-replay-20-december-2026).
+Ran 576 paired scenarios from the full snake through the championship
+in both formats. No alternative consistently beat ADP. Keep the research
+offline. The Yahoo blend result changed direction with opponent weights.
+Prioritize dated platform boards, room timestamps and prospective testing.
+Weekly inputs require trusted local pickle caches. No production change.
+
 ## Market replay, 20 December 2026
 
 [Run](DRAFT.md#run-the-market-experiment) ·

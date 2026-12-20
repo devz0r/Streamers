@@ -537,3 +537,30 @@ the title game using the historical championship engine.
   Require positive overall lift with at most one worse season, consistency
   across opponent settings and adequate evidence beyond shared seasons.
   No production adoption from retrospective market inputs.
+
+After seeing the primary run, repeat the unchanged design with two
+additional seeds per seat to check sensitivity to the small number of
+title flips. Keep the first run separate and report the extra seeds
+even if their conclusions differ. These share the same NFL outcomes.
+
+### Reproduce the full draft
+
+Use the trusted local weekly and unit inputs from
+[paired historical replay](#paired-historical-replay) (`work`), plus
+the public cache, nflverse root and July files from
+[the role study](#reproduce-the-role-study). Weekly inputs are pickles.
+Only load caches you generated yourself. Keep all source inputs local.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+out=$(mktemp -d)/full
+.venv/bin/python scripts/full_draft.py "$cache" "$root" "$status_dir" "$work" "$out" --repeats 3
+for file in "$out"/full_draft_*.csv; do cmp "$file" "reports/$(basename "$file")"; done
+```
+
+The default single repeat reproduces the primary run only. Opponent
+weights are the share assigned to each manager's sampled reference
+order. A larger weight allows greater disagreement. All policies use
+the same opponents within each paired scenario. The focal manager
+sees only the shared market, their own board and earlier selections.
+[Evidence and limitations](DECISIONS.md#full-draft-market-replay-20-december-2026).

@@ -1,8 +1,9 @@
 """Paired snake drafts. Only one seat's draft limits vary within each comparison."""
 
-from datetime import datetime
 import math
 import re
+from datetime import datetime
+
 import numpy as np
 
 from ..league.model import PlayerRow
@@ -68,7 +69,21 @@ def room(players, profile, seed, mine, policy):
     return state
 
 
-def season_result(state, data, mine, waivers):
+def start_drafted_units(sides, available, opening_units):
+    """Replace Week 1 streaming choices with the team's two draft picks."""
+    units = {p.player_id: p for p in available}
+    picks = [pid for pair in opening_units for pid in pair]
+    if len(set(picks)) != len(picks) or len(opening_units) != len(sides):
+        raise ValueError("Invalid opening unit rosters")
+    for team, starters in sides.items():
+        pair = [units[pid] for pid in opening_units[team]]
+        for rows in (pair, starters[-2:]):
+            if tuple(p.position for p in rows) != tuple(lr.UNIT_SLOTS):
+                raise ValueError("Expected two unit slots")
+        starters[-2:] = pair
+
+
+def season_result(state, data, mine, waivers, opening_units=None):
     size = len(state.teams[0].roster)
     for w in range(1, lr.LAST_WEEK + 1):
         snap, pairs, active = cr.board(state, data.rows[w], w, data.year, data.cfg, data.bye)
@@ -82,6 +97,8 @@ def season_result(state, data, mine, waivers):
             cr.clear(state, active, pool, snap.starting_slots, mine, None)
         cr.check(state, size)
         sides = cr.starters(snap, pairs, active, data.units[w], mine, False, 0, state.stats)
+        if w == 1 and opening_units is not None:
+            start_drafted_units(sides, data.units[w], opening_units)
         cr.settle(state, w, pairs, sides, data.points, mine)
     t = state.teams[mine]
     if len(state.results) != 5 or t.wins + t.ties + t.losses != 14:

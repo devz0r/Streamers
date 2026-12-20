@@ -1,5 +1,98 @@
 # Decisions
 
+## Full draft market replay, 20 December 2026
+
+[Design and commands](DRAFT.md#full-draft-market-design) ·
+[Primary](reports/full_draft_primary.csv) ·
+[Two additional seeds](reports/full_draft_additional.csv) ·
+[Combined by season, format and opponent weight](reports/full_draft_summary.csv) ·
+[Simulated seats](reports/full_draft_seats.csv)
+
+### How to read this study
+
+Each scenario has four drafts. One manager changes policy. The other
+managers keep their preferences but react to earlier selections and
+their remaining requirements. Repeat for every seat, both market
+settings and both formats in each season. Reference choices and
+schedules are seeded. The two settings reuse the same sampled orders.
+The seed check repeats the complete comparison so seed zero can be
+verified against the original run. Shared NFL outcomes and shared
+markets mean these are not independent observations of title odds.
+
+The 12-team Sleeper reference orders are the source of player eligibility
+and market prices for both synthetic formats. The benchmark follows
+mean pick across all reference boards, counting missing and late picks
+at 181. Ties use player ID. Opponents weight a sampled reference board
+35% or 65%, giving the remaining weight to mean pick. Each opponent
+balances their own roster, including a penalty for backups. The focal
+ADP manager uses only hard requirements and caps. Scarcity simulates
+the intervening opponents with those depth adjustments and public ADP,
+holding the current pick open so it estimates what survives a pass.
+Blend uses the market study's full-PPR RB/WR forecast after choosing a
+position. If the leader has no projection, retain market order.
+
+The skill limits are 1–2 QB, 2–6 RB, 2–6 WR and 1–2 TE, leaving enough
+players to fill one ESPN or two Yahoo FLEX slots. D/ST and K occupy
+the last two rounds for all managers. K is a team proxy based on July
+listings, taking the earliest price for multiple kickers per team in
+each reference draft. Drafted units start Week 1. All teams then stream
+weekly in reverse standings order. Coverage and rolling waiver upgrades
+start in Week 2. Use the existing weekly projections to start players,
+then bank historical points, with 14 regular weeks and a six-team
+playoff through Week 17. Yahoo reseeds. No trades.
+
+These are retrospective experiments. Reference drafts may include
+later news, and market prices do not represent either platform's
+historical ranks. This design cannot price early unit picks or measure
+the effects of retaining units. Exclude ambiguous positions and missing
+identity or club mappings (0, 5, 6 and 18 reference IDs by season).
+The unmatched column counts drafted skill players across the entire
+room without a weekly projection all season. The engine retains absent
+players as stubs. Other limitations from the preceding championship
+work include status timing, closing lines and missing scores as zero.
+No 2026 results, personal draft data or platform transactions enter
+these simulations.
+
+### Decision
+
+Keep ADP as the benchmark. No alternative passed. No live policy or
+ranking change. In 576 paired scenarios (2,304 focal team-seasons)
+only the Yahoo blend beat ADP on total titles, by one. It lost in two
+years and depended on opponent behavior. It won 7 versus 14 titles at
+35% reference weight and 25 versus 17 at 65%. It also lost 32 playoff
+berths. No candidate has demonstrated a robust title advantage.
+
+| Format and season | Scenarios per policy | ADP titles | Roster | Scarcity | Blend |
+|---|---:|---:|---:|---:|---:|
+| ESPN 2022 | 60 | 8 | 5 | 5 | 7 |
+| ESPN 2023 | 60 | 7 | 11 | 9 | 8 |
+| ESPN 2024 | 60 | 10 | 7 | 6 | 2 |
+| ESPN 2025 | 60 | 7 | 4 | 10 | 7 |
+| ESPN all | 240 | 32 | 27 | 30 | 24 |
+| Yahoo 2022 | 84 | 7 | 7 | 8 | 10 |
+| Yahoo 2023 | 84 | 11 | 5 | 6 | 8 |
+| Yahoo 2024 | 84 | 2 | 4 | 8 | 7 |
+| Yahoo 2025 | 84 | 11 | 3 | 8 | 7 |
+| Yahoo all | 336 | 31 | 19 | 30 | 32 |
+
+| Format and policy | Wins | Points | Playoffs | Byes | Finals | Titles gained / lost vs ADP |
+|---|---:|---:|---:|---:|---:|---:|
+| ESPN ADP | 7.17 | 1713.2 | 155 | 53 | 48 | — |
+| ESPN roster | 7.19 | 1711.5 | 155 | 63 | 59 | 22 / 27 |
+| ESPN scarcity | 7.11 | 1713.9 | 147 | 58 | 51 | 17 / 19 |
+| ESPN blend | 6.85 | 1690.2 | 138 | 42 | 54 | 19 / 27 |
+| Yahoo ADP | 7.40 | 1745.9 | 178 | 60 | 65 | — |
+| Yahoo roster | 7.13 | 1729.2 | 159 | 51 | 49 | 15 / 27 |
+| Yahoo scarcity | 7.24 | 1740.5 | 165 | 61 | 51 | 25 / 26 |
+| Yahoo blend | 6.94 | 1708.4 | 146 | 41 | 51 | 26 / 25 |
+
+Wins and regular-season points are averages. Other columns count
+simulated seasons. In the primary ESPN run the blend led 10–7 in
+titles. On the two additional seeds it trailed 14–25. For Yahoo the
+corresponding counts were 12–10 then 20–21. The full repeat reproduced
+every primary seat result. More seeds address simulation variation only.
+Get verified platform boards and test on new seasons before adoption.
+
 ## Market replay, 20 December 2026
 
 [Design and commands](DRAFT.md#market-replay-design) ·
