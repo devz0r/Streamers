@@ -505,3 +505,35 @@ before use. Missing ranks use average tied rank by capped mean pick.
 Both sources are capped at rank 181. Keep inputs outside Git. A date
 before August 1 ET is insufficient to prove a room drafted later.
 [Results](DECISIONS.md#market-replay-20-december-2026).
+
+## Full draft market design
+
+Freeze before scoring. Simulate each seat once per season (2022–25)
+in the 10-team ESPN and 14-team Yahoo formats at each of two opponent
+settings. Pair schedules, initial priority and opponent preferences.
+Use the prior market study's reference rooms only. No known draft dates
+or verified platform ranks, so this is a synthetic sensitivity test.
+Model all 16 or 15 rounds. Reserve the last two for team D/ST and
+team K, use those units in Week 1 and resume common streaming in Week 2.
+Grade projected lineups, rolling waivers and actual weekly scores through
+the title game using the historical championship engine.
+
+* Benchmark is earliest available market pick subject to starter needs
+  and existing position caps. Opponents react to the remaining pool and
+  their own roster. Blend market price with a separately sampled reference
+  order per opponent at 35% and 65% reference weight.
+* Roster policy adds 36 picks to backup QB/TE prices and 12 picks to
+  bench RB/WR prices once starters including FLEX are covered. Opponents
+  use the same depth adjustments.
+* Scarcity additionally favors positions projected to lose more market
+  value before our next pick. Roll intervening opponents forward using
+  only market prices and their current rosters. Subtract half the
+  projected positional price gap, capped at a 24-pick bonus.
+* Blend uses scarcity to choose position, then takes the best market
+  model projection among RBs or WRs at that position within 12 picks
+  of the leader. No change at QB/TE. No updated forecasts during drafts.
+* Report paired championship flips, playoff and bye rates, regular wins
+  and points, including unchanged decisions. Title rate is primary.
+  Require positive overall lift with at most one worse season, consistency
+  across opponent settings and adequate evidence beyond shared seasons.
+  No production adoption from retrospective market inputs.
