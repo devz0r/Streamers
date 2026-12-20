@@ -1,5 +1,109 @@
 # Decisions
 
+## Draft retention and replacement value, 20 December 2026
+
+The supplied ESPN recap and Yahoo PDF supersede the earlier missing-board
+status. Private boards contain 160 and 210 unique platform IDs respectively.
+Use a full checkout including history through 5e64630f and local 2026
+nflverse player stats and schedule parquet caches. Supply private espn.csv
+and yahoo.csv with season, platform, overall, round, seat, position and
+platform_player_id. Seats start at one in first-round order. Keep these
+files outside Git.
+
+```sh
+.venv/bin/python scripts/draft_retention.py ~/.streamer-drafts
+.venv/bin/python scripts/draft_retention.py ~/.streamer-drafts --depth 5
+```
+
+Match each team to its unique largest drafted-roster overlap on the first
+usable snapshot (minimum observed 14 ESPN, 10 Yahoo). All 24 matched
+one-to-one. Held means present on the drafting team at the last saved
+snapshot of that week. A reacquired player counts. Elsewhere and absent
+cannot establish trades or drops. Starts are listed starter slots on the
+drafting team in Weeks 3–14. Some snapshots precede final lineup lock.
+Second and later selections at a position use 2+, even if promoted or
+used at FLEX. Round bands end at 16 ESPN and 15 Yahoo.
+
+Rescore matching player name and team on each league sheet, including
+individual kickers. D/ST uses graded team history. Missing lines are
+unresolved. For each start with data subtract the mean observed score
+among the top three positive projected free agents at the same position
+in the last usable snapshot before the week's first kickoff. Use ESPN
+platform projections for both leagues since Yahoo lacks wire projections,
+restricted to each league's own available pool. Require two scores without
+substituting lower ranks. Yahoo Week 3 has no qualifying pregame snapshot.
+Unobserved zeroes could bias this estimate. Waiver priority, roster
+legality, byes, changing availability and actual replacement choices
+are not simulated. FLEX opportunity cost can differ from same-position cost.
+
+### Observed results
+
+Wire N counts starts with both scores. Surplus totals include only these
+comparisons. A dash indicates no comparison.
+
+
+**ESPN**
+
+|Group|Picks|Held W3|W8|W14|Any roster W14|Starts|Scored|Wire N|Surplus|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|DST|10|5|5|5|7|36|36|36|86.3|
+|K|10|7|3|1|3|44|44|44|49.0|
+|QB|10|9|7|6|6|55|55|55|302.5|
+|QB2+|8|7|6|5|5|25|25|25|86.9|
+|RB|49|42|33|32|40|221|219|219|1929.8|
+|TE|10|10|9|9|10|62|62|62|246.4|
+|TE2+|7|5|3|3|4|37|37|37|215.7|
+|WR|56|50|39|33|43|261|257|257|1356.2|
+|R1–4|40|40|39|38|38|337|334|334|2577.4|
+|R5–8|40|38|28|24|31|178|177|177|845.3|
+|R9–12|40|37|24|20|27|130|130|130|600.3|
+|R13+|40|20|14|12|22|96|94|94|250.0|
+
+**YAHOO**
+
+|Group|Picks|Held W3|W8|W14|Any roster W14|Starts|Scored|Wire N|Surplus|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|DST|11|5|3|1|6|27|27|23|18.3|
+|DST2+|1|1|0|0|1|1|1|0|—|
+|K|9|8|2|1|6|38|38|30|40.0|
+|QB|14|13|12|10|10|86|86|77|501.7|
+|QB2+|8|4|4|3|6|27|27|25|196.4|
+|RB|63|52|49|42|51|346|341|307|2074.9|
+|TE|14|13|12|11|13|114|111|100|561.8|
+|TE2+|12|10|9|4|7|63|63|57|127.5|
+|WR|78|69|55|48|59|425|416|374|1947.2|
+|R1–4|56|56|54|50|50|466|454|406|3123.3|
+|R5–8|56|51|46|37|43|342|340|308|1485.3|
+|R9–12|56|43|33|24|42|222|219|195|500.0|
+|R13+|42|25|13|9|24|97|97|84|359.1|
+
+### Opportunity cost diagnostic
+
+Pair each pick in draft order with the next RB or WR taken by a different
+team within one league round, without reusing alternatives within a group.
+After observing repeats in the initial comparison, enforce uniqueness.
+The alternatives earned starts on different rosters. These are descriptive
+totals, not interchangeable player outcomes. Picks with no measured
+contribution add nothing to the total. Gaps are first group minus RB/WR,
+in fantasy points summed over observed starts. LOO removes one pair at
+a time. The last column repeats the comparison with five wire options.
+
+|League|Pick|Pairs|Starts vs alternative|Wire N vs alternative|Surplus vs alternative|Gap|LOO gap range|Five-option gap|
+|---|---|---:|---|---|---|---:|---|---:|
+|ESPN|QB2+|8|25 / 22|25 / 21|86.9 / 225.1|−138.2|−184.8 to 36.3|−145.0|
+|ESPN|TE2+|7|37 / 11|37 / 11|215.7 / 68.8|146.9|62.7 to 182.7|147.3|
+|ESPN|K|7|38 / 13|38 / 12|20.3 / 32.3|−12.0|−58.3 to 27.5|−26.2|
+|ESPN|First DST|10|36 / 24|36 / 22|86.3 / 73.7|12.6|−10.6 to 82.0|−29.8|
+|Yahoo|QB2+|8|27 / 19|25 / 16|196.4 / 37.0|159.4|71.2 to 178.9|147.9|
+|Yahoo|TE2+|12|63 / 49|57 / 44|127.5 / 58.4|69.1|16.5 to 115.5|62.6|
+|Yahoo|K|8|35 / 20|28 / 18|44.3 / 45.8|−1.5|−29.2 to 25.3|−17.4|
+|Yahoo|First DST|11|27 / 12|23 / 10|18.3 / 4.0|14.3|0.7 to 25.7|−8.5|
+
+No backup kickers were drafted. The only backup defense had no paired
+start. Test TE depth and Yahoo QB depth in future paired replays. ESPN
+QB depth depends on one pair. D/ST signs flip with wire depth. No title
+effect, causal benefit or production change established by two rooms.
+
 ## Draft preservation audit, 20 December 2026
 
 [Collection commands, source inventory and frozen evaluation plan](DRAFT.md).

@@ -1,5 +1,13 @@
 # HANDOFF: streamer
 
+## Draft retention update, 20 December 2026
+
+Both private 2026 draft boards are now available from user recaps.
+Keep espn.csv and yahoo.csv privately backed up. See the
+[results and commands](DECISIONS.md#draft-retention-and-replacement-value-20-december-2026).
+Next test depth versus later RB/WR in matched draft replays using
+dated preseason boards. No draft policy adopted.
+
 ## Draft evidence, 20 December 2026
 
 See [draft audit](DECISIONS.md#draft-preservation-audit-20-december-2026)
