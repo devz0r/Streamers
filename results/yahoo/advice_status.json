@@ -1,8 +1,8 @@
 {
   "week": 15,
   "season": 2026,
-  "roster_sync": "2026-12-17T18:03:46.817539+00:00",
-  "enabled": false,
-  "reason": "Yahoo session has expired. The league connection needs to be renewed.",
+  "roster_sync": "2026-12-20T00:17:41.454125+00:00",
+  "enabled": true,
+  "reason": "",
   "team_views": 0
 }

@@ -2,8 +2,8 @@
   "profile": "yahoo",
   "platform": "yahoo",
   "week": 15,
-  "ok": false,
-  "error": "Yahoo session has expired. The league connection needs to be renewed.",
-  "synced_at": null,
-  "at": "2026-12-19T22:45:14+00:00"
+  "ok": true,
+  "error": "",
+  "synced_at": "2026-12-20T00:17:41.454125+00:00",
+  "at": "2026-12-20T00:17:41+00:00"
 }

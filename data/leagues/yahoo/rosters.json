@@ -110,7 +110,7 @@
    "42712": "Kaelon Black"
   },
   "2": {
-   "100013": "Raiders",
+   "100004": "Bengals",
    "29279": "Derrick Henry",
    "31868": "Deebo Samuel Sr.",
    "31945": "Justice Hill",
@@ -156,10 +156,10 @@
    "40742": "Sean Tucker",
    "40819": "Brandon Aubrey",
    "42035": "Konata Mumpfield",
-   "42516": "Max Hurleman",
    "42642": "Makai Lemon",
    "42669": "Germie Bernard",
-   "42693": "Antonio Williams"
+   "42693": "Antonio Williams",
+   "42979": "Harrison Wallace III"
   },
   "5": {
    "100012": "Chiefs",
@@ -180,7 +180,8 @@
    "9265": "Matthew Stafford"
   },
   "6": {
-   "100001": "Falcons",
+   "100009": "Packers",
+   "100026": "Seahawks",
    "26699": "Keenan Allen",
    "27535": "Mike Evans",
    "28534": "Stefon Diggs",
@@ -191,7 +192,6 @@
    "34062": "Cade Otton",
    "34120": "Kyren Williams",
    "34447": "Jaylen Warren",
-   "40222": "DeMario Douglas",
    "40875": "Bo Nix",
    "41001": "AJ Barner",
    "41087": "Ryan Flournoy"
