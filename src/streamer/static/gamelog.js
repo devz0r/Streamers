@@ -273,6 +273,44 @@
   var sheet;
   function close() { if (sheet) { sheet.remove(); sheet = null; document.documentElement.classList.remove("gl-open"); } }
 
+  function showNews(box, p) {
+    var id = p.eid;
+    if (!id || !/^\d+$/.test(id)) {
+      box.textContent = "Player news unavailable for this listing.";
+      return;
+    }
+    function draw(items, label) {
+      var seen = new Set();
+      var stories = items.filter(function (it) {
+        return it && it.headline && (!it.playerId || String(it.playerId) === id)
+          && isFinite(Date.parse(it.published || it.lastModified));
+      }).sort(function (a, b) {
+        return Date.parse(b.published || b.lastModified) - Date.parse(a.published || a.lastModified);
+      }).filter(function (it) {
+        if (seen.has(it.headline)) return false;
+        seen.add(it.headline);
+        return true;
+      }).slice(0, 3);
+      box.innerHTML = '<strong>Latest news</strong> · <a target="_blank" rel="noopener noreferrer" href="https://www.espn.com/nfl/player/_/id/' +
+        id + '">ESPN ↗</a> ' + label + stories.map(function (it) {
+          var date = new Date(it.published || it.lastModified).toLocaleString("en-US", {
+            timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"
+          });
+          var detail = String(it.description || "").replace(/<[^>]*>/g, "").trim();
+          return '<p><span class="opp">' + date + ' ET</span><br><b>' + esc(it.headline) + '</b>' +
+            (detail && detail !== it.headline ? '<br>' + esc(detail.slice(0, 300)) + (detail.length > 300 ? "…" : "") : "") + '</p>';
+        }).join("") + (!stories.length && !label ? "No dated stories available." : "");
+    }
+    draw(p.news || [], "Checking for updates…");
+    fetch("https://site.api.espn.com/apis/fantasy/v2/games/ffl/news/players?playerId=" + id + "&limit=10",
+      { credentials: "omit", referrerPolicy: "no-referrer", signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined })
+      .then(function (r) { if (!r.ok) throw Error(); return r.json(); })
+      .then(function (data) {
+        if (!Array.isArray(data.feed)) throw Error();
+        draw(data.feed.concat(p.news || []), "");
+      }).catch(function () { draw(p.news || [], p.news && p.news.length ? "Saved headlines" : "Live news unavailable"); });
+  }
+
   function open(p) {
     close();
     var played = p.g.filter(function (g) { return g.length > 2 && typeof g[2] === "number"; });
@@ -307,10 +345,11 @@
     sheet.className = "gl-back";
     sheet.innerHTML = '<div class="gl-sheet" role="dialog" aria-modal="true" aria-label="' + esc(p.n) + ' game log">' +
       '<div class="gl-head"><div><strong>' + esc(p.n) + '</strong> <span class="opp">' + esc(p.p) + " " + esc(p.t) +
-      '</span></div><button type="button" class="gl-x" aria-label="Close">&times;</button></div>' + v + sum +
+      '</span></div><button type="button" class="gl-x" aria-label="Close">&times;</button></div>' + v + sum + '<section class="sub gl-news" aria-live="polite"></section>' +
       (p.d ? playerChart(p.d) : "") + weekly(p.f) + '<div class="gl-bars">' + bars + '</div><div class="scroll"><table class="gl-table"><thead><tr><th>Wk</th><th>Opp</th><th>Pts</th><th>Snaps</th>' +
       '<th class="gl-line">Line</th></tr></thead><tbody>' + rows + "</tbody></table></div></div>";
     document.body.appendChild(sheet);
+    showNews(sheet.querySelector(".gl-news"), p);
     document.documentElement.classList.add("gl-open");
     sheet.addEventListener("click", function (e) { if (e.target === sheet || e.target.closest(".gl-x")) close(); });
     sheet.querySelector(".gl-x").focus();

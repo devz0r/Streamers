@@ -160,7 +160,7 @@ def _frames(cfg: Config, season: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     return stats, snaps
 
 
-def build(snapshot: LeagueSnapshot, cfg: Config) -> dict[str, dict]:
+def build(snapshot: LeagueSnapshot, cfg: Config, story_ids=None) -> dict[str, dict]:
     """``{key: record}`` for every skill player and kicker in the league
     (rostered or free); the key is his nflverse id, or ``name|team``."""
     from ..teams import normalize_team
@@ -235,7 +235,23 @@ def build(snapshot: LeagueSnapshot, cfg: Config) -> dict[str, dict]:
                 games.append([w, "-"])
         out[key] = {"n": p.name, "t": p.team or "", "p": p.position, "g": games,
                     "v": _value(p), "pid": p.player_id}
+        eid = p.player_id if snapshot.platform == "espn" else (story_ids or {}).get((normalize_name(p.name), p.position, p.team))
+        out[key].update(_news(str(eid), cfg))
     return out
+
+
+def _news(eid, cfg):
+    """Use the same ESPN athlete identity as the headshot, never a Yahoo id."""
+    from ..data.news import player_items, _short
+    if not eid.isdigit():
+        return {}
+    items = player_items(cfg, eid, allow_network=False)
+    return {"eid": eid, "news": [
+        {"published": it.get("published") or it.get("lastModified"),
+         "headline": _short(it["headline"], 180)}
+        for it in items if isinstance(it, dict) and it.get("headline")
+        and str(it.get("playerId") or eid) == eid
+    ][:5]}
 
 
 def _schedule(cfg: Config, season: int) -> dict[str, set[int]] | None:

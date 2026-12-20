@@ -1005,6 +1005,8 @@ def team_panels_for(
 
     espn_ids = {normalize_name(p.name): p.player_id for _n, _b, lg, _s, _r in loaded
                 if lg.platform == "espn" for p in lg.all_players()}
+    story_ids = {(normalize_name(p.name), p.position, p.team): p.player_id
+                 for _, _, lg, _, _ in loaded if lg.platform == "espn" for p in lg.all_players()}
     fp_names: dict[str, str] = {}
     if loaded:
         try:
@@ -1222,7 +1224,7 @@ def team_panels_for(
             try:
                 from .roster import game_log
 
-                snap._game_log = game_log.build(snap, bound)
+                snap._game_log = game_log.build(snap, bound, story_ids)
                 log.info("%s: game logs for %d players", name, len(snap._game_log))
             except Exception as exc:  # noqa: BLE001 - the sheet is a bonus
                 log.warning("game logs for %s skipped: %s", name, exc)

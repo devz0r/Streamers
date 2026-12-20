@@ -1071,10 +1071,12 @@ _TOP_JS = """
     bar.addEventListener('click',function(ev){var b=ev.target.closest('.tp-ob'); if(!b)return; var o=b.getAttribute('data-o');
       hl[o]=!hl[o]; try{localStorage.setItem(key,JSON.stringify(hl));}catch(e){} sync(); render();});
     sync();}
+  var available=root.querySelector('.tp-available');
+  available.addEventListener('change',function(){limit=40;render();});
   function render(){
     var words=norm(box.value).trim().split(/ +/).filter(Boolean);
     var list=data.rows.filter(function(r){
-      return (pos==='All'||(pos==='FLEX'?flex[r.pos]:r.pos===pos))&&words.every(function(w){return r.k.indexOf(w)>=0;});});
+      return (!available.checked||r.mine||r.owner==='FA')&&(pos==='All'||(pos==='FLEX'?flex[r.pos]:r.pos===pos))&&words.every(function(w){return r.k.indexOf(w)>=0;});});
     list.sort(function(x,y){var a=x[sort],b=y[sort],na=a===null||a===undefined,nb=b===null||b===undefined;
       if(na||nb)return (na-nb)||(y.vor-x.vor); return (dir<0?b-a:a-b)||(y.vor-x.vor);});
     body.innerHTML=list.slice(0,limit).map(function(r,i){
@@ -1142,6 +1144,7 @@ def _top_players(report: MatchupReport) -> str:
         "him worth a game (those three on wider screens). Tap a column to sort; your players are highlighted. "
         "<b>Tap a player's name for his game log</b>: points, snap share and stat line, week by week.</p>"
         f'<div class="chips fa-pos tp-pos">{chips}</div>'
+        '<label><input type="checkbox" class="tp-available"> My team + free agents</label>'
         '<div class="chips tp-owners" aria-label="Highlight teams and free agents"></div>'
         '<p><input type="search" class="tp-search" placeholder="Search by name, team or manager"'
         ' autocomplete="off" aria-label="Search players"></p>'

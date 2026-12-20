@@ -79,3 +79,17 @@ def test_a_week_not_yet_played_is_not_a_bye(monkeypatch, tmp_path):
     pd.DataFrame(sched).to_parquet(tmp_path / "schedules.parquet")
     weeks = {g[0]: g for g in game_log.build(snap, NS(raw_dir=tmp_path))["00-7"]["g"]}
     assert weeks[6] == [6, "bye"] and 8 not in weeks
+
+
+def test_news_cache_only(monkeypatch):
+    from streamer.data import news
+
+    def saved(cfg, eid, allow_network):
+        assert not allow_network and eid == "123"
+        return [{"headline": "Other", "playerId": 456},
+                {"headline": "Active", "published": "2026-12-20T17:00:00Z", "body": "omit"}]
+
+    monkeypatch.setattr(news, "player_items", saved)
+    assert game_log._news("None", None) == {}
+    assert game_log._news("123", None)["news"] == [
+        {"headline": "Active", "published": "2026-12-20T17:00:00Z"}]
