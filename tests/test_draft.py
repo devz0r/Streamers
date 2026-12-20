@@ -53,3 +53,27 @@ def test_adp_year_and_invalid_values(monkeypatch):
                    players=[dict(player_id=1, adp="nan"), dict(player_id=2, adp=5)])
     assert coverage(payload, 2025)[1] == {2: 5}
     assert coverage(payload, 2026)[1] == {}
+
+
+def test_partial_revision_kept_separate(monkeypatch, tmp_path):
+    snap = dict(season=2026, week=3, league_id="1", synced_at="2026-09-23", slots={"QB": 1},
+                teams=[dict(team_id=8, is_mine=True, roster=[{"player_id": "55"}])])
+    monkeypatch.setattr(draft, "snapshots", lambda *_: [(snap, "abc")])
+    rows = draft.history(tmp_path, 2026, {"8": 1, "9": 2}, revisions=True)
+    assert rows[0]["missing_teams"] == 1 and rows[0]["revision"] == "abc"
+    assert not rows[0]["short_roster_present"]
+
+
+def test_no_cookie_redirect(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("ESPN_LEAGUE_ID", "1")
+
+    def get(url, **kw):
+        assert kw["allow_redirects"] is False
+        assert kw["params"] == {"view": "mDraftDetail"}
+        return SimpleNamespace(status_code=302)
+
+    monkeypatch.setattr(draft.requests, "get", get)
+    with pytest.raises(ValueError):
+        draft.fetch_board("espn", 2026, 10)

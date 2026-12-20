@@ -481,3 +481,9 @@ minutes. It requests a refresh only for existing active injury decisions
 15–90 minutes before lock, at most once per 15 minutes across leagues.
 Allow additional time for publication and phone delivery. New injuries
 without an existing watch still depend on the regular sync schedule.
+
+## Draft research
+
+[Preserve private draft boards and reproduce roster history](DRAFT.md).
+The archive is separate from live rankings. Actual picks require local
+league access. Weekly roster snapshots alone cannot establish draft order.

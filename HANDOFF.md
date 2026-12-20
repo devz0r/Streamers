@@ -1,5 +1,15 @@
 # HANDOFF: streamer
 
+## Draft evidence, 20 December 2026
+
+See [draft audit](DECISIONS.md#draft-preservation-audit-20-december-2026)
+and [private export instructions](DRAFT.md). Rebuild roster archives from
+full Git history. No real pick sequences acquired. Preserve both official
+draft recaps before rollover, then verify the private exporters against them
+and inspect dated inputs from the old assistant. The public 2026 ADP window
+is too late and the two requested room sizes returned identical values.
+No live changes.
+
 ## Phone monitor, 19 December 2026
 
 [Activation](README.md#phone-injury-alerts) is pending on a persistent host.

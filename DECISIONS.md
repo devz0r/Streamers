@@ -1,5 +1,71 @@
 # Decisions
 
+## Draft preservation audit, 20 December 2026
+
+[Collection commands, source inventory and frozen evaluation plan](DRAFT.md).
+No recommendations or forecasts changed. Full-history checkout through
+`5e64630f`. Times below are ET. A snapshot is one revision of a weekly
+league file, including repeated refreshes. A distinct roster is a seat and
+sorted set of platform player IDs, ignoring lineup order.
+
+|2026 evidence|ESPN|Yahoo|
+|---|---:|---:|
+|Weeks with files|1–15|3–15|
+|Snapshot revisions|654|510|
+|Team observations including partial reads|6,540|7,127|
+|Revisions with missing teams|0|1|
+|Further revisions with fewer players than starting slots on a roster|0|21|
+|Remaining revisions|654|488|
+|Distinct rosters on remaining revisions|255|304|
+|First passing revision|Sep 2 4:58 AM, f04a07a5c|Sep 27 3:52 PM, 499df394d|
+|Roster entries on that revision|163|218|
+|Last observed|Dec 20 4:55 AM|Dec 20 4:56 AM|
+
+No duplicated player IDs across roster entries within a passing snapshot.
+The size check only flags obvious gaps. It cannot establish roster completeness.
+The first passing snapshots have 163 and 96 non-null platform weekly projections
+respectively and no ADP. Neither snapshot establishes original picks. Six
+ESPN waiver events and no Yahoo waiver event file were present at the cutoff.
+These observations do not establish full transaction or claim histories.
+
+Private credentials absent locally. The public runner-script workflow has
+no league access. Board fetch and pick recovery remain unverified. The local
+export rejects incomplete boards. The archive excludes names and credentials
+and is reproducible outside this public repository.
+
+### Public full-PPR ADP availability
+
+Fantasy Football Calculator, queried by year for 10 and 14 teams. Count
+unique player IDs with finite positive ADP. Dates below are the provider's
+sample windows. Missing means unverified. Changed counts compare numeric ADP
+on shared IDs. This checks market coverage only. Neither query represents
+platform-specific ESPN or Yahoo default rankings.
+
+|Year|Window|10 teams|14 teams|Different / shared|
+|---|---|---:|---:|---:|
+|2016|09-01 to 09-02|188|188|0/188|
+|2017|09-03 to 09-04|184|184|0/184|
+|2018|09-01 to 09-04|197|197|0/197|
+|2019|09-02 to 09-04|200|200|0/200|
+|2020|08-30 to 09-01|203|203|0/203|
+|2021|08-31 to 09-01|211|211|0/211|
+|2022|09-03 to 09-04|157|157|0/157|
+|2023|08-30 to 09-01|202|202|0/202|
+|2024|08-31 to 09-01|205|205|0/205|
+|2025|08-25 to 09-01|249|249|0/249|
+|2026|09-08 to 09-15|193|193|0/193|
+
+[Final audit run](https://github.com/devz0r/Streamers/actions/runs/50618711983)
+on `8d1d8c42`. Rerun with `.venv/bin/python scripts/draft_market_audit.py`.
+The runner reported aggregates via one check annotation after log access
+failed and separate notices were truncated. Only the final paired run counts.
+
+Treat these as one generic market. All values matched across team sizes.
+The 2026 window starts after the first ESPN roster and extends into the
+season. Exclude it from preseason inputs. Earlier years require evidence the
+window ended before each draft. No historic ranks, player-level ADP files or
+model gains are claimed. Prioritize timestamped boards from the old assistant.
+
 ## Injury push, 19 December 2026
 
 Pages is static. Use one opt-in user timer and ntfy for native phone delivery.
