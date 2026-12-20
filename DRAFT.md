@@ -396,3 +396,30 @@ for file in "$root"/results/*.csv; do cmp "$file" "reports/$(basename "$file")";
 
 If public release files change, review the differences before updating
 any fingerprints. [Results](DECISIONS.md#preseason-projections-20-december-2026).
+
+## Role and availability study design
+
+Freeze before grading. Repeat the August 1 preseason study on the same
+players and folds. Use July DynastyProcess team snapshots from 2020 on.
+Missing 2019 listings and ambiguous identities supply no listing signal.
+Team changes include moves without a matched trade. FA means listed
+unattached. Neither category proves a transaction or eligibility.
+Evaluate these groups by removing each separately from the full fit.
+
+* Listing and movement, including interactions with prior points.
+* Competition from other veterans, incoming draft capital and prior
+  usage known to have left the team.
+* Role via prior late vs early opportunities and relative workload rank
+  on the July team. Use no current season regular-season depth charts.
+* Prior late injury designations and prior suspended weeks separately.
+  These do not establish current injury or suspension status.
+
+Compare the previous features against all additions with the same
+position ridge and training folds. Predict Weeks 1–17 points, carries
+plus targets and offensive snap weeks by MAE and any offensive snap
+by Brier. Clip probability to [0,1] and weeks to [0,16]. Require lower
+overall loss and at most one worse year. Report sparse exposures.
+Use the full point fit without selection in the paired replay. Check
+dependence on individual seasons and repeated players. Separately
+describe August 25, 2025 depth rank against actual role. That later
+snapshot cannot enter the August 1 model. No production integration.
