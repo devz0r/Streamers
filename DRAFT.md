@@ -329,3 +329,30 @@ The public study provides no verified room timestamps. Current-year ADP,
 drafted-player lists and Week 1 rosters are excluded from the decision
 board. This conservative proxy misses roster changes and rookies.
 Use only as a research diagnostic.
+
+## Preseason projection experiment
+
+Freeze before grading. Use an August 1 ET preseason scenario, independent
+of the public rooms' unknown draft dates. Candidates are prior positive
+RB/WR scorers with unique prior roster mappings, plus drafted RB/WR rookies.
+Use prior regular-season Weeks 1–17, current NFL draft selections and
+offseason trades recorded January 15 through July 31. Count vacated
+carries and targets from documented trades only. No assumption of complete
+free agency or injury recovery. Identity crosswalks supply IDs only.
+
+Fit separate position ridge regressions (training standardization,
+penalty 20, predictions floored at zero), expanding from 2019 through
+the preceding season. Assess 2022–25 once. Primary metric is player-season
+full-PPR MAE through Week 17. Also show RMSE, rookies, veterans, prior
+top 36 per position and exposed players. Compare prior points (zero for
+rookies), a fitted prior-points and rookie indicator baseline, full model
+and removing each group individually. Groups are age, experience, usage,
+efficiency, rookie pick capital, trades, traded-away workload and injury
+history. Report every season. Require overall improvement with at most
+one worse year for further consideration. No selection on these years.
+
+Run the frozen full model, including all groups, through the same two-pick
+replay. Train projections for each reception setting and rebuild historical
+rank hazards from out-of-year predictions starting in 2021. Compare the
+same eligible turns and report logged sensitivity separately since tracked
+players and exclusions change. No live adoption or title inference.
