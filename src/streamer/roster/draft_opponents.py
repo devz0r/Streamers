@@ -76,9 +76,20 @@ def observations(picks, teams, rounds):
 
 
 def fit(picks, teams, rounds, stage):
+    return fit_rooms([(picks, teams, rounds)], stage)
+
+
+def fit_rooms(rooms, stage):
+    """Pool complete rooms, resetting snake order, rosters and recent picks each time."""
     if stage not in STAGES:
         raise ValueError("Unknown stage")
-    band, held, recent = map(np.array, zip(*observations(picks, teams, rounds)))
+    blocks = []
+    labels = []
+    for picks, teams, rounds in rooms:
+        blocks.append(tuple(map(np.array, zip(*observations(picks, teams, rounds)))))
+        labels.append(np.asarray(picks))
+    band, held, recent = (np.concatenate(part) for part in zip(*blocks))
+    picks = np.concatenate(labels)
     x = features(held, recent, stage)
     labels = np.eye(6)[np.asarray(picks)]
 
@@ -150,6 +161,16 @@ def survival(counts, hazards):
 
 def rank_rates(board, picks, names):
     """Shrink rank probabilities toward pooled counts with 20 prior picks."""
+    return pooled_rates([(board, picks, names)])
+
+
+def pooled_rates(rooms):
+    counts = sum(rank_counts(*room) for room in rooms)
+    pooled = (counts.sum(axis=0) + 1) / (counts.sum() + 4)
+    return ((counts + 20 * pooled) / (counts.sum(axis=1, keepdims=True) + 20))[:, :3]
+
+
+def rank_counts(board, picks, names):
     if len(picks) != len(names):
         raise ValueError("Missing identities")
     pool = [list(v) for v in board]
@@ -161,8 +182,7 @@ def rank_rates(board, picks, names):
         counts[p, min(idx, 3)] += 1
         if name in pool[p]:
             pool[p].remove(name)
-    pooled = (counts.sum(axis=0) + 1) / (counts.sum() + 4)
-    return ((counts + 20 * pooled) / (counts.sum(axis=1, keepdims=True) + 20))[:, :3]
+    return counts
 
 
 def availability(draws, remaining, hazards):

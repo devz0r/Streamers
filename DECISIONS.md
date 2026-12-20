@@ -1,5 +1,112 @@
 # Decisions
 
+## Public Sleeper drafts, 20 December 2026
+
+[Source, usage and commands](DRAFT.md#public-draft-research) ·
+[Audit](reports/public_draft_audit.csv) · [Position forecasts](reports/public_draft_forward.csv) ·
+[Round counts](reports/public_draft_rounds.csv) · [Scoring](reports/public_draft_scoring.csv)
+
+The public study lists 3,641 league-seasons, 2018–2025. Its primary
+12-team redraft sample contains 1,422 complete boards, one required QB,
+no superflex or keeper picks, at least one required TE and no TE premium.
+Sequentially exclude 4 format mismatches (require one TE), 7 inconsistent
+reception settings, 9 boards with unsupported positions, 42 with changing
+seat-to-roster mappings and 2 with inconsistent outcome mapping.
+Check unique league-seasons, exact snake order, one pick per player,
+one roster per seat and duplicate board sequences. Retain 1,358 rooms,
+16,296 team-seasons and 247,968 picks. All inputs remain local. This
+sample cannot estimate a league-size effect. The scoring splits describe
+settings that co-occur with roster and league differences. Backup counts
+in the round report include every selection after a team's first at that
+position. Triples count overlapping runs ending on the pick.
+
+### Forecasting
+
+For each test year fit the existing stage, needs and runs specifications
+on every earlier public room, resetting history and roster counts at each
+boundary. No player results or final standings enter the fit. Average
+position log loss within each room then across rooms. Lower is better.
+
+|Test season|Rooms|Picks|Stage|Needs|Runs|
+|---|---:|---:|---:|---:|---:|
+|2022|212|39,276|1.3673|1.2709|1.2707|
+|2023|251|45,516|1.4224|1.3227|1.3205|
+|2024|363|66,372|1.3943|1.3018|1.2994|
+|2025|333|59,868|1.3982|1.2977|1.2964|
+|All|1,159|211,032|1.3966|1.2995|1.2979|
+
+Needs improved log loss and Brier in all four years. Recent runs had
+a small log-loss benefit but worsened Brier versus needs in 2022 and
+2025. Overall Brier was 0.71313, 0.68032 and 0.68027 respectively.
+
+### Draft behavior and outcomes
+
+[Market dispersion](reports/public_draft_market.csv). For 2022–25 reserve
+roughly one third of rooms per year by draft ID hash for mean pick number.
+Restrict to skill players drafted in at least half these rooms. Count
+other room/player opportunities where at least twelve picks past that
+average fit on the board. Of 126,010 opportunities, 15,717 went at least
+12 picks early and 22,562 went at least 12 late or undrafted (5,863
+undrafted). This is retrospective, with no verified order of drafts within
+a year. Never use these averages as a pre-draft forecast.
+
+[Raw groups](reports/public_draft_strategy.csv) ·
+[Within-room contrasts](reports/public_draft_contrasts.csv).
+Exactly one QB and one TE accounted for 3,115 team-seasons. In the
+1,099 rooms also containing teams with multiple QBs and multiple TEs,
+average the difference in group means equally across rooms. Single at
+both positions was associated with +0.216 regular-season points standard
+deviations and +8.64 percentage points in top-six scoring rate (95%
+room bootstrap interval +5.75 to +11.27 points, 2,000 resamples).
+Within-room gaps against depth only at QB or only at TE were +5.85
+and +4.87 points respectively. One manager may recur across seasons.
+These are exploratory comparisons selected after examining aggregate
+outcomes. Manager skill, drafting from favorable seats and in-season
+decisions could explain them. Top-six scoring is neither playoff
+qualification nor a title. No causal claim.
+
+### Transfer to the two 2026 rooms
+
+[Scores and risk bins](reports/public_draft_transfer.csv) ·
+[Simulation diagnostics](reports/public_draft_simulated.csv) ·
+[Training matches](reports/public_draft_coverage.csv) ·
+[Previous two-room comparison](reports/draft_opponent_scores.csv)
+
+Fit all public years then repeat on 498 full-PPR rooms in which at least
+one kicker and one defense were selected. This is a retrospective format
+proxy, not a verified starting requirement. Neither 2026 room contributes
+training data. Both have been examined in prior sessions. Their results
+are diagnostics, not untouched validation.
+
+Use the same fixed simulation settings and events as the two-room check.
+Rank by previous-year regular-season PPR total. Pool rank counts across
+rooms, resetting the candidate list each time. Of 228,821 public skill
+picks, 192,382 match a normalized name and position on the prior board.
+Rookies, name variants, inactive veterans and unobserved roles limit this
+proxy. An initial run incorrectly opened 2025 for every prior year.
+Discarded those availability estimates, parameterized the filename and
+verified nonempty ranking and match coverage for all 32 season-position
+cells. The original 2026 two-room reports reproduced byte for byte.
+
+|Test|Needs training|Position loss|Demand loss|Player loss|Player Brier|
+|---|---|---:|---:|---:|---:|
+|ESPN|Other 2026 room|1.378298|0.343793|0.424293|0.135386|
+|ESPN|All public|1.280129|0.284066|0.427862|0.136279|
+|ESPN|PPR with units|1.236428|0.277576|0.418481|0.132872|
+|Yahoo|Other 2026 room|1.405996|0.324910|0.504411|0.167429|
+|Yahoo|All public|1.343253|0.269760|0.500922|0.167085|
+|Yahoo|PPR with units|1.346770|0.285013|0.487771|0.161748|
+
+Compared with the prior cross-room training, all-public training improved
+position and demand in both, but worsened ESPN player loss. The format
+subset improved both player metrics in both leagues. It predicted 346.5
+selections against 330 observed in 1,620 ESPN opportunities, and 622.9
+against 594 in 2,184 Yahoo opportunities. These are repeated windows,
+not independent players. Keep the needs model as a research candidate.
+Do not change live odds, the championship replay or draft policy.
+Obtain dated boards, actual lineup settings, other league sizes and
+permission for any intended commercial use before adoption.
+
 ## Opponent draft behavior, 20 December 2026
 
 [Reproduce](DRAFT.md#opponent-behavior-and-availability) ·

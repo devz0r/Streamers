@@ -1,5 +1,14 @@
 # HANDOFF: streamer
 
+## Public draft expansion, 20 December 2026
+
+[Commands](DRAFT.md#public-draft-research) and
+[findings](DECISIONS.md#public-sleeper-drafts-20-december-2026).
+The 1,358 retained rooms are all 12-team Sleeper. Private boards remain
+separate. Next test dated preseason ranks and actual format settings,
+especially 10- and 14-team data. No live or simulation policy change.
+Do not redistribute the public study's inputs.
+
 ## Opponent research, 20 December 2026
 
 [Grade the two private boards](DRAFT.md#opponent-behavior-and-availability).

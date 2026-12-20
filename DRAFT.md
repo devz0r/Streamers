@@ -181,3 +181,30 @@ skill position have no estimate. Keep missing estimates unknown.
 A ranking change requires re-estimating the rank probabilities using
 historical rankings from that source. Keep draft boards and raw pick
 histories private. No live integration or trading of draft picks is assumed.
+
+## Public draft research
+
+The [Sleeper draft study](https://github.com/joscho11/fantasy_draft_studies/tree/73e88a8687d39920ddffaec2bedd1f8dddab7a68/fantasy_qb_te_draft_timing_study)
+provides a retrospective convenience sample. We use its processed league,
+pick and team outcome files at a fixed revision. No explicit redistribution
+license was found. Keep the inputs outside Git, publish only aggregates,
+and establish permission before redistribution or commercial use.
+No Sleeper account, league discovery or direct live API calls are needed.
+
+From the Python 3.11 development checkout, use a new output directory.
+The first command downloads the three public CSVs into a local cache,
+verifies SHA-256 checksums and prints inclusion counts. An existing
+verified cache works offline. Exclude private recaps by omitting the
+optional final argument and its path.
+
+```sh
+cache="$HOME/.streamer-research/sleeper-73e88a86"
+.venv/bin/python scripts/public_drafts.py "$cache"
+OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/grade_public_drafts.py \
+    "$cache" /tmp/public-draft-results --private ~/.streamer-drafts
+```
+
+The private transfer check uses the two recap files described above
+and nflverse player_stats parquet files for 2017–2025. Use the files
+under reports/public_draft_* for aggregate inspection without raw data.
+[Results and limits](DECISIONS.md#public-sleeper-drafts-20-december-2026).

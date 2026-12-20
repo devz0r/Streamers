@@ -37,16 +37,18 @@ def read(path, league):
     return picks, names
 
 
-def prior_board():
-    path = Path(__file__).resolve().parents[1] / "data/raw/player_stats_2025.parquet"
+def prior_board(year=2025):
+    path = Path(__file__).resolve().parents[1] / f"data/raw/player_stats_{year}.parquet"
     d = pd.read_parquet(path)
-    d = d[(d.season == 2025) & (d.season_type == "REG") & d.position.isin(op.POSITIONS[:4])].copy()
+    d = d[(d.season == year) & (d.season_type == "REG") & d.position.isin(op.POSITIONS[:4])].copy()
     d["key"] = d.player_display_name.map(normalize_name)
     d = d[d.groupby(["position", "key"]).player_id.transform("nunique") == 1]
     table = d.groupby(["position", "key"]).fantasy_points_ppr.sum().reset_index()
     table = table[table.fantasy_points_ppr > 0].sort_values(
         ["fantasy_points_ppr", "key"], ascending=[False, True]
     )
+    if not set(op.POSITIONS[:4]).issubset(table.position):
+        raise ValueError("Missing prior-year skill rankings")
     return [table[table.position == pos].key.tolist() for pos in op.POSITIONS[:4]]
 
 
@@ -63,10 +65,14 @@ def scores(pred, actual):
 
 
 def grade(league, room, other, training, board, stage):
+    return evaluate(league, room, board, op.fit(training[0], *FORMATS[other], stage),
+                    op.rank_rates(board, *training))
+
+
+def evaluate(league, room, board, model, hazards):
     picks, names = room
     teams, rounds = FORMATS[league]
-    model = op.fit(training[0], *FORMATS[other], stage)
-    hazards = op.rank_rates(board, *training)
+    stage = model.stage
     pool = [list(v) for v in board]
     matched = [0, 0]
     diagnostics = {k: ([], []) for k in ("backup_QB", "backup_TE", "run_after_two")}
