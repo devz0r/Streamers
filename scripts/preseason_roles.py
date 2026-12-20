@@ -220,31 +220,7 @@ def main():
         ap.add_argument(key, type=Path)
     a = ap.parse_args()
     root = a.root
-    for line in (
-        (Path(__file__).resolve().parents[1] / "reports/role_sources.sha256")
-        .read_text()
-        .splitlines()
-    ):
-        digest, name = line.split()
-        if hashlib.sha256((a.status / name).read_bytes()).hexdigest() != digest:
-            raise ValueError("Unexpected archive")
-    pre.verify_games(root)
-    data = {y: sim.inputs(root, y) for y in range(2018, 2026)}
-    draft = pd.read_parquet(
-        root / "draft_picks.parquet",
-        columns=["season", "position", "team", "gsis_id", "age", "pick", "pfr_player_id"],
-    )
-    trades = pd.read_parquet(root / "trades.parquet")
-    cross = (
-        pd.read_csv(root / "ids.csv", usecols=["gsis_id", "sleeper_id"], dtype=str)
-        .dropna()
-        .drop_duplicates()
-    )
-    ids = cross[~cross.gsis_id.duplicated(False)].set_index("gsis_id").sleeper_id
-    frames = {
-        y: enrich(root, a.status, y, pre.features(root, y, data[y - 1], draft, trades, ids), draft)
-        for y in range(2019, 2026)
-    }
+    data, frames = study_inputs(root, a.status)
     a.output.mkdir(exist_ok=False)
 
     def save(df, key):
@@ -281,6 +257,35 @@ def main():
             )
         )
     save(pd.DataFrame(rows), "concentration")
+
+
+def study_inputs(root, status):
+    for line in (
+        (Path(__file__).resolve().parents[1] / "reports/role_sources.sha256")
+        .read_text()
+        .splitlines()
+    ):
+        digest, name = line.split()
+        if hashlib.sha256((status / name).read_bytes()).hexdigest() != digest:
+            raise ValueError("Unexpected archive")
+    pre.verify_games(root)
+    data = {y: sim.inputs(root, y) for y in range(2018, 2026)}
+    draft = pd.read_parquet(
+        root / "draft_picks.parquet",
+        columns=["season", "position", "team", "gsis_id", "age", "pick", "pfr_player_id"],
+    )
+    trades = pd.read_parquet(root / "trades.parquet")
+    cross = (
+        pd.read_csv(root / "ids.csv", usecols=["gsis_id", "sleeper_id"], dtype=str)
+        .dropna()
+        .drop_duplicates()
+    )
+    ids = cross[~cross.gsis_id.duplicated(False)].set_index("gsis_id").sleeper_id
+    frames = {
+        y: enrich(root, status, y, pre.features(root, y, data[y - 1], draft, trades, ids), draft)
+        for y in range(2019, 2026)
+    }
+    return data, frames
 
 
 if __name__ == "__main__":

@@ -483,3 +483,25 @@ only where every policy is observable and the focal manager selected
 outside all tracked lists. Assume blocked opponents substitute outside
 the lists. Report equal-room means, exclusions and player concentration
 including leave-one-player-out ranges. No adoption from this experiment.
+
+### Run the market experiment
+
+Use the same public draft cache, nflverse root and dated team directory
+as [the role study](#reproduce-the-role-study). The market script runs
+offline. No private boards or external platform rankings were used in
+the reported run.
+
+```sh
+market_out=$(mktemp -d)/study
+OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/market_replay.py "$cache" "$root" "$status_dir" "$market_out"
+for f in "$market_out"/*.csv; do cmp "$f" "reports/$(basename "$f")"; done
+```
+
+Optional `--ranks path.csv` accepts historical Sleeper default ranks with
+columns `year,as_of,sleeper_id,rank`. Use one verified platform snapshot
+per year from January through July, with explicit UTC offset. The script
+checks dates, duplicate IDs and positive finite ranks. Verify provenance
+before use. Missing ranks use average tied rank by capped mean pick.
+Both sources are capped at rank 181. Keep inputs outside Git. A date
+before August 1 ET is insufficient to prove a room drafted later.
+[Results](DECISIONS.md#market-replay-20-december-2026).

@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Market replay, 20 December 2026
+
+[Run](DRAFT.md#run-the-market-experiment) ·
+[Results](DECISIONS.md#market-replay-20-december-2026).
+Reference-room ADP improved retrospective projection and survival
+scores. ADP alone led the selected logged decisions. No production
+change. Next obtain dated room starts, pre-room ADP and platform ranks.
+The optional ranks loader has no verified historical input yet. Keep
+raw data local and test full opponent reactions and league sizes before
+any title inference.
+
 ## Preseason roles and availability, 20 December 2026
 
 [Commands](DRAFT.md#reproduce-the-role-study) ·

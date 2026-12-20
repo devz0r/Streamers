@@ -1,5 +1,85 @@
 # Decisions
 
+## Market replay, 20 December 2026
+
+[Design and commands](DRAFT.md#market-replay-design) ·
+[Projection and interval scores](reports/market_projections.csv) ·
+[Survival](reports/market_survival.csv) ·
+[Pairs and exclusions](reports/market_pairs.csv)
+
+**Research only.** Player-specific availability and market-informed
+scoring improved in each season. The price of waiting helped relative
+to the blended board but trailed simply following average draft position
+(ADP). No live, simulation or championship policy change.
+
+The public Sleeper data have no start times. Neither public API domain
+was accessible. The existing hash split reserves 379 reference rooms
+across 2022–25 and leaves 780 test rooms with eligible decisions.
+Use earlier seasons for training and independent same-year reference
+rooms for market features. Their dates may be later than evaluation
+drafts. Shared news, repeated leagues and same-year outcomes limit
+independence. No verified platform default ranks were available.
+The fallback is ADP order, so default rank effects remain untested.
+Do not transfer these estimates to ESPN or Yahoo.
+
+### Player quality and next-turn availability
+
+Use the role study universe. Count each reference room once, censor
+selections beyond 180 and undrafted players at 181 and measure frequency
+through 180. Fit the same ridge by position and scoring rate on earlier
+years. Full PPR MAE below uses one row per player-season. Nominal 80%
+intervals use prior forward residuals since 2021. Overall mean width
+was 93.88 points. Coverage among the 187 top-60 ADP players was only
+74.9%, including 61.2% in 2025. The intervals are too optimistic there.
+
+| Season | Players | Role MAE | Blend MAE | Coverage | RB Brier pooled → player | WR Brier pooled → player |
+|---|---:|---:|---:|---:|---:|---:|
+| 2022 | 433 | 37.82 | 32.45 | 83.4% | .1627 → .1044 | .0670 → .0564 |
+| 2023 | 417 | 34.86 | 33.06 | 79.4% | .1527 → .1056 | .1577 → .1359 |
+| 2024 | 397 | 38.71 | 36.52 | 75.1% | .2286 → .0967 | .0887 → .0843 |
+| 2025 | 395 | 35.99 | 34.84 | 79.5% | .1736 → .1213 | .1381 → .1225 |
+| Overall | 1642 | 36.84 | 34.16 | 79.4% | .1842 → .1073 | .1136 → .1011 |
+
+At each eligible R4 pick, evaluate the top four remaining blended
+players per position except the actual pick. Pool within position by
+ADP order (1–12, 13–24, 25–36, 37–60, later) at that exact snake gap.
+A zero gap guarantees survival. Otherwise shrink individual counts
+toward the pool by five observations. Average Brier within room then
+across rooms. The 17,242 RB and 17,470 WR observations involve only
+49 and 46 players respectively. Giving each player equal weight still
+improved all eight position-years. Overall RB Brier went from .1932
+to .1519 and WR from .1459 to .1299. Player forecasts still overstated
+survival by 2.7 and 2.4 percentage points.
+
+### Logged two-pick comparison
+
+Each method selects one RB and one WR. Higher first uses the named
+board, lower uses the estimated tenth percentile, wait uses the larger
+expected loss of blended points by waiting. Keep the fourth player as
+a floor. Use only the observed opponent gap, assuming blocked opponents
+substitute outside tracked lists. Of 4,591 turns, exclude 3,023 with
+the actual pick in any tracked list then 472 with exhausted alternatives.
+This selected subset has 1,096 decisions in 558 rooms. Equal-room
+means below are realized seasonal points per pair.
+
+| Season | Turns | Role | ADP | Blend | Lower | Wait |
+|---|---:|---:|---:|---:|---:|---:|
+| 2022 | 239 | 370.20 | 361.74 | 290.80 | 222.94 | 284.88 |
+| 2023 | 231 | 253.48 | 383.44 | 387.59 | 447.80 | 414.90 |
+| 2024 | 371 | 342.15 | 391.95 | 401.65 | 203.24 | 403.80 |
+| 2025 | 255 | 102.14 | 307.78 | 164.46 | 270.62 | 173.65 |
+| Overall | 1096 | 269.49 | 362.85 | 316.35 | 275.87 | 323.88 |
+
+The inverse sum of squared first-pick shares was 5.0 for role, 33.1
+for ADP, 7.4 for blend and 12.7 for wait. These measure concentration,
+not independent trials. Deleting all decisions involving one player
+on either path and reweighting remaining rooms gave +0.32 to +11.19
+for wait versus blend (overall +7.53). Each annual range crossed zero.
+ADP versus role ranged from +55.97 to +108.91. Changes in who is
+available and the heavy exclusions prevent causal interpretation.
+Next collect dated market snapshots and actual room starts, and compare
+against ADP on full boards with reactive opponents.
+
 ## Preseason roles and availability, 20 December 2026
 
 [Design and commands](DRAFT.md#role-and-availability-study-design) ·
