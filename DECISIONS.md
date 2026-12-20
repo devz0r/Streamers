@@ -1,5 +1,52 @@
 # Decisions
 
+## Paired draft replay, 20 December 2026
+
+[Commands and board schema](DRAFT.md#paired-historical-replay) ·
+[Full season tables](reports/draft_replay.csv) ·
+[Simulated seat results](reports/draft_replay_seats.csv)
+
+**Framework check only.** No verified preseason boards were available.
+Reused the historical championship replay caches and their scoring checks.
+The Week 1 proxy includes information unavailable at draft time. Weekly
+status timing, closing lines, absent players treated as zero and the 2022
+cancelled game further limit interpretation. No 2026 outcomes, private
+draft files or live ranking changes. Two runs agreed on every outcome.
+
+One simulated manager per room changes draft caps. Other managers respond
+to the available pool with fixed lognormal valuation noise, sigma 0.15.
+The baseline permits two QBs, two TEs, six RBs and six WRs. Limit only QB,
+only TE or both to one. Fill starters plus seven ESPN or five Yahoo bench
+slots (14 or 13 skill picks). The ESPN double restriction forces six RBs
+and six WRs. D/ST and K stream separately for all teams every week, so
+this cannot assess drafting them early. No trades. All managers start
+the same projected lineup policy, with skill rosters either frozen or
+subject to coverage and rolling upgrade claims after Week 1. Draft caps
+expire after drafting. Same opponents, seeds and schedules within pairs.
+Six playoff teams, two byes and Yahoo reseeding follow championship replay.
+
+Every seat once per year, 2022–2025. Count unchanged boards in totals.
+Of 96 paired rooms, every baseline focal team took two QBs, unlike the
+supplied drafts. The TE restriction changed 24/40 ESPN and 31/56 Yahoo
+boards. No drafted player lacked projections for the entire season.
+Shared seasons and synthetic opponents preclude treating these as
+independent historical draft rooms.
+
+|Format|Skill waivers|Rooms|Base titles|One QB|One TE|One each|
+|---|---|---:|---:|---:|---:|---:|
+|ESPN|Off|40|4|3|1|3|
+|ESPN|On|40|4|3|4|5|
+|Yahoo|Off|56|4|8|4|8|
+|Yahoo|On|56|6|9|5|10|
+
+With waivers the one-each policy gained three titles and lost two versus
+baseline in ESPN. It gained six and lost two in Yahoo. Yahoo annual net
+changes were +1, +1, 0, +2. ESPN changes were +2, 0, −2, +1.
+Defer all policy changes. Validate opponent pick distributions against
+real rooms, import verified pre-draft valuations and test the frozen
+policies prospectively. The 2026 retention comparisons study realized
+starts on different teams and do not resolve these simulation biases.
+
 ## Draft retention and replacement value, 20 December 2026
 
 The supplied ESPN recap and Yahoo PDF supersede the earlier missing-board

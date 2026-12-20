@@ -105,3 +105,45 @@ contain information that was unavailable on draft night.
 5. Only then build the live board. Require undo, manual entry, offline replay,
    safe reconnection and a timed fallback while the clock runs. Never send a
    pick automatically.
+
+## Paired historical replay
+
+[Results and interpretation](DECISIONS.md#paired-draft-replay-20-december-2026).
+Use a full development checkout with the historical NFL data caches. The
+weekly inputs use pickle. Load only trusted files you generated locally.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+work=$(mktemp -d)
+for part in espn yahoo units
+do
+    .venv/bin/python scripts/championship_inputs.py "$work" "$part"
+done
+.venv/bin/python scripts/replay_drafts.py "$work" "$work/proxy" --week1-proxy
+```
+
+For a dated board, put one CSV per league and year in a private directory,
+named for example `yahoo-2025.csv`. Use the following header.
+
+```csv
+profile,season,as_of,draft_at,player_id,position,value
+```
+
+Use ISO timestamps with UTC offsets. Each input must predate the common
+draft time, which must precede the season opener. Use unique GSIS IDs,
+QB/RB/WR/TE, and positive finite league-specific projected points per game
+(higher is better). Include the entire candidate pool as known then, even
+players who never played. Never substitute the actual pick list or raw ADP.
+The loader checks dates and shape. Independently audit provenance, IDs,
+eligibility and completeness before interpreting a dated run.
+
+```sh
+.venv/bin/python scripts/replay_drafts.py "$work" "$work/dated" \
+    --boards ~/.streamer-boards --profile yahoo --year 2025
+```
+
+The output directory must be new. Omitting the two selectors runs both
+profiles and 2022–2025. Each repeat covers every seat. Inspect unmatched
+counts in seats.csv (players drafted across the whole room who lack any
+weekly projection), changed boards, roster depths, and paired gains/losses
+in summary.csv. Use --repeats only to examine simulation noise.

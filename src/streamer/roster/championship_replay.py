@@ -37,6 +37,11 @@ class State:
 def initial(players, fmt, seed, mine):
     rng = np.random.default_rng(seed)
     ids = lr.draft(players, fmt.n_teams, rng, bench=fmt.bench, slots=fmt.slot_counts)
+    return from_draft(players, fmt, seed, mine, ids)
+
+
+def from_draft(players, fmt, seed, mine, ids):
+    """Build the same schedule and initial priority for alternative draft boards."""
     index = {p.player_id: p for p in players}
     teams = [TeamRow(str(i), f"T{i}", roster=[index[k] for k in roster], is_mine=i == mine,
                      acquisitions=0, division=str(i % 2 + 1) if fmt == lr.ESPN else None)
@@ -51,9 +56,9 @@ def legal(roster):
     return all(lr.NEEDS[pos] <= counts[pos] <= cap for pos, cap in lr.CAPS.items())
 
 
-def check(state):
+def check(state, max_size=13):
     ids = [p.player_id for t in state.teams for p in t.roster]
-    if len(set(ids)) != len(ids) or not all(len(t.roster) <= 13 and legal(t.roster) for t in state.teams):
+    if len(set(ids)) != len(ids) or not all(len(t.roster) <= max_size and legal(t.roster) for t in state.teams):
         raise ValueError("Invalid roster after clearing")
     if sorted(state.order) != list(range(len(state.teams))):
         raise ValueError("Invalid rolling order")

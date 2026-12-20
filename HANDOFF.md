@@ -1,5 +1,13 @@
 # HANDOFF: streamer
 
+## Historical draft replay, 20 December 2026
+
+[Runbook](DRAFT.md#paired-historical-replay) and
+[proxy results](DECISIONS.md#paired-draft-replay-20-december-2026).
+The baseline overselects second quarterbacks. Next audit dated preseason
+inputs and opponent availability before drawing strategy conclusions.
+No live changes.
+
 ## Draft retention update, 20 December 2026
 
 Both private 2026 draft boards are now available from user recaps.

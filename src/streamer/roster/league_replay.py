@@ -130,7 +130,8 @@ def _plays(p: PlayerRow | None) -> bool:
 
 
 def draft(players: list[PlayerRow], n_teams: int, rng: np.random.Generator,
-          bench: int = BENCH, noise: float = DRAFT_NOISE, slots: dict[str, int] | None = None) -> list[list[str]]:
+          bench: int = BENCH, noise: float = DRAFT_NOISE, slots: dict[str, int] | None = None,
+          *, seat_caps: dict[int, dict[str, int]] | None = None) -> list[list[str]]:
     """Snake draft on each manager's noisy read of season value."""
     pool = {p.player_id: p for p in players if p.position in NEEDS and _value(p) > 0}
     pos_of = {pid: p.position for pid, p in pool.items()}
@@ -146,7 +147,8 @@ def draft(players: list[PlayerRow], n_teams: int, rng: np.random.Generator,
             left = size - len(rosters[t])
             short = {pos for pos, k in NEEDS.items() if have[pos] < k}
             need_now = sum(NEEDS[pos] - have[pos] for pos in short) >= left
-            ok = [pid for pid in pool if have[pool[pid].position] < CAPS[pool[pid].position]
+            limits = (seat_caps or {}).get(t, CAPS)
+            ok = [pid for pid in pool if have[pool[pid].position] < limits[pool[pid].position]
                   and (not need_now or pool[pid].position in short)]
             if not ok:
                 continue
