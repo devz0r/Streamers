@@ -26,14 +26,14 @@ def coverage(data, year):
 
 def main():
     for year in range(2016, 2027):
-        for scoring, teams in (("ppr", 10), ("half-ppr", 14)):
+        for scoring, teams in (("ppr", 10), ("ppr", 14)):
             try:
                 r = requests.get(f"https://fantasyfootballcalculator.com/api/v1/adp/{scoring}",
                                  params={"teams": teams, "year": year}, timeout=12)
                 status = coverage(r.json(), year) if r.status_code == 200 else f"http={r.status_code}"
             except (requests.RequestException, ValueError, TypeError, AttributeError):
                 status = "unavailable"
-            print("ADP_AUDIT", year, scoring, teams, status, flush=True)
+            print("::notice title=Draft market::ADP_AUDIT", year, scoring, teams, status, flush=True)
             if status == "http=429":
                 return
             time.sleep(1)
