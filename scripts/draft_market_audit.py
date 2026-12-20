@@ -11,32 +11,45 @@ def coverage(data, year):
     if not all(len(d) == 10 and d.replace("-", "").isdigit() for d in dates):
         dates = ["?", "?"]
     if any(d != "?" and not d.startswith(str(year)) for d in dates):
-        return "wrong-year"
+        return "wrong-year", {}
     players = data.get("players") or []
-    ids = set()
+    ids = {}
     for row in players:
         try:
             adp = float(row["adp"])
         except (KeyError, ValueError, TypeError):
             continue
         if row.get("player_id") and math.isfinite(adp) and adp > 0:
-            ids.add(row["player_id"])
-    return f"players={len(ids)} dates={'..'.join(dates)}"
+            ids[row["player_id"]] = adp
+    return f"players={len(ids)} dates={'..'.join(dates)}", ids
 
 
 def main():
+    report = []
     for year in range(2016, 2027):
-        for scoring, teams in (("ppr", 10), ("ppr", 14)):
+        boards, counts = [], []
+        for teams in (10, 14):
+            ids = {}
             try:
-                r = requests.get(f"https://fantasyfootballcalculator.com/api/v1/adp/{scoring}",
+                r = requests.get("https://fantasyfootballcalculator.com/api/v1/adp/ppr",
                                  params={"teams": teams, "year": year}, timeout=12)
-                status = coverage(r.json(), year) if r.status_code == 200 else f"http={r.status_code}"
+                status = f"http={r.status_code}"
+                if r.status_code == 200:
+                    status, ids = coverage(r.json(), year)
             except (requests.RequestException, ValueError, TypeError, AttributeError):
                 status = "unavailable"
-            print("::notice title=Draft market::ADP_AUDIT", year, scoring, teams, status, flush=True)
+            counts.append(f"{teams}t {status}")
+            boards.append(ids)
             if status == "http=429":
+                print("::notice title=Draft market::Rate limited")
                 return
             time.sleep(1)
+        a, b = boards
+        shared = a.keys() & b.keys()
+        different = sum(a[k] != b[k] for k in shared)
+        report.append(f"{year} {' '.join(counts)} changed={different}/{len(shared)}")
+    # GitHub caps separate annotations per step.
+    print("::notice title=Draft market::" + " | ".join(report))
 
 
 if __name__ == "__main__":
