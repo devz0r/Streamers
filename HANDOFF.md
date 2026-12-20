@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Preseason roles and availability, 20 December 2026
+
+[Commands](DRAFT.md#reproduce-the-role-study) ·
+[Findings](DECISIONS.md#preseason-roles-and-availability-20-december-2026).
+July team listings and workload rank improved season scoring forecasts.
+The paired replay lost in three seasons. No production change. Prior SUS
+coverage was absent in the test cohort. August depth was dated only for
+2025. Next obtain archived preseason injury and suspension reports,
+platform rankings and room timestamps. Check repeated-player dependence
+before transferring to either league. Keep all raw sources outside Git.
+
 ## Preseason projections, 20 December 2026
 
 [Reproduce](DRAFT.md#reproduce-preseason-projections-and-replay) ·

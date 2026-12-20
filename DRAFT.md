@@ -423,3 +423,34 @@ Use the full point fit without selection in the paired replay. Check
 dependence on individual seasons and repeated players. Separately
 describe August 25, 2025 depth rank against actual role. That later
 snapshot cannot enter the August 1 model. No production integration.
+
+### Reproduce the role study
+
+Use the public draft cache and temporary root prepared under
+[preseason projections](#reproduce-preseason-projections-and-replay).
+Add local 2019 and 2020 nflverse snap counts. Fetch only the public
+DynastyProcess ID and team files at these historical commits. The
+script verifies [checksums](reports/role_sources.sha256), reads only
+the GSIS ID, Sleeper ID and team from those files and exports aggregate
+reports. Keep the source files outside Git.
+
+```sh
+set -e
+ln -s "$PWD/data/raw/snap_counts_2019.parquet" "$PWD/data/raw/snap_counts_2020.parquet" "$root/"
+status_dir=$(mktemp -d)
+while read -r year rev; do
+    curl -fsSL "https://raw.githubusercontent.com/dynastyprocess/data/$rev/files/db_playerids.csv" -o "$status_dir/$year.csv"
+done <<'REVISIONS'
+2020 767b3b0f2ebbfb2ccd9333a63b2432e9cfadbc0c
+2021 eb8caa628cbdcd14887c96d2e27192e33e61d31c
+2022 7328af2fe2f4fe130431584e6d749757c67fe312
+2023 0780d91ff38faa0ec08fdd1ffb5c340f509bc014
+2024 24738e8f27d47980acdf3878d2e22d7716579b02
+2025 537ad21787adcf1e67a0286d1f3373b3e8832341
+REVISIONS
+curl -fsSL "$base/depth_charts/depth_charts_2025.parquet" -o "$status_dir/depth2025.parquet"
+OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/preseason_roles.py "$cache" "$root" "$status_dir" "$status_dir/results"
+for file in "$status_dir"/results/*.csv; do cmp "$file" "reports/$(basename "$file")"; done
+```
+
+[Findings](DECISIONS.md#preseason-roles-and-availability-20-december-2026).

@@ -1,5 +1,98 @@
 # Decisions
 
+## Preseason roles and availability, 20 December 2026
+
+[Design and commands](DRAFT.md#role-and-availability-study-design) ·
+[All scores and ablations](reports/role_scores.csv) ·
+[Depth](reports/role_depth.csv) · [Replay](reports/role_replay.csv) ·
+[Paired results](reports/role_paired.csv) · [Concentration](reports/role_concentration.csv)
+
+**No live change.** July listings and relative workload improved season
+scoring projections. The new board lost in three of four draft seasons.
+The concentrated decisions make a room-level standard error a poor
+measure of how much evidence we have across different players.
+
+### Evidence and limits
+
+Use the preceding preseason model and its expanding seasons, with the
+same 1,642 player-seasons. The July team files were committed on July
+31, 29, 28, 27, 25 and 24 ET in 2020 through 2025 respectively.
+The 2019 training cohort has no snapshot. Match unique IDs and omit
+conflicting links. FA* is unknown. Of 1,642 test rows, five lacked a
+usable listing. There were 144 listed free agents, 291 changes from
+the last prior team and 265 changes without a matched trade. A team
+listing can lag news. Changes do not prove free-agent contracts.
+The public boards still lack verified start times.
+
+Prior usage ranks and the change in weekly opportunities from Weeks
+1–12 to 13–17 proxy for role. Competition includes prior carries and
+targets of other backs or receivers at the same position, incoming
+draft capital and opportunities of players listed elsewhere or FA.
+The late health group uses prior Weeks 14–17 Out and RES/PUP weeks
+(315 exposed). The roster files show no explicit prior SUS weeks for
+the held-out RB/WR cohort. Changes in fit when removing that column
+come from training rows. **Suspension effects are untestable.** The
+transaction archives were inaccessible. No complete dated record of
+summer injuries, suspensions or recoveries was available. Do not read
+the resulting forecasts as verified eligibility.
+
+### Out-of-season forecasts
+
+Each cell shows previous features → expanded features. Score points,
+carries plus targets and weeks with an offensive snap by mean absolute
+error. Score any offensive snap by Brier. Lower is better. The latter
+three are separate fits using the two feature sets. They do not multiply
+the points projection. Require complete snap team-game counts and unique
+PFR mappings. A missing player in a covered feed gets zero recorded
+offensive snaps. Weeks are through Week 17 and capped at 16.
+
+| Year | N | PPR | Volume | Weeks | Any snap |
+|---|---:|---:|---:|---:|---:|
+| 2022 | 433 | 39.14 → 37.82 | 32.95 → 31.94 | 4.43 → 4.15 | .1403 → .1230 |
+| 2023 | 417 | 35.86 → 34.86 | 29.61 → 28.63 | 4.39 → 4.09 | .1319 → .1199 |
+| 2024 | 397 | 38.98 → 38.71 | 31.03 → 31.35 | 4.24 → 4.10 | .1142 → .1080 |
+| 2025 | 395 | 36.35 → 35.99 | 29.44 → 28.98 | 4.41 → 4.17 | .1309 → .1161 |
+| Overall | 1642 | 37.60 → 36.84 | 30.79 → 30.25 | 4.37 → 4.13 | .1296 → .1169 |
+
+Removing listings raised PPR error by 0.685 (helped all four years)
+and removing role raised it by 0.260 (helped three). Competition added
+only 0.045 of improvement with two losses. Late health worsened error
+by 0.059 with four losses. Listings passed all four outcome screens,
+role passed points, volume and weeks, competition passed weeks and
+any snap. Health passed none. Among free agents, PPR error fell from
+21.29 to 11.74. Among prior top-36 players at each position, it fell
+from 62.37 to 62.07. Rookie error rose from 41.07 to 41.67.
+
+The separate nflverse depth snapshot at 3:16 am ET August 25, 2025
+covered all 32 clubs. The top 32 backs averaged 229 opportunities
+against 207 forecast. The 47 at rank four or later averaged 16
+against 29 forecast. The 32 top receivers averaged 98 against 100.
+Forty candidates had unknown rank. This is descriptive evidence from
+one year. No August 25 inputs entered August 1 predictions.
+
+### Two-pick consequences
+
+Same R4 decisions in 1,158 public rooms. Compare full boards under
+both higher-projected-first and availability-aware rules. The logged
+sensitivity uses only the common observable turns for both boards.
+Differences are new minus previous seasonal points for the pair.
+
+| Year | Turns | Higher first | Timing rule | Logged higher first | Most frequent first pick |
+|---|---:|---:|---:|---:|---:|
+| 2022 | 1079 | +30.94 | +34.21 | +33.84 | 738 |
+| 2023 | 1470 | −22.38 | −14.51 | −40.46 | 872 |
+| 2024 | 2346 | −18.41 | −15.68 | −43.62 | 2257 |
+| 2025 | 1955 | −10.09 | −10.36 | −5.37 | 1932 |
+| Overall | 6850 | −7.84 | −4.77 | −17.60 | |
+
+Only 4,086 turns qualified for both logged boards. Removing the most
+common new higher-first choice each year left 341, 598, 89 and 23 turns
+respectively. The differences remained +72.79, −19.49, −8.38 and −14.47.
+The timing rule beat higher first by 1.55 on the new simulated board but
+lost twice. Its logged advantage of 11.29 uses a selected subset.
+No championship effects tested. Obtain time-stamped health, eligibility,
+actual room dates and market rankings before attempting live integration.
+
 ## Preseason projections, 20 December 2026
 
 [Design and reproduction](DRAFT.md#preseason-projection-experiment) ·

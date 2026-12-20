@@ -195,7 +195,7 @@ def run(rooms, data, root):
     return replay(rooms, data, root, boards)
 
 
-def replay(rooms, data, root, boards):
+def replay(rooms, data, root, boards, track=False):
     rows = []
     for year in range(2022, 2026):
         missing = set()
@@ -212,6 +212,8 @@ def replay(rooms, data, root, boards):
                     x[1] for values in options.values() for x in values if x[1] not in actual
                 )
                 results = grade(r, i, stop, options, *predictions, baseline[i - 36], actual)
+                if track:
+                    results["first_id"] = options[POSITIONS[predictions[2]]][0][1]
                 rows.append(dict(year=year, room=index, pick=i, **results))
         verify_zeroes(root, year, missing)
     return pd.DataFrame(rows)
