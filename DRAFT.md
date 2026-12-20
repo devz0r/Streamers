@@ -208,3 +208,42 @@ The private transfer check uses the two recap files described above
 and nflverse player_stats parquet files for 2017–2025. Use the files
 under reports/public_draft_* for aggregate inspection without raw data.
 [Results and limits](DECISIONS.md#public-sleeper-drafts-20-december-2026).
+## Draft construction study design
+
+Use the 1,358 audited public 12-team rooms and their 16,296 team-seasons.
+No outcomes from the two personal leagues enter this analysis. This is
+retrospective research. Previous work already examined broad QB/TE depth.
+
+* Through R5, compare no RB (Zero), one RB taken R1–2 (Hero), one RB
+  taken R3–5 (delayed), and three or more (Robust) with two RBs.
+* Compare the first QB and first TE in R1–4 or R9+ with R5–8.
+* For each K and D/ST, compare drafting before the last two rounds and
+  skipping with first taking the position in the final two. Require at
+  least nine teams drafting the position in that room. This conditions on
+  room behavior. The data do not establish mandatory lineup rules.
+* A stack pairs the first QB with at least one WR/TE from the same NFL
+  team. A handcuff proxy pairs either of the first two RBs with a later
+  RB at least three rounds after that RB. Use unambiguous Sleeper IDs
+  on Week 1 rosters only. Exclude uncertain classifications and teams
+  without a pairing opportunity. Adjust for number of possible pairs
+  and round of first QB or RB. No actual depth order is inferred.
+* Primary outcome is the source's within-room regular-season points
+  z-score. Secondary is top-six points share, in percentage points.
+  Compare teams in the same room, controlling for exact draft seat.
+  Show season, seat thirds, reception and passing TD splits. Test
+  sensitivity to individual player performance by absorbing player-season
+  identities of first and second picks separately alongside seat and room.
+  This removes part of the strategy itself. No future points feed a pick.
+* For cumulative RB/WR counts through each round, show combinations with
+  at least 30 teams through R16. For each R1–12 (common to all rooms)
+  select the combination with highest average points z-score after removing
+  season-by-seat means in earlier seasons only. Require 150 teams in 50
+  rooms. Break ties by fewer RBs then fewer WRs. Compare that combination
+  with other allocations in the following season, 2022–2025, controlling
+  for room and seat. Do not concatenate independently selected counts
+  into a draft path. Also show one-year tests of the fixed contrasts.
+* Treat fewer than 30 teams per side or 20 shared rooms as sparse.
+  Positive across at least three of four nonsparse recent seasons and
+  an overall positive 95% lower bound are screening criteria for further
+  research only. Report all comparisons. Intervals do not correct for
+  multiplicity, repeated managers or common NFL outcomes across rooms.
