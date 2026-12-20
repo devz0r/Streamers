@@ -208,6 +208,7 @@ The private transfer check uses the two recap files described above
 and nflverse player_stats parquet files for 2017–2025. Use the files
 under reports/public_draft_* for aggregate inspection without raw data.
 [Results and limits](DECISIONS.md#public-sleeper-drafts-20-december-2026).
+
 ## Draft construction study design
 
 Use the 1,358 audited public 12-team rooms and their 16,296 team-seasons.
@@ -247,3 +248,33 @@ retrospective research. Previous work already examined broad QB/TE depth.
   an overall positive 95% lower bound are screening criteria for further
   research only. Report all comparisons. Intervals do not correct for
   multiplicity, repeated managers or common NFL outcomes across rooms.
+
+### Reproduce the construction study
+
+Use the pinned public draft cache above. Download the original
+[nflverse weekly rosters](https://github.com/nflverse/nflverse-data/releases/tag/weekly_rosters)
+to a separate directory. The checksums refer to the downloaded files.
+Locally re-encoded parquet files can have different bytes.
+
+```sh
+set -e
+cache="$HOME/.streamer-research/sleeper-73e88a86"
+rosters="$HOME/.streamer-research/weekly"
+.venv/bin/python scripts/public_drafts.py "$cache"
+mkdir -p "$rosters"
+for y in $(seq 2018 2025); do
+    curl -fsSL "https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_$y.parquet" \
+        -o "$rosters/rosters_weekly_$y.parquet"
+done
+checks="$PWD/reports/construction_rosters.sha256"
+(cd "$rosters" && sha256sum -c "$checks")
+out=$(mktemp -d)/results
+OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/draft_construction.py "$cache" "$rosters" "$out"
+for f in "$out"/*.csv; do cmp "$f" "reports/$(basename "$f")"; done
+```
+
+The analysis itself works offline. Week 1 identifies teammates
+retrospectively and cannot be used as draft-day information. The
+[results](DECISIONS.md#draft-construction-20-december-2026) include
+two additional exploratory checks, exact-round timing and first player
+at the position held fixed by season. Neither selects a draft rule.

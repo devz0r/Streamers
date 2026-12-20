@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Draft construction, 20 December 2026
+
+[Reproduce](DRAFT.md#reproduce-the-construction-study) ·
+[Results and tables](DECISIONS.md#draft-construction-20-december-2026).
+Completed the public 12-team study and 48 forward allocation checks.
+No production changes. Next compare taking a second RB, waiting on TE
+and saving K for the end against available alternatives using dated
+preseason rankings, actual lineup rules and held-out boards. Model who
+might still be there next turn. Do not assume a D/ST skip is legal.
+Test transfer to other league sizes separately. Championship effects
+remain unknown. Keep raw research inputs and private recaps outside Git.
+
 ## Public draft expansion, 20 December 2026
 
 [Commands](DRAFT.md#public-draft-research) and

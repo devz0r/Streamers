@@ -1,5 +1,108 @@
 # Decisions
 
+## Draft construction, 20 December 2026
+
+[Design and commands](DRAFT.md#draft-construction-study-design) ·
+[Coverage](reports/construction_coverage.csv) ·
+[All contrasts and splits](reports/construction_contrasts.csv) ·
+[Exact rounds](reports/construction_timing.csv) ·
+[RB/WR combinations](reports/construction_allocations.csv) ·
+[Forward tests](reports/construction_forward.csv)
+
+**Decision.** Keep draft recommendations and simulation unchanged.
+Prioritize testing the cost of passing on a second RB, waiting on TE and
+saving K for the end against players actually available at each turn.
+These data measure regular-season scoring. They cannot establish a
+championship advantage, isolate the effect of the draft from subsequent
+management or quantify the value of a specific player falling to a pick.
+
+### What was compared
+
+The preceding public data audit retained 1,358 12-team Sleeper snake rooms
+from 2018–25, with one starting QB, one TE, no superflex or TE premium.
+All 16,296 team-seasons enter the panel. Pairwise estimates use only
+rooms with both strategies, with fixed effects for room and draft seat.
+Each row compares the named choice to the reference. The primary outcome
+is the source's standardized points within a room. The secondary one is
+the difference in the percentage of teams finishing top six in points.
+Each interval is a normal 95% interval clustered by room. Repeated managers,
+common NFL outcomes across rooms and multiple comparisons can make these
+intervals optimistic. The four recent columns give the points difference
+in standard deviations for that season. All recent comparisons below met
+the predeclared size thresholds. These are annual checks of fixed groups.
+Only the allocation experiment below learns choices from prior seasons.
+
+| Choice vs reference | Teams vs ref | Rooms | Points z | Top six, pp [95%] | 2022 | 2023 | 2024 | 2025 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Zero vs two RB by R5 | 562 / 2544 | 458 | −.252 | −10.61 [−15.31, −5.90] | +.197 | +.055 | −.397 | −.439 |
+| Hero vs two | 2399 / 6786 | 1106 | −.125 | −6.00 [−8.58, −3.42] | +.090 | −.105 | −.245 | −.069 |
+| One delayed vs two | 1684 / 5735 | 951 | −.090 | −2.70 [−5.70, +.30] | +.249 | +.020 | −.100 | −.361 |
+| Three or more vs two | 2999 / 7586 | 1225 | +.007 | −.72 [−3.05, +1.61] | −.113 | −.042 | +.205 | −.000 |
+| QB R1–4 vs R5–8 | 5874 / 6691 | 1348 | −.032 | −.96 [−2.90, +.98] | +.082 | +.015 | +.083 | −.195 |
+| QB R9+ vs R5–8 | 3608 / 6209 | 1279 | +.041 | +1.04 [−1.21, +3.29] | −.220 | +.105 | +.147 | +.144 |
+| TE R1–4 vs R5–8 | 4692 / 7627 | 1356 | +.027 | −.13 [−2.06, +1.81] | +.091 | −.035 | −.101 | +.186 |
+| TE R9+ vs R5–8 | 3926 / 7428 | 1332 | +.101 | +3.16 [+1.08, +5.25] | −.034 | +.136 | +.072 | +.171 |
+| D/ST earlier vs final two | 5723 / 4963 | 938 | −.072 | −2.79 [−5.08, −.49] | +.002 | +.001 | −.045 | −.193 |
+| D/ST skip vs final two | 587 / 2338 | 435 | +.120 | +5.06 [+.17, +9.95] | +.137 | +.165 | +.033 | +.189 |
+| K earlier vs final two | 3672 / 3272 | 621 | −.098 | −3.09 [−5.92, −.27] | +.012 | −.112 | −.137 | −.114 |
+| K skip vs final two | 512 / 1758 | 339 | +.098 | +5.69 [+.31, +11.07] | −.048 | +.033 | +.005 | +.258 |
+| QB with WR/TE vs without | 5605 / 10332 | 1346 | +.022 | +.38 [−1.40, +2.17] | +.017 | −.002 | −.017 | +.071 |
+| QB with WR vs without | 4481 / 11194 | 1320 | −.006 | −.46 [−2.33, +1.42] | −.026 | +.019 | −.054 | −.018 |
+| Same-club RB pair vs without | 2147 / 10205 | 1069 | +.024 | +.96 [−1.56, +3.49] | +.087 | −.098 | −.025 | +.116 |
+
+### How much carries over
+
+* On primary points, two RBs over Hero, late TE over middle TE, final-two
+  K over earlier K and skipping D/ST over final-two D/ST cleared the
+  research screen in the favorable direction. Zero RB actually led two
+  RBs in 2022 and 2023. Hero means exactly one back through R5 taken in
+  R1–2. The delayed group took its only back in R3–5.
+* Hero trailed by 7.9, 3.4 and 6.6 percentage points from seats 1–4,
+  5–8 and 9–12. Zero trailed by 7.5, 0.7 and 20.8. Zero trailed by
+  12.1 in full PPR and 5.2 in half. Late QB was +2.1 in four-point
+  passing TD rooms and −1.5 in six-point rooms. These exploratory
+  splits do not establish interactions. Sparse rows lack intervals.
+  Blank effects mean no identifiable comparison.
+* Absorbing each of the first two picks by player and season
+  (`player_adjusted`) left Hero at −5.33 pp and late TE at +1.85 pp.
+  Skipping D/ST fell to +1.54 pp with an interval crossing zero on both
+  metrics. Skipping K already missed the overall points screen.
+  At least nine teams had to draft the unit to include its room.
+  Skips may identify active managers or different lineup requirements.
+  Never assume that a skip is legal.
+* A further exploratory check (`same_player`) controls for the first
+  player drafted at that position by season. Early and late QB changed
+  to −9.23 and +4.57 pp versus middle. Early and late TE were −6.85 and
+  +5.88 pp. Reaching may be costly, but even a fixed player's price can
+  change with injury news and draft date. Waiting risks losing the player.
+  The exact-round file compares first QB and TE to R7 and counts K and
+  D/ST rounds backward with 1 denoting the final round.
+* Week 1 NFL teams matched 227,788 of 228,821 skill picks (99.55%).
+  Pair comparisons exclude unknowns and require a possible pair.
+  The first QB and first two RB definitions, opportunity controls and
+  three-round RB separation are in the design. Week 1 teammates do
+  not establish the draft-day depth chart. No clear scoring benefit
+  appeared for stacks or the handcuff proxy. Tail risk remains open.
+
+### Round-by-round allocation
+
+Each of 48 comparisons selected a cumulative RB/WR count from earlier
+years only and evaluated it against other builds in the next year.
+All had sufficient support. Descriptive allocation rows include at
+least 30 teams and show raw top-six percentages and season/seat-adjusted
+points. The forward file reports adjusted differences.
+
+| Checkpoint | 2022 | 2023 | 2024 | 2025 |
+|---|---:|---:|---:|---:|
+| R1 choice and top-six difference, pp | RB −9.14 | WR +8.20 | WR +6.78 | WR −9.40 |
+| R5 RB/WR and difference | 2/3 −.86 | 1/3 −.32 | 2/3 +3.19 | 2/3 +7.48 |
+| R12 RB/WR and difference | 5/4 +5.22 | 5/4 +.19 | 5/6 +7.65 | 5/4 +4.16 |
+
+Only R12 was positive on points in all four years. Each year's R12
+interval included zero. The 2024 choice had just 47 matching teams.
+Using independent winners as a single pick sequence would ignore
+roster feasibility, player prices and the uncertainty of future picks.
+
 ## Public Sleeper drafts, 20 December 2026
 
 [Source, usage and commands](DRAFT.md#public-draft-research) ·
