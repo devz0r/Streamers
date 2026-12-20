@@ -9,7 +9,7 @@ Coverage for weeks with logged forecasts. Missing includes games before tracking
 
 | Week | Scheduled sides | Eligible | Missing | Upcoming | Started, unverified | Verified |
 |---|---:|---:|---:|---:|---:|---:|
-| 2026 W15 | 32 | 30 | 2 | 26 | 0 | 4 |
+| 2026 W15 | 32 | 30 | 2 | 4 | 22 | 4 |
 
 Missing team forecasts — 2026_15_SF_LAC (LAC), 2026_15_SF_LAC (SF)
 
