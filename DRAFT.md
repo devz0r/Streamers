@@ -824,3 +824,95 @@ variant versus ADP separately on those 384 scenarios, requiring the
 same positive overall and season consistency tests in each format and
 positive pooled differences on each rep. Keep the original factor
 criterion for the average effect of confirmation. Report all arms.
+
+### What the optimality claim means
+
+For a full championship objective, let a state include all rosters, the
+remaining board, pick order and the information available at that time.
+At the end of the draft the terminal value is the probability of winning
+the title under a specified season model and management policy. At our
+pick take the maximum continuation value over legal picks. At opponents'
+picks average continuation values under their conditional pick distributions.
+This Bellman recursion defines a state-dependent optimum given the model.
+A fixed ranking cannot in general maximize it. The transition distributions
+are uncertain and a full draft tree is intractable here.
+
+The implemented rule solves a smaller, explicit problem exactly up to
+numerical precision. For each legal first pick `x`, let `S_r(x)` be
+the legal players still available at the next turn in room `r`.
+Let `L(R)` be the highest scoring legal starting lineup from roster
+`R` in one availability state, with replacement options. Rank by
+
+```text
+Q(x) = mean over rooms r of
+       max over y in S_r(x) of E[L(R + x + y) - L(R)]
+```
+
+The second choice can depend on the observed board. It cannot depend on
+future player health. This is why the maximum is outside the availability
+expectation and inside the room average. Each room can attain its own
+maximum after observation. No other legal second choice can do better
+in that room, so the first pick with the largest average is optimal for
+this two-turn problem. On the last skill pick use immediate gain alone.
+Two-pick scores measure weekly points added by a pair. They are neither
+individual projections nor championship probabilities.
+
+For example, suppose two interchangeable players score ten above their
+slot floor, and the only strong player at another position scores nine.
+One opponent will take that nine-point player if we pass. With one spot
+at each position the nine-point pick is worth 19 together with the next
+pick, while taking either ten first leaves only ten if the other slot has
+no surplus. Change the opponent order or current roster and the ranking
+can reverse.
+
+### Calculation and assumptions
+
+* Allocate dedicated starters by descending score, then fill FLEX with
+  the best eligible leftovers. This is exact here because any stronger
+  eligible player of the same position can swap into the dedicated slot.
+  This argument assumes single positions and a common RB/WR/TE flex.
+  The VBD comparison allocates across all teams and excludes bench demand.
+* For each of 32 roster availability draws, a candidate starts if its
+  conditional points beat the cheaper of the dedicated and eligible flex
+  cutoffs. Add the positive difference times availability. To evaluate a
+  pair, deduct their overlap when both play. Insert the higher scorer at
+  infinite value to obtain the lower scorer's new cutoff. Above the lower
+  score the cutoff makes no difference, and below it the higher scorer
+  already outranks every affected slot. The overlap is therefore the rise
+  in the cutoff capped at the lower player's score. Multiply by the joint
+  play probability. Tests compare against full assignment under all four
+  availability combinations for both league formats.
+* The floors in weekly points are 13 QB, 6 RB, 6 WR, 5 TE and 6 FLEX.
+  Stat-week rates proxy independent availability. Player forecasts come
+  from the expanding-season player title study. No held-out labels enter
+  the rankings. The eight opponent orders sample reference columns with
+  replacement. The distribution used by the actual replay opponents is
+  distinct and includes positional penalties. The ranking never reads
+  their private draws. Equal scores to ten decimals use the stated ties.
+* Replanning sacrifices any guarantee beyond two picks. The objective
+  omits later opportunity costs, opponent denial, injury correlation,
+  breakouts and playoff-specific value. Those omissions matter even if
+  the two-turn optimization is solved perfectly.
+
+### Reproduce draft rankings
+
+From the repository root with the same trusted local data as
+[the player study](#reproduce-player-title-search), run
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+out=$(mktemp -d)
+.venv/bin/python scripts/rank_draft.py "$cache" "$root" "$status_dir" "$work" "$out/seats.csv"
+.venv/bin/python scripts/title_factors.py "$cache" "$root" "$status_dir" "$work" "$out/raw" --additional
+.venv/bin/python scripts/grade_title_factors.py "$out/raw" "$out/additional" --additional
+.venv/bin/python scripts/grade_rank_draft.py "$out/seats.csv" "$out/additional" "$out/report"
+diff -r "$out/additional" reports/title_factors_additional
+diff -r "$out/report" reports/draft_rankings
+```
+
+To regrade without the raw data use the committed seats and additional
+results in the last grading command. The summary compares each method
+with ADP. In paired.csv the candidate is always the two-pick rule.
+Each row compares exactly the same seats and opponent settings. Primary
+and additional are disjoint. Combined includes both, and seed1 and seed2
+partition additional. Avoid counting aggregate rows as new observations.

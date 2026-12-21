@@ -204,7 +204,7 @@ def complete(pool, n, rounds, flex, mine, policy, preferences, orders, forced=()
     return ids, [[u[p] for p in dr.lr.UNIT_SLOTS] for u in units]
 
 
-def run(task):
+def run(task, selectors=None):
     folder, profile, year, pool, missing, repeats = task
     data = inputs(folder, profile, year)
     dr.cr.lineup.use_profile(data.cfg)
@@ -218,8 +218,19 @@ def run(task):
                 for mine in range(fmt.n_teams):
                     seed = year * 10000 + rep * 100 + mine
                     cache = {}
-                    for policy in POLICIES:
-                        ids, units = draft(pool, profile, seed, mine, weight, policy)
+                    for policy in POLICIES if selectors is None else selectors:
+                        choose = None
+                        if selectors is not None and policy != "adp":
+                            choose = selectors[policy](seed, mine)
+                        ids, units = draft(
+                            pool,
+                            profile,
+                            seed,
+                            mine,
+                            weight,
+                            "adp" if choose is not None else policy,
+                            choose=choose,
+                        )
                         key = tuple(tuple(v) for v in ids + units)
                         if policy == "adp":
                             base = key
