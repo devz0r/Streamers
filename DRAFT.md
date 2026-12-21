@@ -612,3 +612,34 @@ After the primary run, repeat unchanged with the two additional seeds
 from the full draft study to check sensitivity. The reconciliation
 script compares every ADP seat to the earlier full draft control,
 validates playoff indicators and reconstructs the combined results.
+
+## Title search diagnostic design
+
+Freeze before scoring. Reuse the primary 192 synthetic scenarios with
+the same schedules, market pools and opponent preferences. These are
+diagnostics on previously studied seasons. No tuning or live adoption.
+
+1. Replay every original decision. On its exact observed prefix, repeat
+   the search with two independent random streams. Only the original
+   choice advances the board. Record exact agreement, switch retention
+   and the original alternative's edge on independent draws. For original
+   switches also rerun with only the 32 availability patterns changed
+   and only the completion and season stream changed. These are sensitivity
+   checks, not additive variance components.
+2. Grade each skill player once per format and year across ADP and
+   original search drafts. Compare expected seasonal points with historical
+   league points, including missing stat lines as zero. Report stat-week
+   errors and same-position switch gaps. Separate those since changing
+   position changes starter requirements.
+3. On completed boards, rerun the simplified simulator independently
+   with 2,048 seasons and eight schedules. Compare team title Brier with
+   equal shares, mean winner rank and within-room rank correlation with
+   regular-season points. As a hindsight diagnostic only, substitute actual
+   scoring rates and stat weeks after drafting to measure valuation headroom.
+   Never pass those inputs to a pick. Reconcile every primary control.
+4. Compare ADP, original and triple search. Average three independent
+   original-budget probability vectors, retain the one percentage point
+   switch threshold and replan after every selection. Once prefixes differ,
+   rerun on the new prefix. Grade titles first, then playoffs, byes, wins
+   and points. Require overall title improvement with at most one worse
+   season and support in both opponent settings before further research.
