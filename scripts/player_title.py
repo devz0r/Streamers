@@ -81,7 +81,7 @@ def forecast(panel, y):
     return test
 
 
-def tasks(public, root, status, weekly):
+def tasks(public, root, status, weekly, *, include_price=False):
     rooms, _ = fd.load(public)
     pools = {y: fd.market(rooms, y, root, status, {})[0] for y in range(2020, 2026)}
     jobs = td.study_tasks(public, root, status, weekly)
@@ -105,13 +105,17 @@ def tasks(public, root, status, weekly):
                 estimates = dict(zip(test.pid, zip(test["mean"], test.prob)))
                 if set(estimates) != set(job[-1]):
                     raise ValueError("Different forecast cohorts")
-                work.append((*job[:-1], (estimates, shocks), 0))
+                model = (estimates, shocks)
+                if include_price:
+                    model = (*model, job[-1])
+                work.append((*job[:-1], model, 0))
                 for method, values in [("price", job[-1]), ("player", estimates)]:
                     mu, prob = np.array([values[k] for k in test.pid]).T
                     errors.append(
                         test.assign(
                             profile=profile,
                             method=method,
+                            projected=17 * mu * prob,
                             rate_error=(test.ppg - mu).abs(),
                             week_error=(test.weeks - 17 * prob).abs(),
                             points_error=(test.points - 17 * mu * prob).abs(),
@@ -121,9 +125,11 @@ def tasks(public, root, status, weekly):
     return sorted(work, key=lambda task: (task[2], task[1])), pd.concat(errors)
 
 
-def lineup(pool, estimates, shocks, flex, rng):
+def lineup(pool, estimates, shocks, flex, rng, *, shock_rng=None):
     """Choose starters by forecasts before applying persistent scoring errors."""
     active = {k: rng.random(32) < prob for k, (_, prob) in estimates.items()}
+    if shock_rng is not None:
+        rng = shock_rng
     scores = {k: mu + rng.choice(shocks[pool[k][0]], td.DRAWS) for k, (mu, _) in estimates.items()}
     floors = {"QB": 13, "RB": 6, "WR": 6, "TE": 5}
     needs = fd.dr.lr.NEEDS

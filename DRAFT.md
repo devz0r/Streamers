@@ -746,3 +746,40 @@ the same skill candidates by round. Also grade errors in projected
 differences versus the ADP candidate and ranking of non-tied outcomes.
 These descriptive gaps ignore roster fit and future picks. Use historical
 results only after the simulated decisions.
+
+### Reproduce title factors
+
+Use the same trusted inputs as [player title search](#reproduce-player-title-search)
+and the checked-in results from both previous runs. From the repository root run
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+out=$(mktemp -d)
+.venv/bin/python scripts/title_factors.py "$cache" "$root" "$status_dir" "$work" "$out/raw"
+.venv/bin/python scripts/grade_title_factors.py "$out/raw" "$out/report"
+diff -r "$out/report" reports/title_factors
+```
+
+The first script writes 64 batches of synthetic seats and decisions
+plus an aggregate forecast audit. The second checks ADP in all batches,
+reconciles the original arm against the previous primary run and checks
+the complete set of paired outcomes before producing the reports.
+
+* `original` uses the original price estimates, team season shocks and
+  single search. `player` replaces scoring and stat-week forecasts
+  together. `position` replaces team season shocks with player shocks
+  drawn from historical errors by position. `confirm` repeats the
+  proposed pick against ADP with seed offset 1,000,000 times the round.
+  Joined names enable those factors together.
+* `previous` in summary.csv is the earlier combined run on its original
+  random streams. Only the eight matched variants enter effects.csv.
+  Each effects row subtracts baseline from enabled. Mean rows average
+  the four paired settings per scenario before aggregation. Points are
+  changes in mean regular-season points. Titles, playoff berths and
+  switches are changes in counts, which can be fractional after averaging.
+* margins.csv counts candidate appearances. A pair compares a skill
+  alternative against the skill ADP pick on that board. Gap MAE uses
+  season points. Ranking accuracy excludes observed ties and gives a
+  predicted tie half credit. Later rounds depend on earlier choices.
+  Neither the draft search nor the historical season simulator reads
+  the audit labels when choosing a pick.
