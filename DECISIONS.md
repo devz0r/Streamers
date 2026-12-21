@@ -1,5 +1,50 @@
 # Decisions
 
+## Running crowd scorecard, 21 December 2026
+
+The primary team view now regrades the current season during publication
+and saves aggregate coverage, weekly and positional results and pooled
+comparisons to `results/<profile>/start_scorecard.json`. The Model tab
+shows the crowd against the final projection, emphasizing gaps of at most
+two points. No qualifying pairs means no estimate. Late feeds can change
+coverage, so each refresh recomputes from the archive. Offline rendering
+does not write. No ranking or lineup behavior changes.
+
+The [original comparison rules](#start-percentage-benchmark-21-december-2026)
+still apply. The standalone script and the page now share the same grading
+code. On the initial pregame sample the three offline CSVs still matched
+byte for byte. The two public profiles remain separate. Results against
+other sources live in the JSON. Expert comparisons require the runner's
+restricted log. No individual expert records are exported.
+
+## Pregame participation audit, 21 December 2026
+
+Recheck the Week 13 reader decision with
+`.venv/bin/python scripts/audit_news_readings.py 2026 13`. Use the
+weekly roster, snap and schedule caches. The original weekly participation
+grade took the last daily reading without a kickoff filter, and assumed
+that absence from scoring statistics meant the player did not play.
+The log also replaces earlier same-day readings. Discard late timestamps
+rather than treating them as earlier observations.
+
+For each player take the last pregame run shared by every reader in the
+week. Require unique platform-to-roster matches and a scored game with
+team snap evidence. Count any offensive, defensive or special teams snap.
+When a player lacks a snap row accept reserve and inactive roster statuses
+as evidence of absence. Leave other missing outcomes unresolved. Keep
+the original yes and likely convention and report unknown calls separately.
+The logged time is the run's reading timestamp. It cannot certify response
+completion, cache freshness or identical input text.
+
+The three readers scored 100, 99 and 103 correct out of 108 ESPN cases
+and 50, 48 and 49 out of 51 Yahoo cases in the script's sorted order.
+The earlier ordering did not hold. The leagues overlap, only one week is
+available for the three-way comparison and the target and sample both
+changed. Defer any replacement. A prospective cost test should use a
+common story digest, actual completion times, token usage, cache hits,
+false starts and missed appearances. Keep timeline quality separate.
+No provider, billing or reader configuration changes.
+
 ## Start percentage benchmark, 21 December 2026
 
 **Pending outcomes.** No signal entered recommendations. Freeze the

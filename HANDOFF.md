@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Running scorecard and news audit, 21 December 2026
+
+The [crowd scorecard](DECISIONS.md#running-crowd-scorecard-21-december-2026)
+now runs during publication. Check both `results/<profile>/start_scorecard.json`
+files after the first completed slate. Inspect matched pairs, unresolved
+players and pending feeds separately. The CSV script remains available.
+The [participation audit](DECISIONS.md#pregame-participation-audit-21-december-2026)
+is offline. Recheck Week 15 with `.venv/bin/python scripts/audit_news_readings.py 2026 15`
+when snap counts are complete. The earlier three-way ranking was sensitive
+to timing and participation definitions. No new paid integration was made.
+
 ## Start percentage benchmark, 21 December 2026
 
 [Rules, external audit and commands](DECISIONS.md#start-percentage-benchmark-21-december-2026).
