@@ -814,3 +814,13 @@ losing season per comparison and format, plus positive differences in
 both additional seed sets pooled across formats, for further study.
 Report wins, points, playoff berths and byes as diagnostics. These are
 previously explored seasons with undated markets. No automatic adoption.
+
+### Replication of title factors
+
+Before grading the new rankings, extend the eight archived factor
+variants unchanged to reps 1 and 2. Reconcile controls to the archived
+additional run. Test the previously selected position plus confirmation
+variant versus ADP separately on those 384 scenarios, requiring the
+same positive overall and season consistency tests in each format and
+positive pooled differences on each rep. Keep the original factor
+criterion for the average effect of confirmation. Report all arms.
