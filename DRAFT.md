@@ -1021,3 +1021,51 @@ without one contributes zero total points and no observed PPG.
   realized gap. Concentration averages distinct comparisons within each
   specified grouping before averaging groups equally. Player-season counts
   merge the two formats unless explicitly grouped by format.
+
+### Market anchor study
+
+Freeze before scoring. Reuse the public 2020–25 market and the player
+study's historical inputs, scoring proxies and mapped skill players.
+Evaluate 2022–25 in order. Each year reconstruct both the position
+price curve and the existing player ridge using only earlier outcomes.
+Beginning in 2021, save their out-of-year errors for future fits. Never
+pool scoring profiles or use current labels in a decision. The player
+ridge already includes ADP. The question is how much of its deviation
+from the price curve to keep.
+
+For each endpoint fit a convex blend by squared error. Start at the
+price curve. Pool globally, then by position and ADP round group
+(1–5, 6–10, later using the format's team count), then the intersection.
+Shrink slopes toward the parent with penalties equivalent to 50, 50
+and 100 observations differing by two weeks or three points per stat
+week. Use the mean of position and phase parents for a cell. Use all
+players for weeks, those with stat lines for scoring. Cap blended weeks
+at 16. Save the component weights and counts. Compare market, player,
+equal component blend and fitted blend on identical players.
+
+Preserve ADP position choice, roster legality and both unit rounds.
+Within one league round in reference pick units, take the best strict
+season-point improvement over the ADP player. Tie-break by ADP. Compare
+player, equal blend and fitted blend with this identical restriction.
+The primary policy also requires that the player model improves the
+relative valuation versus price, and that the fitted edge clears an
+estimated selection penalty. Learn that penalty from prior out-of-year
+fitted proposals on ADP boards, grouped by actual draft round phase and
+position. Average repeated opponents for each selected player-season
+within each group, shrink mean forecast overstatement through the same
+hierarchy with 20, 20 and 40 pseudo-cases, floor at zero. With no past
+proposals retain ADP. Start 2021 with the price curve for calibration.
+These are simulated policies and hypotheses, not live recommendations.
+
+Primary forecast metric is season points MAE versus both inputs. Report
+signed error, RMSE, availability and conditional scoring MAE. Audit
+fixed ADP boards, strict overrides, selected errors, full draft changes
+and historical season outcomes. Compare all 16 archived policies on
+identical seats. For further study require more championships than
+ADP and the previous overall leader (position plus confirmation) on
+the additional 384 scenarios in each format, losses in at most one year
+per format versus each, and a pooled advantage in each additional seed
+set. Apply the same seasonal consistency check to forecast improvements.
+No alternative may replace the primary policy after grading. Simulation
+repeats reuse four previously studied NFL seasons. Historical markets
+remain undated. No automatic adoption.
