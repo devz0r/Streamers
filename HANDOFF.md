@@ -1,5 +1,15 @@
 # HANDOFF: streamer
 
+## Weekly start percentages, 21 December 2026
+
+[Source audit and archive rules](DECISIONS.md#weekly-start-percentage-archive-21-december-2026).
+Sync now collects pregame observations in each profile's
+`results/<profile>/start_rates.parquet`. Check the weekly sync step's
+“start rates” counts and missingness across several slates. No historical
+backfill from the 1,180 old snapshots. Confirm platform denominators and
+refresh behavior before testing raw rates against rankings and projections.
+Use common decision cutoffs and paired outcomes. Advice is unchanged.
+
 ## Market anchor, 21 December 2026
 
 [Reproduce the study](DRAFT.md#reproduce-market-anchor-study) ·

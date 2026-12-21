@@ -35,6 +35,7 @@ from .model import (
     canonical_slot,
     canonical_status,
 )
+from .start_rates import percentage
 
 log = logging.getLogger(__name__)
 
@@ -146,6 +147,7 @@ def normalize_player(entry: dict[str, Any], projection: float | None = None) -> 
         eligible_slots=sorted(set(eligible)),
         on_bye=False,                       # filled from the NFL schedule later
         platform_projection=projection,
+        percent_started=percentage(entry.get("percent_started")),
         percent_owned=float(pct) if pct not in (None, "") else None,
     )
 

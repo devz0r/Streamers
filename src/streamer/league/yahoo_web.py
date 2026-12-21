@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 
 from .model import PlayerRow
+from .start_rates import percentage
 
 log = logging.getLogger(__name__)
 
@@ -785,6 +786,12 @@ def _stat(cells: list, c: int | None, bye: bool = False) -> float | None:
     return _num(cells[c].get_text(strip=True))
 
 
+def _start_rate(cells, index):
+    if index is None or index >= len(cells) or str(cells[index].get("colspan", 1)) != "1":
+        return None
+    return percentage(cells[index].get_text(strip=True))
+
+
 def parse_player_cell(td) -> dict | None:
     """Player id, name, NFL team, positions and injury tag from a player cell."""
     link = td.select_one("a.name[data-ys-playerid]") or td.select_one("a[data-ys-playerid]")
@@ -862,6 +869,7 @@ def parse_roster(html: str) -> tuple[list, dict[str, int], int]:
         c_player = column(headers, "Offense", "Kickers", "Defense/Special Teams", "Player") or 2
         c_proj = column(headers, "Proj Pts", "Proj")
         c_ros = column(headers, "% Ros", "% Rost")
+        c_start = column(headers, "% Start", "% Started")
         for tr in data_rows(table):
             label = tr.select_one("span.pos-label[data-pos]")
             if label is None:
@@ -880,7 +888,9 @@ def parse_roster(html: str) -> tuple[list, dict[str, int], int]:
             bye = _is_bye(cells)
             proj = None if bye else _stat(cells, c_proj, bye)
             ros = _stat(cells, c_ros, bye)
-            players.append(_player_row(info, slot_raw, proj, ros))
+            row = _player_row(info, slot_raw, proj, ros)
+            row.percent_started = _start_rate(cells, c_start)
+            players.append(row)
     return players, slots, bench
 
 
@@ -1227,6 +1237,7 @@ def parse_free_agents(html: str, week: int, *, strict: bool = False) -> list:
         c_proj = column(headers, "Proj Pts", "Proj", "Projected Pts")
         c_fan = column(headers, "Fan Pts")
         c_ros = column(headers, "% Ros", "% Rost")
+        c_start = column(headers, "% Start", "% Started")
         c_own = column(headers, "Owner")
         # A column labelled as a projection is one; "Fan Pts" only counts when
         # the stat selector confirms it is showing this week's projection.
@@ -1240,6 +1251,7 @@ def parse_free_agents(html: str, week: int, *, strict: bool = False) -> list:
             pts = None if bye else _stat(cells, c_pts, bye)
             ros = _stat(cells, c_ros, bye)
             row = _player_row(info, "FA", pts, ros)
+            row.percent_started = _start_rate(cells, c_start)
             row.on_waivers = waiver_status(cells[c_own].get_text(" ", strip=True)
                                            if c_own is not None and c_own < len(cells) else "")
             out.append(row)

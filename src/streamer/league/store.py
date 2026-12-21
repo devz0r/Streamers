@@ -104,13 +104,13 @@ def platform_for(cfg: Config) -> str:
     return platform
 
 
-def apply_byes(snapshot: LeagueSnapshot, cfg: Config, *, verify: bool = False) -> LeagueSnapshot:
+def apply_byes(snapshot: LeagueSnapshot, cfg: Config, *, verify: bool = False, games=None) -> LeagueSnapshot:
     """Mark players whose NFL team does not play this week.
 
     Derived from the nflverse schedule for both platforms, so bye handling is
     identical regardless of what each platform does or does not expose.
     """
-    games = games_frame(cfg)
+    games = games_frame(cfg) if games is None else games
     slate = games[(games["season"] == snapshot.season) & (games["week"] == snapshot.week)]
     playing = schedule_teams(games, snapshot.season, snapshot.week) if verify else set(slate["team"])
     if verify:
@@ -164,7 +164,8 @@ def sync(cfg: Config | None = None, week: int | None = None, season: int | None 
     issue = snapshot_issue(snap, cfg, season, week, datetime.now(UTC))
     if issue:
         raise RuntimeError(issue)
-    snap = apply_byes(snap, cfg, verify=True)
+    games = games_frame(cfg)
+    snap = apply_byes(snap, cfg, verify=True, games=games)
     # Snapshots are committed by the workflow, and Pages needs a public repo:
     # the other managers' screen names have no use downstream, so they are not
     # written to disk. Team names are what the page and the CLI show.
@@ -172,6 +173,12 @@ def sync(cfg: Config | None = None, week: int | None = None, season: int | None 
         team.owner = ""
     path = snapshot_path(cfg, week)
     snap.save(path)
+    try:
+        from .start_rates import observe
+
+        observe(cfg, snap, games)
+    except Exception as exc:
+        log.warning("%s start rates unavailable (%s)", platform, type(exc).__name__)
     try:
         from ..roster import waiver_log
 

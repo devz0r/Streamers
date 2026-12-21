@@ -29,6 +29,7 @@ from .model import (
     canonical_slot,
     canonical_status,
 )
+from .start_rates import percentage
 
 log = logging.getLogger(__name__)
 
@@ -85,6 +86,7 @@ def normalize_player(player: Any, week: int, box: bool = False) -> PlayerRow:
         on_bye=bool(_attr(player, "on_bye_week", False)),
         platform_projection=platform_projection,
         season_avg=float(season_avg) if season_avg is not None else None,
+        percent_started=percentage(_attr(player, "percent_started")),
         percent_owned=(
             float(_attr(player, "percent_owned"))
             if _attr(player, "percent_owned") not in (None, -1) else None
@@ -445,6 +447,14 @@ def fetch_snapshot(
             raise RuntimeError(WIRE) from exc
 
     snap = build_snapshot(league, week, profile, my_team_id, box_scores, free_agents)
+    if current == week:
+        try:
+            # Box scores often omit ownership entirely. Keep the supplement
+            # separate so it cannot change player values or recommendation inputs.
+            snap._roster_rates = roster_rates(league, week, snap)
+            snap.synced_at = datetime.now(UTC).isoformat()
+        except Exception as exc:
+            log.warning("ESPN roster start rates unavailable (%s)", type(exc).__name__)
     _postseason(snap, league)
     if snap.matchup is None and my_team_id is not None:
         opp = scheduled_opponent_id(snap.rules or {}, week, str(my_team_id))
@@ -469,6 +479,35 @@ def fetch_snapshot(
     except Exception as exc:  # optional feed, never log the response
         log.warning("ESPN executed additions unavailable (%s)", type(exc).__name__)
     return snap
+
+
+def roster_rates(league, week, snap):
+    """One player-list request, matched strictly by rostered platform ID."""
+    import json
+
+    ids = {p.player_id for team in snap.teams for p in team.roster
+           if p.percent_started is None or p.percent_owned is None}
+    if not ids:
+        return {}
+    filters = {"players": {
+        "filterIds": {"value": sorted(map(int, ids))},
+        "filterSlotIds": {"value": []}, "limit": len(ids),
+        "sortPercOwned": {"sortPriority": 1, "sortAsc": False},
+        "sortDraftRanks": {"sortPriority": 100, "sortAsc": True, "value": "STANDARD"},
+    }}
+    data = league.espn_request.league_get(
+        params={"view": "kona_player_info", "scoringPeriodId": week},
+        headers={"x-fantasy-filter": json.dumps(filters)},
+    )
+    rates = {}
+    for row in data["players"]:
+        player = row["player"]
+        pid = str(player.get("id"))
+        if pid in ids:
+            ownership = player.get("ownership") or {}
+            rates[pid] = (percentage(ownership.get("percentStarted")),
+                          percentage(ownership.get("percentOwned")))
+    return rates
 
 
 def waiver_ids(league: Any, week: int, size: int = 300) -> tuple[set[str], bool]:

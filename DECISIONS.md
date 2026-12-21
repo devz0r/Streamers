@@ -1,5 +1,53 @@
 # Decisions
 
+## Weekly start percentage archive, 21 December 2026
+
+Collect only. No ranking, projection or lineup changes. Run
+`.venv/bin/python scripts/audit_start_history.py 20178f34` in a full
+checkout to count distinct weekly snapshot versions reachable in Git.
+
+| Platform | Versions | Numeric ownership | Numeric start percentage |
+|---|---:|---:|---:|
+| ESPN | 662 | 662 | 0 |
+| Yahoo | 518 | 518 | 0 |
+
+Counts indicate at least one numeric field per version. A historical
+lineup in one league cannot reconstruct platform-wide start rates.
+ESPN's library reads percentStarted on the player ownership object,
+outside the scoring-period stats. Querying an old week today cannot
+establish what the feed showed before kickoff. Yahoo's web roster has
+a separate % Start header. The available free-agent fixture lacks it.
+No timestamped historical source was verified. Do not backfill from
+current pages or treat ownership as a start percentage.
+
+On each successful league sync the existing weekly workflow persists
+`results/<profile>/start_rates.parquet`. ESPN box scores lacked even
+ownership for all 169 rostered players in the week 15 snapshot at the
+audit revision, while 763 of 763 wire players had it. Request the
+missing roster fields separately by ID on the current player list.
+Keep supplemental rates out of the advice inputs. Read Yahoo web
+percentages only under explicit headers. The OAuth adapter accepts
+an explicit percent_started field if provided. Its coverage is unverified.
+
+Use the UTC snapshot timestamp after the player reads as the observation
+time. Provider update times are unknown. Require a validated sync, the
+matching API week (Yahoo web requests the target week explicitly), a
+completed preceding slate after week one and an unscored regular-season
+game strictly after observation within seven days. A delayed score feed
+can cost early observations. Record UTC kickoff as scheduled then.
+Repeated reads of one snapshot retain the first record per platform,
+season, week, player ID and timestamp. Later syncs supply new records.
+Keep both percentages in reported percentage points, including true
+zeroes. Missing or invalid rates stay null for coverage checks. No
+manager or fantasy team identifiers enter the archive.
+
+Check the sync log for aggregate roster and wire coverage. Verify the
+denominators before deriving rates conditional on ownership. For a
+future comparison take the latest available observation per player
+at the same pregame decision cutoff as the alternatives. Check revised
+kickoffs, stale feeds, close choices and matched coverage separately.
+Repeated snapshots are not independent outcomes. No predictive claim.
+
 ## Market anchor, 21 December 2026
 
 **Defer adoption.** The guarded draft rule tied the previous leader

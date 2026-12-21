@@ -244,6 +244,8 @@ class PlayerRow:
     #: order), False a free agent (added at once, no claim, no priority
     #: spent), None when the platform did not say.
     on_waivers: bool | None = None
+    #: Transient feed observation. Only the pregame archive persists it.
+    percent_started: float | None = None
 
     @property
     def week_value(self) -> float:
@@ -382,7 +384,10 @@ class LeagueSnapshot:
 
     # -- persistence -------------------------------------------------------
     def to_json(self) -> str:
-        return json.dumps(asdict(self), indent=2, sort_keys=False)
+        data = asdict(self, dict_factory=lambda items: {
+            key: value for key, value in items if key != "percent_started"
+        })
+        return json.dumps(data, indent=2, sort_keys=False)
 
     def save(self, path: Path) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
