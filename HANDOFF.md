@@ -1,5 +1,19 @@
 # HANDOFF: streamer
 
+## Draft ranking comparison, 21 December 2026
+
+[Design](DRAFT.md#draft-ranking-experiment) ·
+[Results](DECISIONS.md#draft-ranking-comparison-21-december-2026).
+Completed all 576 scenarios including replication of all eight title
+searches. Optimal two-pick lineup value beat pure starter VBD but lost
+to ADP. Keep the ranking offline. Position errors plus confirmation led
+overall but lost to ADP in one additional seed set and one format. All
+three led the repeat but trailed ADP on primary. Confirmation's average
+effect replicated. Next test the title search on independent timestamped
+markets and seasons. Preserve the price-only controls. The uploaded
+assistant was used to check the VBD definition only. Its full engine
+is separate. No page changes.
+
 ## Title factors, 21 December 2026
 
 [Reproduce](DRAFT.md#reproduce-title-factors) ·

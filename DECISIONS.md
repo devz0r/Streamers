@@ -1,5 +1,100 @@
 # Decisions
 
+## Draft ranking comparison, 21 December 2026
+
+[Predeclared test](DRAFT.md#draft-ranking-experiment) ·
+[Objective and reproduction](DRAFT.md#what-the-optimality-claim-means) ·
+[Full results](reports/draft_rankings/summary.csv) ·
+[Paired differences](reports/draft_rankings/paired.csv) ·
+[Timing](reports/draft_rankings/timing.csv) ·
+[Ranking seats](reports/draft_rankings/seats.csv) ·
+[Additional title seats](reports/title_factors_additional/seats.csv) ·
+[Factor effects](reports/title_factors_additional/effects.csv) ·
+[Confirmation counts](reports/title_factors_additional/choices.csv) ·
+[Shortlist errors](reports/title_factors_additional/margins.csv)
+
+**Keep ADP as the benchmark. Reject the two-pick rule as a standalone
+draft policy.** Maximizing expected starting points over the next two
+picks improved on static starter VBD in both formats. The mathematical
+guarantee ends at the second pick. On the 384 additional scenarios the
+new rule gained 21 titles and lost nine against VBD, but gained 16 and
+lost 40 against ADP. It made 68 more playoffs than VBD and 44 fewer
+than ADP. The immediate rule even won two more titles than the two-pick
+rule on those additional scenarios.
+
+### Championships by policy
+
+Primary has 192 scenarios. Each additional seed set has 192. Combined
+counts each of the 576 scenarios once. The last two columns split the
+384 additional scenarios into 160 ESPN and 224 Yahoo cases.
+
+| Policy | Primary | Seed 1 | Seed 2 | Combined | ESPN extra | Yahoo extra |
+|---|---:|---:|---:|---:|---:|---:|
+| ADP | 17 | 27 | 19 | 63 | 25 | 21 |
+| Projected points | 5 | 2 | 6 | 13 | 7 | 1 |
+| Starter VBD | 6 | 5 | 5 | 16 | 6 | 4 |
+| Immediate lineup gain | 5 | 11 | 13 | 29 | 15 | 9 |
+| Two-pick lineup gain | 15 | 12 | 10 | 37 | 15 | 7 |
+| Roster | 15 | 18 | 13 | 46 | 17 | 14 |
+| Scarcity | 15 | 25 | 20 | 60 | 25 | 20 |
+| Blend | 22 | 17 | 17 | 56 | 14 | 20 |
+| Original title search | 16 | 23 | 14 | 53 | 20 | 17 |
+| Confirmation | 20 | 25 | 15 | 60 | 22 | 18 |
+| Player | 19 | 19 | 11 | 49 | 14 | 16 |
+| Player + confirmation | 16 | 22 | 24 | 62 | 28 | 18 |
+| Player + position | 17 | 22 | 15 | 54 | 18 | 19 |
+| Position | 9 | 23 | 20 | 52 | 24 | 19 |
+| Position + confirmation | 24 | 24 | 26 | 74 | 24 | 26 |
+| Player + position + confirmation | 16 | 28 | 26 | 70 | 32 | 22 |
+
+### Additional scenarios by season
+
+| Format | Year | ADP | VBD | Two-pick | Position + confirmation | All three |
+|---|---:|---:|---:|---:|---:|---:|
+| ESPN | 2022 | 7 | 1 | 4 | 7 | 2 |
+| ESPN | 2023 | 5 | 2 | 5 | 6 | 11 |
+| ESPN | 2024 | 7 | 0 | 3 | 7 | 9 |
+| ESPN | 2025 | 6 | 3 | 3 | 4 | 10 |
+| Yahoo | 2022 | 4 | 2 | 3 | 5 | 6 |
+| Yahoo | 2023 | 6 | 0 | 2 | 9 | 4 |
+| Yahoo | 2024 | 2 | 2 | 1 | 4 | 3 |
+| Yahoo | 2025 | 9 | 0 | 1 | 8 | 9 |
+
+The earlier 24–17 leader replicated only in aggregate, 50–46. It
+lost ESPN 24–25 and seed 1 by 24–27, failing the consistency rule.
+The all-three variant won the repeat 54–46 but had trailed 16–17 on
+primary. Choosing it after seeing repeat results would require a new
+test. Averaged over the other factors, confirmation added 7.50 ESPN
+and 3.25 Yahoo titles, declining in one year per format. This repeats
+the direction of the primary study. Position errors switched from a
+negative ESPN effect to positive. Player forecasts lost ground on Yahoo.
+
+### Why the distinction matters
+
+The archived assistant allocates dedicated and flex starters across
+the league before subtracting the best unassigned player at each
+position. The independent VBD implementation matched all replacement
+values in 20 synthetic comparisons against the supplied code. This
+benchmark ranks by raw VBD. The complete assistant also uses upside,
+contingency, roster guards and simulations. Its recommendations were
+not graded here. New rules retain ADP for both unit rounds. The older
+title policies can select units. All use the same historical grader.
+
+On the additional boards, forcing the ADP alternative instead showed
+the two-pick selection could have waited in 573 of 1,648 ESPN deviations
+and 543 of 2,198 Yahoo deviations. For VBD the counts were 786/1,713 and
+863/2,182. This retrospective check excludes the last skill turn.
+Improved timing still leaves a large share of early purchases.
+Opponents, later rounds and lineup quality all affect title outcomes.
+These data do not identify a single cause.
+
+All 576 ADP controls and original search seats reconciled. The additional
+factor study includes 47,360 decisions across 128 batches. Shared
+historical outcomes and overlapping opponent markets make these trials
+dependent. The four seasons were already inspected and room timestamps
+remain unavailable. Results describe the replay environment only.
+No production changes.
+
 ## Title factors, 21 December 2026
 
 [Design and commands](DRAFT.md#title-factor-experiment) ·
