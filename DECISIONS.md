@@ -1,5 +1,85 @@
 # Decisions
 
+## Start percentage benchmark, 21 December 2026
+
+**Pending outcomes.** No signal entered recommendations. Freeze the
+following comparison before the first observed game kicks off.
+[Coverage](reports/start_benchmark/coverage.csv) ·
+[Weekly pairs](reports/start_benchmark/pairs.csv) ·
+[Summary](reports/start_benchmark/summary.csv) ·
+[Grader](scripts/benchmark_starts.py)
+
+### External archive check
+
+GitHub repository and README searches for percent started, percent_started,
+start percentages and historical weekly ownership found one relevant
+[ESPN archive](https://github.com/jcorritone/Fantasy-Efficacy-Score/tree/52e9d549a4c382b27177aaf03567c206b5b526a5/data/raw).
+Inspect the raw CSV headers and the Git commit history of each path.
+The files include start_percent, pct_rostered, projections and results.
+Their first observed commits were after the games (times ET).
+
+| 2025 week | Rows | First observed commit | Date and time |
+|---|---:|---|---|
+| 1 | 356 | 36327c2a | Sep 9, 10:27 AM |
+| 2 | 350 | 62d4e248 | Sep 16, 10:45 AM |
+| 3 | 356 | cc01636a | Sep 30, 10:19 AM |
+| 4 | 350 | 52e9d549 | Sep 30, 10:20 AM |
+
+Exclude all 1,412 rows. Their publication dates cannot establish a
+pregame observation. No qualifying Yahoo archive surfaced in this
+search. This is a limited source search, not an assertion that none
+exists. Do not infer starts from roster percentages or single-league
+lineups. Conditional start rates await denominator verification.
+
+### Comparison and reproduction
+
+From a checkout with the leagues' committed logs, refresh public
+schedules, scoring, roster IDs and snap counts, then rerun offline
+on the same cache with the second command.
+
+```sh
+.venv/bin/python scripts/benchmark_starts.py /tmp/starts --refresh-public
+.venv/bin/python scripts/benchmark_starts.py /tmp/starts-check
+diff -r /tmp/starts /tmp/starts-check
+```
+
+The initial report used the offline command with existing public inputs
+and logs at 32aa74b9. Only the 8:15 PM ET game was still ahead at
+collection. ESPN had 48/48 rates, 40 with final projections. Yahoo had
+13/25 rates, 13 with final projections. All 53 matched observations were
+pending, with no scoreable pairs. Empty score tables mean unavailable.
+Recheck coverage as outcomes and weekly roster IDs arrive.
+
+Compare the higher raw percent started with the higher final projection.
+Primary diagnostic is points gained per choice within two projected
+points. Also show all pairs and nested gaps up to one, three and five
+points. Each unordered pair must share platform, season, week, position
+and kickoff. Use the latest observation for each player strictly before
+both the archived and revised kickoff, matching the game ID. Keep missing
+last observations missing. Use deadline-checked forecasts and no future
+games for grading. A tied prediction splits expected points and accuracy
+credit. A tied outcome earns zero gain and leaves the accuracy denominator.
+Positive gain favors the crowd. Strict disagreements exclude prediction
+ties. The summary weights pairs equally. Players recur across pairs and
+thresholds overlap. Do not treat them as independent trials or infer a
+championship effect from this diagnostic.
+
+Compare ownership, the standalone model, platform, betting and Sleeper
+forecasts wherever covered on paired rows. Only a runner with the
+restricted log may add `--consensus` for expert projections and positional
+ranks (lower rank wins). This path has no local grade. Compare D/ST and
+kicker forecasts to their unit baselines. Missing comparators drop out
+individually. Results across sources may have different coverage.
+
+Skill outcomes require a finished slate and the weekly audit's complete
+team scoring and snap feeds. Use league scoring and accept verified
+snap or inactive zeroes. Missing identities and unexplained absences
+remain unresolved. Use committed unit grades for D/ST and only kickers
+linked by platform and NFL IDs to the forecast starter with a matching
+single actual kicker. Changed, split and no-attempt games lack this
+confirmation. This conditions kicker results on observed usage. Check
+selection effects and fresh weekly consistency before considering any fit.
+
 ## Weekly start percentage archive, 21 December 2026
 
 Collect only. No ranking, projection or lineup changes. Run

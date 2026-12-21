@@ -1,0 +1,13 @@
+platform,season,week,position,eligible,started,with_final,pending,unresolved,graded
+espn,2026,15,DST,2,2,2,2,0,0
+espn,2026,15,K,3,3,2,2,0,0
+espn,2026,15,QB,6,6,6,6,0,0
+espn,2026,15,RB,11,11,9,9,0,0
+espn,2026,15,TE,10,10,8,8,0,0
+espn,2026,15,WR,16,16,13,13,0,0
+yahoo,2026,15,DST,2,1,1,1,0,0
+yahoo,2026,15,K,2,1,1,1,0,0
+yahoo,2026,15,QB,2,1,1,1,0,0
+yahoo,2026,15,RB,5,3,3,3,0,0
+yahoo,2026,15,TE,4,2,2,2,0,0
+yahoo,2026,15,WR,10,5,5,5,0,0

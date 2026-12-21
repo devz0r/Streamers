@@ -1,5 +1,15 @@
 # HANDOFF: streamer
 
+## Start percentage benchmark, 21 December 2026
+
+[Rules, external audit and commands](DECISIONS.md#start-percentage-benchmark-21-december-2026).
+No pregame backfill qualified. The first 53 matched forecasts were
+pending. After Week 15 results and feeds settle, run
+`.venv/bin/python scripts/benchmark_starts.py /tmp/starts --refresh-public`.
+Review coverage, then the two-point comparison by week and position.
+The script is standalone. Do not add together overlapping thresholds.
+Keep advice unchanged until there is evidence from multiple slates.
+
 ## Weekly start percentages, 21 December 2026
 
 [Source audit and archive rules](DECISIONS.md#weekly-start-percentage-archive-21-december-2026).
