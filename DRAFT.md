@@ -933,3 +933,34 @@ cannot establish that waiting would improve the final roster.
 .venv/bin/python scripts/audit_rank_draft.py "$cache" "$root" "$status_dir" "$work" "$out/timing.csv"
 diff "$out/timing.csv" reports/draft_rankings/timing.csv
 ```
+
+### Projection selection diagnostic
+
+This is a post-hoc audit of the 2022–25 ranking study. The first look
+already found 1,071 distinct same-position disagreements and 338 in
+rounds 1–5. Freeze these extensions before running them. No new model,
+threshold selection, recommendation or claim of independent validation.
+
+1. Rebuild the expanding-year forecasts and reconcile market coverage
+   and MAE to the player study. Report signed forecast error (positive
+   means too high), MAE and RMSE. Decompose projected minus actual points
+   into predicted PPG times excess projected stat weeks, then predicted
+   PPG times actual weeks minus actual points. The second term is zero
+   for zero weeks. Also show actual weekly rates on observed players.
+2. Hold every ADP board fixed. Within the position ADP takes, maximize
+   the forecast over the first 1, 2, 4, 8 or all available names in ADP
+   order. Compare winner optimism against ADP and the average error of
+   that exact choice set. Also subtract the mean error of the same
+   format, year, position and 24-pick price band as a descriptive
+   adjustment for market cost. Never use outcomes to choose players.
+3. On strict disagreements compare predicted and actual differences,
+   paired wins and tail outcomes. Count occurrences and distinct ordered
+   pairs separately within format and season. Split by phase (1–5, 6–10,
+   11+), position, rookie status, projected advantage and price distance.
+   Check prior production, missing history and free-agent status. Repeat
+   after dropping each season or each individual player across all roles.
+4. Separately trace picks on the original ADP, points, starter VBD,
+   immediate and two-pick draft paths. Compare selected player errors
+   and roster composition. A selected-player error is not an estimate of
+   a switch's causal effect on championships. Seeds share the same NFL
+   outcomes. Treat all subgroups as descriptive.
