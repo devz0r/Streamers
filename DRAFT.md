@@ -587,3 +587,28 @@ the unchanged historical weekly engine, including claims and Week 1
 drafted units. Require more titles, at most one worse year, consistent
 opponent settings and evidence beyond one season. Research only given
 the undated reference markets and synthetic opponents.
+
+### Reproduce title search
+
+Use the same trusted inputs and paths as the
+[full draft replay](#reproduce-the-full-draft). Never load untrusted
+weekly pickle files. The optimizer needs no live APIs.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+out=$(mktemp -d)
+.venv/bin/python scripts/title_draft.py "$cache" "$root" "$status_dir" "$work" "$out/primary"
+.venv/bin/python scripts/title_draft.py "$cache" "$root" "$status_dir" "$work" "$out/additional" --additional
+.venv/bin/python scripts/check_title_draft.py "$out/primary" "$out/additional" "$out/combined.csv"
+diff -r "$out" reports/title_draft
+```
+
+[Results and limitations](DECISIONS.md#title-search-20-december-2026).
+The choices file averages the internal forecast over seats by round.
+A switch means departing from the ADP choice on the current board.
+Do not add gains across picks or interpret them as measured title lift.
+
+After the primary run, repeat unchanged with the two additional seeds
+from the full draft study to check sensitivity. The reconciliation
+script compares every ADP seat to the earlier full draft control,
+validates playoff indicators and reconstructs the combined results.

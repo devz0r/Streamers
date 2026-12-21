@@ -103,13 +103,18 @@ def next_prices(i, n, rounds, counts, used, order, price, flex):
     return gone
 
 
-def draft(pool, profile, seed, mine, weight, policy):
+def draft(pool, profile, seed, mine, weight, policy, choose=None):
     fmt = dr.lr.FORMATS[profile]
     n = fmt.n_teams
     flex = fmt.slot_counts["FLEX"]
     rounds = sum(fmt.slot_counts.values()) + (7 if profile == "espn" else 5)
     if policy not in POLICIES or not 0 <= mine < n:
         raise ValueError("Invalid policy or seat")
+    preferences, orders = preferences_for(pool, n, seed, mine, weight)
+    return complete(pool, n, rounds, flex, mine, policy, preferences, orders, choose=choose)
+
+
+def preferences_for(pool, n, seed, mine, weight):
     price = {pid: row.mean() for pid, (_, row, _) in pool.items()}
     rng = np.random.default_rng(seed)
     preferences = []
@@ -132,6 +137,12 @@ def draft(pool, profile, seed, mine, weight, policy):
         }
         for pref in preferences
     ]
+    return preferences, orders
+
+
+def complete(pool, n, rounds, flex, mine, policy, preferences, orders, forced=(), choose=None):
+    price = preferences[mine]
+    taken = []
     used = set()
     counts = [Counter() for _ in range(n)]
     ids = [[] for _ in range(n)]
@@ -142,11 +153,19 @@ def draft(pool, profile, seed, mine, weight, policy):
         remaining = rounds - i // n
         order = orders[t]
         pref = preferences[t]
-        if remaining <= 0:
+        if i < len(forced):
+            pid = forced[i]
+            p = pool[pid][0]
+            if (
+                pid in used
+                or (remaining > 0 and p not in legal(c, remaining))
+                or (remaining <= 0 and (p not in dr.lr.UNIT_SLOTS or c[p]))
+            ):
+                raise ValueError("Invalid forced pick")
+        elif remaining <= 0:
             options = leaders(order, used, [p for p in dr.lr.UNIT_SLOTS if not c[p]])
             p = min(options, key=lambda p: pref[options[p]])
             pid = options[p]
-            units[t][p] = pid
         else:
             options = leaders(order, used, legal(c, remaining))
             scores = {
@@ -168,6 +187,15 @@ def draft(pool, profile, seed, mine, weight, policy):
                     ),
                     key=lambda k: pool[k][2],
                 )
+        if choose is not None and t == mine and i >= len(forced):
+            pid = choose(tuple(taken), pid, options, order)
+            p = pool[pid][0]
+            if p not in options or pid in used:
+                raise ValueError("Invalid proposed pick")
+        taken.append(pid)
+        if remaining <= 0:
+            units[t][p] = pid
+        else:
             ids[t].append(pid)
         used.add(pid)
         c[p] += 1
@@ -216,12 +244,12 @@ def run(task):
     return results
 
 
-def summarize(d):
+def summarize(d, policies=POLICIES):
     keys = ["profile", "season", "weight", "rep", "seat"]
     if (
-        set(d.policy) != set(POLICIES)
+        set(d.policy) != set(policies)
         or d.duplicated(keys + ["policy"]).any()
-        or not d.groupby(keys).size().eq(len(POLICIES)).all()
+        or not d.groupby(keys).size().eq(len(policies)).all()
     ):
         raise ValueError("Unpaired policy")
     d = d.merge(d[d.policy == "adp"], on=keys, suffixes=("", "_base"), validate="m:1")

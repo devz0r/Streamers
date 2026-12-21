@@ -1,5 +1,80 @@
 # Decisions
 
+## Title search, 20 December 2026
+
+[Design and reproduction](DRAFT.md#title-optimizer-design)
+
+### Search and grading
+
+At each turn, freeze all observed selections and branch on the ADP
+leader of every legal position plus the second option at the ADP
+leader's position. Finish the snake three times per option with fresh
+opponent preferences, fixed across alternatives. Opponents weight a
+sampled reference board and market equally. The focal seat follows
+ADP after its proposed pick. No future evaluation-room picks are visible.
+Replan after each real simulated turn. Require an estimated one percentage
+point improvement to switch.
+
+To make the search tractable, smooth prior NFL points per stat week and
+stat weeks per season over log(1 + market pick) within position using
+a Gaussian kernel of width 0.35. Use earlier years since 2020, full
+PPR and two extra points per passing TD for Yahoo. Sample 32 independent
+availability patterns per player to approximate expected starter and
+FLEX points, using waiver floors of 13/6/6/5 for QB/RB/WR/TE and 6
+at FLEX. A stat week is only a proxy for availability. Unit draft rank
+adds 1 minus zero-based rank divided by 16 points in Week 1 only.
+These are fixed modeling assumptions. No held-out year tuning.
+
+Each completion uses 256 paired seasons. Use common team-level Gaussian
+shocks with season SD 8 and weekly SD 24, randomized round-robin
+schedules, 14 regular weeks, standings by wins then points, two byes
+and Yahoo reseeding. Playoff ties go to the higher seed. The search
+omits division rules, specific injury paths and detailed waiver behavior.
+The ADP and search drafts are then graded from scratch in the original
+historical season engine under identical rules. Both inherit the preceding
+study's market timing and cross-platform limitations.
+
+### Decision
+
+**Reject for production.** The primary ESPN title gain disappeared on
+repeat. The primary Yahoo deficit persisted. All 576 ADP controls
+matched the earlier full draft study exactly. These are paired synthetic
+scenarios sharing only four NFL seasons. There is no demonstrated lift
+in championship probability.
+
+[Combined results](reports/title_draft/combined.csv) ·
+[Primary](reports/title_draft/primary/title_draft_summary.csv) ·
+[Additional seeds](reports/title_draft/additional/title_draft_summary.csv) ·
+[Primary choices](reports/title_draft/primary/title_draft_choices.csv) ·
+[Additional choices](reports/title_draft/additional/title_draft_choices.csv)
+
+| Season | ESPN ADP | ESPN search | Yahoo ADP | Yahoo search |
+|---|---:|---:|---:|---:|
+| 2022 | 8 | 10 | 7 | 6 |
+| 2023 | 7 | 5 | 11 | 6 |
+| 2024 | 10 | 6 | 2 | 5 |
+| 2025 | 7 | 11 | 11 | 4 |
+| Total | 32 | 32 | 31 | 21 |
+
+Each year includes 60 ESPN and 84 Yahoo scenarios per policy. Search
+switched away from current-board ADP on 1,405 of 8,880 turns, comparing
+37,065 candidates in 28,465,920 internal draws. These draws are used
+for selection only. Maximizing noisy estimates can overstate gains.
+There are just three opponent completions per candidate. A one-percentage-point
+estimated edge does not imply reliable separation.
+
+* ESPN gained 25 titles and lost 25 versus ADP. Both opponent weights
+  tied separately. Playoffs rose from 155 to 160, byes from 53 to 62,
+  average wins from 7.17 to 7.40 and points from 1713.23 to 1714.67.
+  The primary run led 12–7 but the two additional seeds trailed 20–25.
+* Yahoo gained 15 titles and lost 25. It trailed 10–14 and 11–17 at
+  the two weights. Playoffs fell from 178 to 163, byes rose from 60
+  to 65, average wins fell from 7.40 to 7.29 and points from 1745.85
+  to 1735.47. The primary run trailed 4–10 and the extras 17–21.
+
+Test decision stability with independent search draws before changing
+the threshold. The forecasts do not measure the benefit of picking
+a specific player in either live league.
 ## Full draft market replay, 20 December 2026
 
 [Design and commands](DRAFT.md#full-draft-market-design) ·

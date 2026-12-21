@@ -1,5 +1,15 @@
 # HANDOFF: streamer
 
+## Title search, 20 December 2026
+
+[Commands](DRAFT.md#reproduce-title-search) ·
+[Evidence](DECISIONS.md#title-search-20-december-2026).
+The pick-by-pick title search tied ADP on ESPN and lost on Yahoo after
+the extra seeds. All 576 ADP controls reconciled. No live integration.
+Next check repeated independent search draws on identical prefixes to
+separate decision noise from model error. Preserve the dated-market
+limitations. Use only trusted locally generated weekly caches.
+
 ## Full draft market replay, 20 December 2026
 
 [Reproduce](DRAFT.md#reproduce-the-full-draft) ·
