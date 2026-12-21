@@ -1,5 +1,122 @@
 # Decisions
 
+## Title search diagnostics, 20 December 2026
+
+[Design and commands](DRAFT.md#title-search-diagnostic-design) ·
+[Stability](reports/title_diagnostics/stability.csv) ·
+[By round](reports/title_diagnostics/rounds.csv) ·
+[Player errors](reports/title_diagnostics/values.csv) ·
+[Completed rosters](reports/title_diagnostics/rosters.csv) ·
+[ADP sensitivity](reports/title_diagnostics/adp_sensitivity.csv) ·
+[Title comparison](reports/title_diagnostics/budget.csv) ·
+[Extra draws vs original](reports/title_diagnostics/budget_vs_title.csv)
+
+**Keep ADP as the research benchmark.** Extra search did not win more
+titles than ADP across the primary scenarios. The selector was unstable
+when leaving ADP, and its season model ranked completed teams poorly.
+Prioritize player scoring rates and independent confirmation of pick
+advantages before increasing the draw count. No production changes.
+
+### Identical decisions
+
+The original search advanced the board. Two independent searches
+evaluated each of those exact 2,960 decision states. All three agreed
+on 71.2% of turns. Most choices followed ADP. Of 433 departures from
+ADP, the same alternative was chosen in only 222 of 866 repeat checks
+(25.6%). Both repeats confirmed just 44 departures. Holding the other
+random stream fixed, changing availability alone retained 29.8% of
+departures and changing the opponent, schedule and scoring draws
+together retained 32.3%. Both matter. These sensitivities overlap.
+
+| Season | Departures | Repeat retention | Selected edge, pp | Independent edge, pp |
+|---|---:|---:|---:|---:|
+| 2022 | 160 | 30.0% | 1.85 | 0.48 |
+| 2023 | 102 | 26.0% | 1.79 | 0.60 |
+| 2024 | 76 | 19.1% | 1.68 | 0.19 |
+| 2025 | 95 | 23.2% | 1.66 | 0.54 |
+| All | 433 | 25.6% | 1.77 | 0.47 |
+
+Edges are internal title-probability differences against the ADP pick
+at that turn. The independent column revalues the original alternative,
+without picking the winner again. Its average fell below the one
+percentage point threshold. Neither column measures historical lift.
+
+### Player errors and completed rosters
+
+Average absolute error in total points was 56.65 on 650 ESPN and 56.98
+on 879 Yahoo player-seasons, counting each drafted skill player once per
+format and year across original and ADP rooms. Stat-week errors were
+3.21 and 3.46 weeks. There were 39 cases without scoring rows, valued
+at zero. For 70 same-position switches the chosen player was forecast
+to score 1.16 more points and actually scored 17.50 fewer on average.
+These include repeat players and ignore subsequent selections. The
+other switches cross positions and raw player points are not comparable.
+
+Independently score each of the 576 completed boards across three
+policies using eight randomly permuted schedules with 256 seasons each.
+The regular-season points rank correlation was .083 on ESPN and −.013
+on Yahoo. Title Brier scores of .09014 and .06710 were slightly worse
+than equal shares of .09000 and .06633. The search had little demonstrated
+ability to distinguish the stronger rosters in these rooms. The grader
+uses the historical championship engine with weekly roster moves, while
+the internal forecast uses the cheaper fixed-strength approximation.
+This difference and the four shared seasons limit causal conclusions.
+
+### Where player values matter
+
+After freezing each of 192 ADP drafts, estimate title odds for every team.
+Rank them by those odds. Compare to the regular-season points ranking
+within each room using Spearman correlation, then average across rooms.
+The main forecast uses the original prior-season price curves. In a
+supplemental check, replace one player input at a time with its realized
+value, after the draft. Rate is points per week with a recorded stat line.
+The rate-only check keeps the original rate if no line was recorded.
+The weeks-only check uses the observed fraction of Weeks 1–17 with a
+stat line. Neither measure establishes actual active status.
+
+| ADP rosters | Prior inputs | Actual rate only | Actual weeks only | Both actual |
+|---|---:|---:|---:|---:|
+| ESPN rank correlation | .089 | .616 | .281 | .679 |
+| Yahoo rank correlation | −.005 | .648 | .299 | .687 |
+| ESPN title Brier | .0898 | .0879 | .0886 | .0868 |
+| Yahoo title Brier | .0669 | .0649 | .0660 | .0643 |
+
+Actual rates helped points ranking more than actual weeks in all eight
+format-years. This measures sensitivity to information unavailable at
+draft time. It cannot attribute causal losses to one forecast component.
+All other inputs, including hypothetical draws and matchup schedules,
+are paired. Brier is averaged per team and then per room, lower is
+better. Equal title shares score .0900 on ESPN and .0663 on Yahoo.
+With prior inputs the eventual champion ranked 5.10 and 8.04 on average
+versus random 5.50 and 7.50. Even with both hindsight inputs, the
+top-ranked Yahoo roster averaged 27.5% forecast odds and won only 17.0%.
+Forecast quality for season points does not guarantee playoff accuracy.
+
+### Three times the search budget
+
+Average three probability vectors on each decision's own prefix, with
+independent availability and rollout samples. Replan after each pick
+and regenerate continuations on diverging boards. Keep the same
+one-percentage-point threshold. Replay the primary seed
+from the previous study, including all seats and both opponent settings.
+All 192 original and 192 ADP seat outcomes reproduced exactly. The
+previous study's two additional seeds are outside this comparison.
+
+| Season | ESPN ADP | Original | Triple | Yahoo ADP | Original | Triple |
+|---|---:|---:|---:|---:|---:|---:|
+| 2022 | 1 | 5 | 1 | 3 | 0 | 8 |
+| 2023 | 2 | 2 | 0 | 5 | 4 | 2 |
+| 2024 | 3 | 1 | 1 | 0 | 0 | 0 |
+| 2025 | 1 | 4 | 3 | 2 | 0 | 2 |
+| Total | 7 | 12 | 5 | 10 | 4 | 12 |
+
+ESPN had 80 scenarios and Yahoo had 112. Versus original search,
+triple gained 14 championships and lost 13, made six fewer playoffs
+and earned six more byes. Versus ADP it tied overall, losing two
+titles on ESPN and gaining two on Yahoo. Excluding 2022 the Yahoo
+advantage reversed to 4–7. Synthetic opponents, uncertain market timing,
+repeated players and previously examined seasons preclude live adoption.
+No threshold was retuned on these results.
 ## Title search, 20 December 2026
 
 [Design and reproduction](DRAFT.md#title-optimizer-design)

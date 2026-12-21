@@ -206,6 +206,36 @@ def run(task):
     return results, decisions
 
 
+def study_tasks(public, root, status, weekly):
+    rooms, _ = fd.load(public)
+    fd.roles.pre.verify_games(root)
+    histories = {}
+    tasks = []
+    for year in range(2020, 2026):
+        pool, missing = fd.market(rooms, year, root, status, {})
+        if year in fd.YEARS:
+            for profile in fd.dr.lr.FORMATS:
+                tasks.append(
+                    (
+                        weekly,
+                        profile,
+                        year,
+                        pool,
+                        missing,
+                        estimate(pool, histories, year, profile),
+                    )
+                )
+        stats = pd.read_parquet(root / f"player_stats_{year}.parquet")
+        stats = stats[
+            (stats.season == year) & stats.season_type.eq("REG") & stats.week.between(1, 17)
+        ]
+        grouped = stats.groupby("player_id").agg(
+            n=("week", "nunique"), pts=("fantasy_points_ppr", "sum"), td=("passing_tds", "sum")
+        )
+        histories[year] = (pool, {k: (n, pts, td) for k, n, pts, td in grouped.itertuples()})
+    return tasks
+
+
 def main():
     parser = argparse.ArgumentParser()
     for key in ("public", "root", "status", "weekly", "output"):
@@ -214,32 +244,7 @@ def main():
     a = parser.parse_args()
     if a.output.exists():
         parser.error("Use a fresh directory")
-    rooms, _ = fd.load(a.public)
-    fd.roles.pre.verify_games(a.root)
-    histories = {}
-    tasks = []
-    for year in range(2020, 2026):
-        pool, missing = fd.market(rooms, year, a.root, a.status, {})
-        if year in fd.YEARS:
-            for profile in fd.dr.lr.FORMATS:
-                tasks.append(
-                    (
-                        a.weekly,
-                        profile,
-                        year,
-                        pool,
-                        missing,
-                        estimate(pool, histories, year, profile),
-                    )
-                )
-        stats = pd.read_parquet(a.root / f"player_stats_{year}.parquet")
-        stats = stats[
-            (stats.season == year) & stats.season_type.eq("REG") & stats.week.between(1, 17)
-        ]
-        grouped = stats.groupby("player_id").agg(
-            n=("week", "nunique"), pts=("fantasy_points_ppr", "sum"), td=("passing_tds", "sum")
-        )
-        histories[year] = (pool, {k: (n, pts, td) for k, n, pts, td in grouped.itertuples()})
+    tasks = study_tasks(a.public, a.root, a.status, a.weekly)
     tasks = [(*task, rep) for task in tasks for rep in ((1, 2) if a.additional else (0,))]
     with ProcessPoolExecutor(max_workers=4) as executor:
         batches = list(executor.map(run, tasks))

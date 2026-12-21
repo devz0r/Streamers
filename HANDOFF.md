@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Title search diagnostics, 20 December 2026
+
+[Commands](DRAFT.md#reproduce-the-title-diagnostics) ·
+[Findings](DECISIONS.md#title-search-diagnostics-20-december-2026).
+Triple search tied ADP across the primary scenarios. Independent
+searches retained 25.6% of deviations. Hindsight scoring rates explained
+more of the roster ranking gap than stat weeks. Next test player-specific
+rates against the price-only kernel with held-out seasons and check
+departures on independent draws. Do not feed retrospective labels to the
+draft. No live change. The public market is still undated.
+
 ## Title search, 20 December 2026
 
 [Commands](DRAFT.md#reproduce-title-search) ·

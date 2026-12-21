@@ -643,3 +643,25 @@ diagnostics on previously studied seasons. No tuning or live adoption.
    rerun on the new prefix. Grade titles first, then playoffs, byes, wins
    and points. Require overall title improvement with at most one worse
    season and support in both opponent settings before further research.
+
+### Reproduce the title diagnostics
+
+Use the same trusted local sources as [title search](#reproduce-title-search).
+The temporary directory holds simulated rows for the grader. Keep it
+outside Git. Use only your own trusted weekly pickle caches.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+tmp=$(mktemp -d)
+.venv/bin/python scripts/audit_title_search.py "$cache" "$root" "$status_dir" "$work" "$tmp/audit"
+.venv/bin/python scripts/title_value_audit.py "$cache" "$root" "$status_dir" "$work" "$tmp/audit/sensitivity.csv"
+.venv/bin/python scripts/grade_title_search.py "$tmp/audit" "$tmp/results"
+diff -r "$tmp/results" reports/title_diagnostics
+```
+
+The primary ADP and search results in reports/title_draft/primary are
+controls. Grading requires the same seat outcomes and reconciles the
+counts and estimated gains per round. The supplemental ADP sensitivity
+run replaces only scoring or only availability **after** roster selection.
+Its two control arms must also reproduce their completed-board grades.
+[Findings](DECISIONS.md#title-search-diagnostics-20-december-2026).
