@@ -783,3 +783,34 @@ the complete set of paired outcomes before producing the reports.
   predicted tie half credit. Later rounds depend on earlier choices.
   Neither the draft search nor the historical season simulator reads
   the audit labels when choosing a pick.
+
+### Draft ranking experiment
+
+Freeze before grading. Use all 576 existing synthetic seat scenarios,
+reporting the 192 primary and 384 additional separately. Compare ADP,
+total projected points, starter VBD, immediate expected lineup gain and
+optimal two-pick expected lineup gain. Reconcile to archived ADP before
+adding the previous full-draft policies and title search. The eight
+factor variants are available for the primary scenarios only. Use the
+same earlier-season player forecasts for the four new policies. VBD
+subtracts the best projected unassigned player per position after
+league-wide starter allocation including flex, following the supplied
+assistant's replacement definition. Its full decision engine has more
+inputs and is outside this isolated ranking comparison.
+
+All legal remaining skill players enter the ranking. Use the historical
+replay's limits, unit picks, waivers and playoffs. For the lineup rules
+use 32 common availability states for existing players, exact independent
+availability for additions, and the existing search's replacement floors.
+At the next turn model eight equiprobable orders blending mean pick and
+a reference room equally. Skip the chosen player and remove as many
+players as there are intervening picks. Replan after every observed
+pick sequence. Ties prefer immediate gain then earlier ADP for the
+two-pick rule. No tuning on outcomes.
+
+Primary outcome is paired championships. Require more titles than both
+VBD and ADP in each format on additional scenarios with at most one
+losing season per comparison and format, plus positive differences in
+both additional seed sets pooled across formats, for further study.
+Report wins, points, playoff berths and byes as diagnostics. These are
+previously explored seasons with undated markets. No automatic adoption.
