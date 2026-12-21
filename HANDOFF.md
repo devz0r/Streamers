@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Market anchor, 21 December 2026
+
+[Reproduce the study](DRAFT.md#reproduce-market-anchor-study) ·
+[Decision and tables](DECISIONS.md#market-anchor-21-december-2026).
+The guarded policy tied the earlier leader at 74 titles in 576 replays,
+lost to ADP on additional ESPN seats and still overstated pick gains.
+No adoption or page changes. Preserve the frozen comparison. Next,
+collect time-stamped draft prices, projections, availability and news
+at the same cutoffs. Use a fresh season to test whether discrepancies
+reflect stale information or upside. The earlier undated data cannot
+establish which source moved first.
+
 ## Draft forecast diagnostics, 21 December 2026
 
 [Method and reproduction](DRAFT.md#projection-selection-diagnostic) ·

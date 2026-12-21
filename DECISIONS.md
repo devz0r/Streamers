@@ -1,5 +1,110 @@
 # Decisions
 
+## Market anchor, 21 December 2026
+
+**Defer adoption.** The guarded draft rule tied the previous leader
+on championships. It missed the frozen consistency criteria. Keep
+the draft benchmark and all live rankings unchanged.
+
+[Specification](DRAFT.md#market-anchor-study) ·
+[Commands](DRAFT.md#reproduce-market-anchor-study) ·
+[Weights](reports/market_anchor/weights.csv) ·
+[All players](reports/market_anchor/market.csv) ·
+[ADP selections](reports/market_anchor/adp.csv) ·
+[Decisions](reports/market_anchor/decisions.csv) ·
+[All 20 strategies](reports/market_anchor/summary.csv) ·
+[Paired results](reports/market_anchor/paired.csv) ·
+[New synthetic seats](reports/market_anchor/seats.csv)
+
+### Forecasts on identical players
+
+Learn how far to move from position-specific ADP prices toward the
+existing player model, separately for scoring rate and weeks with a
+stat line. Use earlier seasons only. The latter is an availability
+proxy that can also reflect role. The full market covers 1,120
+player-seasons in two scoring formats, 2,078 of 2,240 observations
+with a scoring rate. ADP turns weight the players actually picked by
+the simulated ADP strategy. Mean absolute error in season points follows.
+
+| Sample | Year | Price | Player | Equal | Fitted |
+|---|---|---:|---:|---:|---:|
+| Market | 2022 | 53.64 | 49.56 | 50.55 | 50.77 |
+| Market | 2023 | 56.07 | 54.31 | 54.08 | 53.67 |
+| Market | 2024 | 58.69 | 53.38 | 55.24 | 53.61 |
+| Market | 2025 | 65.32 | 51.82 | 56.88 | 52.83 |
+| Market | All | 58.69 | 52.28 | 54.31 | 52.74 |
+| ADP turns | 2022 | 52.65 | 53.41 | 51.73 | 51.44 |
+| ADP turns | 2023 | 57.94 | 58.07 | 57.42 | 57.27 |
+| ADP turns | 2024 | 56.68 | 57.24 | 56.25 | 56.19 |
+| ADP turns | 2025 | 59.45 | 59.12 | 58.08 | 58.49 |
+| ADP turns | All | 56.68 | 56.96 | 55.87 | 55.85 |
+
+The fitted forecast beat both inputs on ADP turns in each format
+each year. Its advantage over equal weights was only 0.02 points
+overall. It lost to the player forecast on the full market in three
+years in both formats. Market errors for weeks and scoring rate also
+rose from 3.32 to 3.36 weeks and 2.93 to 2.97 points per stat week.
+
+### Where the model changed the pick
+
+Hold the board fixed across 7,728 skill turns. Search the ADP pick's
+position within one round of its price. The guard requires player
+evidence beyond price and a fitted edge above historical overstatement.
+All rows advance the board with ADP. Bias covers all chosen players.
+The last two columns measure differences against ADP on switches only.
+
+| Selection | Switches | Bias | Predicted gain | Actual gain |
+|---|---:|---:|---:|---:|
+| Player | 3,791 | +10.27 | +18.08 | ≈0 |
+| Equal | 3,042 | −1.83 | +8.61 | +4.45 |
+| Fitted | 3,437 | +2.22 | +12.76 | +4.19 |
+| Guarded | 2,621 | +1.32 | +15.00 | +6.42 |
+
+Guarded won 1,460 switches (55.7%). Giving each of 689 distinct
+format-year pairs one vote reduces the gain to 5.02 against a predicted
+15.27. Rounds 1–5 averaged −8.97 on 782 switches, with yearly means
++10.11, −2.89, +26.98 and −57.88. Rounds 6–10 averaged +12.55 on
+1,119 switches and later rounds +13.63 on 720. These are retrospective
+splits. No rounds were removed after seeing the scores.
+
+### Championships with boards allowed to change
+
+| Strategy | Primary 192 | Extra 192 A | Extra 192 B | All 576 |
+|---|---:|---:|---:|---:|
+| ADP | 17 | 27 | 19 | 63 |
+| Previous leader (position + confirmation) | 24 | 24 | 26 | 74 |
+| Local player | 19 | 16 | 9 | 44 |
+| Local equal | 19 | 22 | 22 | 63 |
+| Local fitted | 16 | 21 | 16 | 53 |
+| Guarded | 24 | 28 | 22 | 74 |
+
+Additional scenarios alone, with each format-year scored on the
+same seats, opponents and season outcomes across strategies.
+
+| Format | Year | N | ADP | Previous leader | Guarded |
+|---|---|---:|---:|---:|---:|
+| ESPN | 2022 | 40 | 7 | 7 | 4 |
+| ESPN | 2023 | 40 | 5 | 6 | 10 |
+| ESPN | 2024 | 40 | 7 | 7 | 4 |
+| ESPN | 2025 | 40 | 6 | 4 | 5 |
+| ESPN | All | 160 | 25 | 24 | 23 |
+| Yahoo | 2022 | 56 | 4 | 5 | 9 |
+| Yahoo | 2023 | 56 | 6 | 9 | 5 |
+| Yahoo | 2024 | 56 | 2 | 4 | 9 |
+| Yahoo | 2025 | 56 | 9 | 8 | 4 |
+| Yahoo | All | 224 | 21 | 26 | 27 |
+
+On additional seats guarded gained 44 titles and lost 40 against ADP,
+and gained and lost 43 against the previous leader. It trailed ADP in
+three ESPN years and two Yahoo years. The +4 against the previous
+leader in seed A reversed in seed B. Across all 576 seats it gained
+67 titles and lost 56 against ADP while losing 19 playoff berths,
+eight byes and 3.83 average regular-season points. Against the previous
+leader it gained and lost 64 titles. The 576 ADP results matched the
+archived controls. These are repeated simulations of four previously
+studied seasons. Undated historical markets cannot resolve news timing
+or establish prospective championship gains.
+
 ## Draft forecast diagnostics, 21 December 2026
 
 [Method and commands](DRAFT.md#projection-selection-diagnostic) ·

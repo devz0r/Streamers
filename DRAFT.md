@@ -1069,3 +1069,45 @@ set. Apply the same seasonal consistency check to forecast improvements.
 No alternative may replace the primary policy after grading. Simulation
 repeats reuse four previously studied NFL seasons. Historical markets
 remain undated. No automatic adoption.
+
+### Reproduce market anchor study
+
+Use the same trusted local inputs and variables as
+[the draft ranking replay](#reproduce-draft-rankings), including the
+weekly simulation cache. Never load a pickle from an untrusted source.
+Keep local player records and turn logs outside the repository.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+out=$(mktemp -d)
+.venv/bin/python scripts/market_anchor.py "$cache" "$root" "$status_dir" "$work" "$out/local"
+.venv/bin/python scripts/grade_market_anchor.py "$out/local" "$out/report"
+diff -r "$out/report" reports/market_anchor
+```
+
+For each component let x = player minus price and y = observed minus
+price. The fitted weight is (sum(xy) + λ × parent) / (sum(x²) + λ),
+clipped to [0, 1]. The new estimate is price + weight × x. The product
+of the two estimates gives season points. For the penalty, replace x
+with one and y with the predicted points gap minus the realized gap.
+The first parent is zero. The penalty is a threshold on the best
+challenger. If it fails, keep ADP. There is no second search. Empty
+cells borrow from the parents. An empty proposal history disables
+overrides. The price curve can itself occasionally prefer a later pick.
+
+In weights.csv, phase refers to the player's ADP for forecast weights
+and to the turn for the penalty. Counts are local before pooling.
+Market and ADP forecast tables use ADP phase. The decisions table uses
+the actual draft round, with ADP advancing the board regardless of the
+choice. ADP picks there use anchor forecasts. Bias is forecast minus
+actual. A distinct switch is a unique ordered pair within a policy,
+format and year. The selected column counts unique player-seasons.
+
+For the season replay each choice changes the board. The local_player,
+local_equal and local_anchor policies rank nearby candidates using the
+player, equal and anchor forecasts respectively. The archived player
+policy uses a championship simulation. Guarded is the primary candidate
+in paired.csv. Differences are guarded minus comparator. Summary.csv
+uses ADP as its reference. The grader reconciles the old forecast
+metrics and the outcomes of all ADP controls before comparing policies.
+See the [results](DECISIONS.md#market-anchor-21-december-2026).
