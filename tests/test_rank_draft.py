@@ -134,3 +134,18 @@ def test_reconciliation_preserves_seat_and_seed(rank):
     detail = grade.paired(both)
     assert detail.gained.eq(1).all() and detail.lost.eq(1).all()
     assert detail.n.eq(2).all()
+
+
+def test_counterfactual_respects_next_snake_turn(rank, monkeypatch):
+    from types import SimpleNamespace
+
+    import audit_rank_draft as audit
+
+    board = SimpleNamespace(n=2, rounds=10, flex=1)
+    pool = {k: (p, None, None) for k, p in zip("abcdef", ["QB", "RB", "TE", "WR", "RB", "TE"])}
+    # Seat 1 takes a instead of d. Opponent takes b,c. d remains.
+    monkeypatch.setattr(rank.fd, "complete", lambda *a, **kw: ([["a", "d"], ["b", "c"]], []))
+    for pick, available in [("d", True), ("b", False), ("c", False)]:
+        assert audit.could_wait(board, (), "a", pick, 0, pool, None, None) == available
+    # Consecutive picks for seat 2. No opponent pick intervenes.
+    assert audit.could_wait(board, ("a",), "b", "c", 1, pool, None, None)

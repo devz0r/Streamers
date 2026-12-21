@@ -916,3 +916,20 @@ with ADP. In paired.csv the candidate is always the two-pick rule.
 Each row compares exactly the same seats and opponent settings. Primary
 and additional are disjoint. Combined includes both, and seed1 and seed2
 partition additional. Avoid counting aggregate rows as new observations.
+
+### Diagnostic after scoring
+
+After seeing the ranking results, inspect timing without modifying any
+policies. Replay each non-final skill pick where a ranking passes on
+ADP. Force the identical prefix and the ADP alternative, keep the same
+opponents, then check whether the original selection survives and is
+legal at the next turn. Only the diagnostic sees the opponent draws.
+Report rates per switch and the share of picks at least one league
+round more expensive than the best legal ADP choice in reference
+pick units. Use the same market and seats. These possible delays
+cannot establish that waiting would improve the final roster.
+
+```sh
+.venv/bin/python scripts/audit_rank_draft.py "$cache" "$root" "$status_dir" "$work" "$out/timing.csv"
+diff "$out/timing.csv" reports/draft_rankings/timing.csv
+```
