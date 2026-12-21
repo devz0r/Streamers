@@ -102,9 +102,10 @@ def test_grading_counts_a_range_right_when_he_comes_back_inside_it():
     ])
     played = {("a", 13): True, ("b", 12): True}
     g = news_llm.grade(log, played, last_week=14)
-    assert g["m1"] == {"players": 2, "covered": 2, "graded": 2, "right": 1, "mean_miss_weeks": 0.0}
-    assert g["m2"]["covered"] == 1 and g["m2"]["right"] == 0            # a came back in 13, not 15-16
-    assert g["parser"]["covered"] == 1 and g["parser"]["right"] == 0     # b came back in 12, not 11
+    assert g["m1"] == {"players": 2, "ranges": 1, "graded": 1, "right": 1, "season_over": 1, "season_over_wrong": 1,
+                       "mean_miss_weeks": 0.0}                           # b's season was not over
+    assert g["m2"]["ranges"] == 1 and g["m2"]["right"] == 0             # a came back in 13, not 15-16
+    assert g["parser"]["ranges"] == 1 and g["parser"]["right"] == 0      # b came back in 12, not 11
 
 
 def test_a_model_that_fails_from_the_start_is_given_up_after_three_tries(tmp_cfg, monkeypatch):
@@ -156,3 +157,44 @@ def test_an_older_cached_answer_without_the_new_fields_still_logs(tmp_cfg, monke
     news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
     row = pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG).iloc[0]
     assert fake.calls == 1 and row["why_available"] == "not_applicable" and row["team_role"] == "not_stated"
+
+
+def _outcomes():
+    snaps = pd.DataFrame([dict(pfr_player_id=p, team="NE", week=13, offense_snaps=n)
+                          for p, n in (("pa", 30), ("pb", 1), ("pd", 0))])
+    rosters = pd.DataFrame([dict(pfr_id=f"p{x}", gsis_id=x, week=13, status=st)
+                            for x, st in (("a", "ACT"), ("b", "ACT"), ("c", "INA"), ("d", "ACT"))])
+    injuries = pd.DataFrame([dict(gsis_id="e", week=13, report_status="Out")])
+    return news_llm.Outcomes(snaps, rosters, injuries)
+
+
+def test_playing_is_a_snap_and_absence_must_be_documented():
+    o = _outcomes()
+    assert o.played("b", 13) is True                     # one snap and no stat line is still playing
+    assert o.played("c", 13) is False and o.played("e", 13) is False
+    assert o.played("d", 13) is None                     # dressed, no snap, no report: unknown, not absent
+
+
+def test_only_readings_before_his_own_kickoff_of_a_finished_game_are_graded():
+    kick = datetime(2026, 12, 6, 18, tzinfo=UTC)
+    base = dict(nfl_id="a", week=13, team="NE", model="m1", llm_plays="yes")
+    log = pd.DataFrame([{**base, "logged_at": "2026-12-06T17:59:00+00:00"},
+                        {**base, "logged_at": "2026-12-06T18:30:00+00:00"},                    # game under way
+                        {**base, "team": "BUF", "logged_at": "2026-12-06T12:00:00+00:00"},     # a bye
+                        {**base, "team": "MIA", "logged_at": "2026-12-06T12:00:00+00:00"}])    # not final
+    got = news_llm.pregame(log, {("NE", 13): kick, ("MIA", 13): kick}, _outcomes().finished)
+    assert list(got["logged_at"]) == ["2026-12-06T17:59:00+00:00"]
+
+
+def test_models_are_compared_on_the_same_players_at_the_same_moment():
+    kick = datetime(2026, 12, 6, 18, tzinfo=UTC)
+    rows = [("a", "10", "m1", "yes", ""), ("a", "10", "m2", "no", ""),
+            ("a", "12", "m1", "no", ""),                                     # m2 did not read this run
+            ("c", "10", "m1", "yes", "Q"), ("c", "10", "m2", "unknown", "Q"),
+            ("d", "10", "m1", "yes", ""), ("d", "10", "m2", "yes", ""),      # outcome unknown
+            ("e", "10", "m1", "no", "OUT")]                                  # one model only
+    log = pd.DataFrame([dict(nfl_id=g, week=13, team="NE", model=m, llm_plays=p, status=st,
+                             logged_at=f"2026-12-06T{h}:00:00+00:00") for g, h, m, p, st in rows])
+    o = _outcomes()
+    got = news_llm.grade_week(news_llm.pregame(log, {("NE", 13): kick}, o.finished), o, 13)
+    assert got == {"players": 2, "ambiguous": 1, "tag": 1, "right": {"m1": 1, "m2": 1}, "pairs": {("m1", "m2"): (1, 1)}}

@@ -261,17 +261,84 @@ def _record(path, rows: list[dict]) -> None:
 
 
 # -- grading -------------------------------------------------------------
+#: Platform tags read as "will not play"; questionable counts as playing.
+OUT_TAGS = {"O", "OUT", "D", "DOUBTFUL", "IR", "IR-R", "INJURY_RESERVE", "PUP", "NA"}
+
+
+class Outcomes:
+    """Who played, from snap counts, and who is documented as not playing.
+
+    A missing stat line is not an absence: only an offensive snap says he
+    played, and only an inactive, reserve or practice-squad listing or an
+    "Out" report says he did not. Anyone else is unknown (None)."""
+
+    def __init__(self, snaps: pd.DataFrame, rosters: pd.DataFrame, injuries: pd.DataFrame):
+        from ..teams import normalize_team
+
+        ids = rosters.dropna(subset=["pfr_id"]).drop_duplicates("pfr_id").set_index("pfr_id")["gsis_id"]
+        gid = snaps["pfr_player_id"].map(ids)
+        self.finished = {(normalize_team(t), int(w)) for t, w in zip(snaps["team"], snaps["week"])}
+        self.on_field = {(str(g), int(w)) for g, w, n in zip(gid, snaps["week"], snaps["offense_snaps"])
+                         if isinstance(g, str) and n > 0}
+        self.absent = {(str(g), int(w)) for g, w, st in zip(rosters["gsis_id"], rosters["week"], rosters["status"])
+                       if st in ("INA", "RES", "DEV")}
+        self.absent |= {(str(g), int(w)) for g, w, st in zip(injuries["gsis_id"], injuries["week"],
+                                                             injuries["report_status"]) if st == "Out"}
+
+    def played(self, nfl_id: str, week: int) -> bool | None:
+        if (nfl_id, week) in self.on_field:
+            return True
+        return False if (nfl_id, week) in self.absent else None
+
+
+def pregame(log_df: pd.DataFrame, kickoffs: dict, finished: set) -> pd.DataFrame:
+    """Readings logged before the player's own kickoff, for games now final.
+    A team with no game that week (a bye) has nothing to grade."""
+    from ..teams import normalize_team
+
+    d = log_df[log_df["nfl_id"].notna()].copy()
+    d["_at"] = pd.to_datetime(d["logged_at"], utc=True, format="mixed")
+    keep = []
+    for team, week, at in zip(d["team"], d["week"], d["_at"]):
+        key = (normalize_team(team or ""), int(week))
+        kick = kickoffs.get(key)
+        keep.append(key in finished and kick is not None and at < kick)
+    return d[keep]
+
+
+def grade_week(before: pd.DataFrame, outcomes: Outcomes, week: int) -> dict:
+    """"Plays this week", every model on the same players at the same moment:
+    each player's last pregame run read by all of that week's models. An
+    "unknown" is not a yes. ``pairs``: for each two models, how often only
+    the first, and only the second, was right."""
+    d = before[before["week"] == week]
+    models = sorted(d["model"].dropna().unique())
+    if not models:
+        return {}
+    runs = d.groupby(["nfl_id", "_at"])["model"].nunique()
+    runs = runs[runs == len(models)].reset_index().sort_values("_at").drop_duplicates("nfl_id", keep="last")
+    d = d.merge(runs[["nfl_id", "_at"]], on=["nfl_id", "_at"])
+    said = d.pivot_table(index="nfl_id", columns="model", values="llm_plays", aggfunc="first")
+    truth = pd.Series({g: outcomes.played(str(g), week) for g in said.index}, dtype=object)
+    ambiguous = int(truth.isna().sum())
+    truth = truth.dropna().astype(bool)
+    said = said.loc[truth.index]
+    tags = d.drop_duplicates("nfl_id").set_index("nfl_id")["status"].astype(str).str.upper().loc[truth.index]
+    ok = {m: said[m].isin(["yes", "likely"]) == truth for m in models}
+    return {"players": len(truth), "ambiguous": ambiguous, "tag": int((~tags.isin(OUT_TAGS) == truth).sum()),
+            "right": {m: int(ok[m].sum()) for m in models},
+            "pairs": {(a, b): (int((ok[a] & ~ok[b]).sum()), int((~ok[a] & ok[b]).sum()))
+                      for i, a in enumerate(models) for b in models[i + 1:]}}
+
 
 def grade(log_df: pd.DataFrame, played: dict[tuple[str, int], bool], last_week: int) -> dict:
-    """The parser's and each model's readings against the week each player next played.
+    """The parser's and each model's return times against the week each player
+    next played, from the first reading each source gave him.
 
-    For each player, his first logged reading (the earliest notice each
-    source gave) and the first week after it in which he played. A reading
-    "covers" a player when it gives a week range or calls the season over;
-    it is "right" when the week he came back is inside the range (season
-    over: he did not play again through ``last_week``). Only players whose
-    outcome is known count (back already, or out through ``last_week``
-    with a range that ended before it)."""
+    Week ranges and season-over calls are counted apart: a season-over call
+    is nearly always a player already on injured reserve, and adding those
+    to the ranges once read as a perfect record. A range is ``right`` when he
+    came back inside it, and graded once he is back or it has run out."""
     log_df = log_df.sort_values("logged_at")
     out = {"parser": _grade(log_df.drop_duplicates(["player_id"], keep="first"), "parser", played, last_week)}
     models = [m for m in log_df["model"].dropna().unique()] if "model" in log_df else []
@@ -284,7 +351,7 @@ def grade(log_df: pd.DataFrame, played: dict[tuple[str, int], bool], last_week: 
 
 
 def _grade(first: pd.DataFrame, src: str, played: dict, last_week: int) -> dict:
-    covered = right = known = 0
+    ranges = right = known = over = over_wrong = 0
     miss = []
     for r in first.itertuples():
         nid = r.nfl_id
@@ -292,22 +359,20 @@ def _grade(first: pd.DataFrame, src: str, played: dict, last_week: int) -> dict:
             continue
         back = next((w for w in range(int(r.week), last_week + 1) if played.get((nid, w))), None)
         lo, hi = getattr(r, f"{src}_lo"), getattr(r, f"{src}_hi")
-        season_over = (src == "llm" and bool(r.llm_season_over)) or (src == "parser" and lo == 99)
-        if season_over:
-            covered += 1
-            known += 1
-            right += back is None
+        if (src == "llm" and bool(r.llm_season_over)) or (src == "parser" and lo == 99):
+            over += 1
+            over_wrong += back is not None
             continue
         if lo is None or pd.isna(lo):
             continue
-        covered += 1
+        ranges += 1
         lo, hi = int(lo), int(hi if hi is not None and not pd.isna(hi) else lo)
         if back is None and hi >= last_week:
             continue                                         # still out, range not over: unknown
         known += 1
-        ok = back is not None and lo <= back <= hi
-        right += ok
+        right += back is not None and lo <= back <= hi
         if back is not None:
             miss.append(back - (lo + hi) / 2)
-    return {"players": int(len(first)), "covered": covered, "graded": known, "right": right,
+    return {"players": int(len(first)), "ranges": ranges, "graded": known, "right": right,
+            "season_over": over, "season_over_wrong": over_wrong,
             "mean_miss_weeks": float(pd.Series(miss).abs().mean()) if miss else None}

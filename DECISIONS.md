@@ -8248,6 +8248,7 @@ page has none.
 
 ### News reader: Sonnet dropped from the shadow test (week 15)
 First grade of the three models reading the same news (week 13 only; the API credit ran out on Dec 7). "Plays this week" against whether he played: ESPN 189 player-weeks, Opus right 183, Haiku 169, Sonnet 166 (the platform's tag 130); Yahoo 91, Opus 89, Haiku 86, Sonnet 83 (tag 68). Return timelines: too few settled to separate the models (ESPN Opus 12 of 12, Haiku 12 of 13, Sonnet 11 of 11; the phrase parser 6 of 8). Sonnet was the worst at "plays this week" and is not the cheapest, so it is dropped (`roster.news_llm.models`). Haiku, about 40 times cheaper than Opus, stays in shadow two more weeks so the timeline comparison has settled cases; it makes about three times as many wrong "plays this week" calls as Opus so far. Nothing in the model reads either yet.
+Superseded: these grades were wrong, and so was the reason for the drop. See "News reader grading corrected (week 15)".
 
 ### Consensus weight for season values, held out by week (week 15)
 `scripts/fit_consensus_weight.py` (job `consensus-fit`; the consensus log stays on the runner, aggregates only), on each league's own clean log, weeks 12-14 graded. Each week is scored at the weight fitted on the other two; mean squared error against the week's points:
@@ -15705,3 +15706,19 @@ sync, escaping, exact deadlines, changes and deduplication.
 ```bash
 .venv/bin/python -m pytest -q tests/test_injury_alerts.py tests/test_injury_actions.py tests/test_freshness.py
 ```
+
+### News reader grading corrected (week 15)
+`scripts/grade_news_llm.py` had graded each player's last reading of the week, including readings made during or after his game (340 of 879 in week 13); called a missing stat line an absence; counted players on a bye, whom the injury tag gets wrong by construction; and added season-over calls to the return times. The first three were found in an outside review and an independent regrade, the last in the regrade. Now a reading counts only if it was logged before the player's own kickoff of a finished game; "played" is an offensive snap; "did not play" needs an inactive, reserve or practice-squad listing or an "Out" report, and anyone else is left out; all of a week's models are compared on the same players in the same run; and week ranges are counted apart from season-over calls (`news_llm.Outcomes`, `pregame`, `grade_week`, `grade`; tests in `tests/test_news_llm.py`).
+
+"Plays this week", right of players graded (readers by size; the middle one was dropped after week 13; Monday's week-15 game not included):
+
+| league, week | n | injury tag | largest | smallest | middle |
+|---|---|---|---|---|---|
+| ESPN 13 | 101 | 97 (96%) | 92 (91%) | 93 (92%) | 96 (95%) |
+| Yahoo 13 | 69 | 64 (93%) | 62 (90%) | 65 (94%) | 64 (93%) |
+| ESPN 15 | 116 | 109 (94%) | 103 (89%) | 105 (91%) | |
+| Yahoo 15 | 83 | 67 (81%) | 75 (90%) | 72 (87%) | |
+
+The leagues share most players, so these are not independent. No two readers differ by more than chance: the widest split, middle over largest on ESPN in week 13, is 5 players to 1. On ESPN the free tag matches or beats every reader at kickoff and is about even with them three days out. On Yahoo in week 15 the readers did better; most of the tag's misses were questionable players who sat, in a week when the Yahoo sync was down for part of the time. Return times, week ranges only, right of settled: ESPN largest 9 of 12, smallest 21 of 29, middle 11 of 13; Yahoo 5 of 6, 15 of 20, 4 of 5. Every season-over call by a reader held, all on players already tagged out.
+
+Standing: shadow mode stays and nothing on the page reads it. The case for replacing the phrase parser is not made, and neither is the case that the largest reader is worth its price. Dropping the middle reader rested on the wrong grade; it is not reinstated, since nothing shows it is better either.
