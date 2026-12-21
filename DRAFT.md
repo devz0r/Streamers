@@ -719,3 +719,30 @@ and 256 draws per completion. The second stream offsets the seed by
 1,000,000. Its mean gain in checks.csv covers every proposed change,
 including rejected changes, in probability units. The summary compares
 each policy to ADP. Seats contain synthetic scenario outcomes only.
+
+### Title factor experiment
+
+Freeze before scoring. Cross price versus player forecasts, generic team
+versus position-specific player season errors, and single versus confirmed
+search. Use all eight policies plus ADP on the same 192 primary scenarios.
+For each toggle report paired title gains and losses holding the other
+two switches fixed, and the equally weighted mean effect over those four
+comparisons, by format and season. Secondary outcomes are regular-season
+points, playoff berths and switches. Require a positive mean title effect
+in both formats and losses in at most one season per format to merit
+replication. Compare policies to ADP separately. No production selection
+on these previously inspected seasons.
+
+Anchor shared availability uniforms, simulated opponents, schedules and
+weekly team noise to the original price search. Use the player fit's
+prior residual library in both position-error arms. Draw shocks separately
+from the main search stream. Confirm against ADP only at the same one
+point threshold, with an independent stream keyed by round. Reconcile
+original and ADP controls and compare the all-on arm to the earlier
+combined policy to measure sensitivity to simulation draws.
+
+On original search boards, grade player and price season totals for
+the same skill candidates by round. Also grade errors in projected
+differences versus the ADP candidate and ranking of non-tied outcomes.
+These descriptive gaps ignore roster fit and future picks. Use historical
+results only after the simulated decisions.
