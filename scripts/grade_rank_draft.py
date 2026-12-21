@@ -50,10 +50,10 @@ def combine(raw, additional):
     return combined
 
 
-def paired(data):
-    """All differences are proposed two-pick rule minus the named comparator."""
-    d = data[data.policy != "pair"].merge(
-        data[data.policy == "pair"], on=KEYS, suffixes=("", "_new"), validate="m:1"
+def paired(data, candidate="pair"):
+    """All differences are candidate minus the named comparator."""
+    d = data[data.policy != candidate].merge(
+        data[data.policy == candidate], on=KEYS, suffixes=("", "_new"), validate="m:1"
     )
     for field in ["points", "wins", "made", "bye", "title"]:
         d["diff_" + field] = d[field + "_new"] - d[field]
@@ -74,6 +74,7 @@ def paired(data):
             wins=("diff_wins", "mean"),
             points=("diff_points", "mean"),
         )
+        .rename(columns={"pair": candidate})
     )
 
 

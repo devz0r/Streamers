@@ -209,14 +209,14 @@ def run(task, search_factory=Search, alternative="title"):
     return results, decisions
 
 
-def study_tasks(public, root, status, weekly):
+def study_tasks(public, root, status, weekly, *, years=fd.YEARS):
     rooms, _ = fd.load(public)
     fd.roles.pre.verify_games(root)
     histories = {}
     tasks = []
     for year in range(2020, 2026):
         pool, missing = fd.market(rooms, year, root, status, {})
-        if year in fd.YEARS:
+        if year in years:
             for profile in fd.dr.lr.FORMATS:
                 tasks.append(
                     (
