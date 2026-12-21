@@ -964,3 +964,60 @@ threshold selection, recommendation or claim of independent validation.
    and roster composition. A selected-player error is not an estimate of
    a switch's causal effect on championships. Seeds share the same NFL
    outcomes. Treat all subgroups as descriptive.
+
+### Reproduce projection diagnostics
+
+Use the trusted public market, historical player and July roster inputs
+from [the full draft](#reproduce-the-full-draft). Weekly season pickles
+are unnecessary. From the repository root run
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+out=$(mktemp -d)
+.venv/bin/python scripts/trace_draft_errors.py "$cache" "$root" "$status_dir" "$out/local"
+.venv/bin/python scripts/grade_draft_errors.py "$out/local" "$out/report"
+diff -r "$out/report" reports/draft_errors
+```
+
+The first step builds separate local forecast/outcome, selection and
+candidate tables. The selectors receive only the public market and
+earlier-season fits. The second step reconciles positional forecast MAE,
+scenario keys, pick counts and the archived timing study's non-final
+switch counts. It joins outcomes and writes seven aggregate tables.
+The estimates use weeks 1–17 PPR with two additional points per passing
+TD for the Yahoo proxy. A stat week requires a stat line. A player
+without one contributes zero total points and no observed PPG.
+
+* market.csv counts mapped player-seasons separately in each scoring
+  format. paths.csv counts actual selections on each policy's own board.
+  search.csv holds ADP boards fixed and chooses within one position.
+  Widths are upper bounds when fewer players remain. The baseline is the
+  earliest legal ADP pick. The ADP pick's projection always comes from the
+  same player model. ADP itself is an ordering, not a point forecast.
+* Positive bias means overprediction. The week component uses forecast
+  PPG to price missing stat weeks. The rate component uses actual stat
+  weeks. This accounting choice assigns the interaction between the two
+  errors to weeks. Conditional PPG excludes zero-week players, so its
+  mean alone cannot reproduce these costs. Over16 flags expected weeks
+  above a typical player's opportunity through week 17 with a bye.
+* Excess compares selected bias with the mean bias of the exact pool,
+  weighting each turn equally. Adjusted excess first centers each error
+  on its observed profile, year, position and 24-pick band mean, including
+  the player. Market prices cap at 181. This post-hoc adjustment is never
+  used for selection. Search splits on price and rookie status describe
+  the selected players, whose composition varies with width.
+* pairs.csv and phase_year.csv use strict same-position forecast edges
+  on ADP boards. Base fields describe the ADP choice. Edge and realized
+  are selected minus base in forecast and actual points. Optimism is
+  edge minus realized. Win means a strictly higher total. Elite means a
+  top-six QB/TE or top-12 RB/WR by points in the mapped pool. Short means
+  eight or fewer stat weeks. Rookie means drafted by the NFL that year.
+  No history means no previous-season stat week. Free is a July FA flag.
+  Numeric comparison bands include their upper endpoints.
+* Turn rows count repeated decisions. Pair rows keep one observation per
+  format, year and ordered pair within each subgroup. Subgroup counts can
+  overlap. Sensitivity removes each season or a single player from both
+  roles across every season and format, reporting the extremes for the
+  realized gap. Concentration averages distinct comparisons within each
+  specified grouping before averaging groups equally. Player-season counts
+  merge the two formats unless explicitly grouped by format.
