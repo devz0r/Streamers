@@ -304,7 +304,7 @@ def team_sections(
     if players:
         out["players"] = players
 
-    card = _scorecard(report)
+    card = _scorecard(report) + _start_scorecard(getattr(report, "start_scorecard", None))
     if card:
         out["model"] = "<h2>Player projections, graded</h2>" + card
     if getattr(report, "objective", "title") == "wins":
@@ -568,6 +568,60 @@ def _cut_names(cut, bold: bool = False) -> str:
             note += f"; trade, don't drop: the market sees {r.market:.1f} a game"
         out.append(f"{name} ({note})")
     return ", ".join(out)
+
+
+def _start_scorecard(card: dict | None) -> str:
+    """Show the predeclared close matchup first. Empty evidence has no winning side."""
+    if not card:
+        return ""
+    from .start_benchmark import FINAL
+
+    def total(key):
+        return sum(r[key] for r in card["coverage"])
+
+    def pct(value):
+        return "—" if value is None else f"{value:.1%}"
+
+    def row(label, r):
+        return (f'<tr><td class="unit">{_e(label)}</td><td>{r["pairs"]:,}</td>'
+                f'<td>{pct(r["crowd_accuracy"])}</td><td>{pct(r["source_accuracy"])}</td>'
+                f'<td>{r["points_gain"]:+.2f}</td><td>{r["disagreements"]:,}</td></tr>')
+
+    def table(title, rows):
+        return (f'<div class="scroll"><table><thead><tr><th class="unit">{title}</th>'
+                '<th>Pairs</th><th>Crowd</th><th>Ours</th><th>Pts / pair</th>'
+                f'<th>Disagreements</th></tr></thead><tbody>{rows}</tbody></table></div>')
+
+    summary = {r["within_points"]: r for r in card["summary"] if r["source"] == FINAL}
+    close = summary.get(2)
+    if close:
+        weeks = close["weeks"]
+        lead = (f'<b>Within 2 projected points</b> · {close["pairs"]:,} pairs over {weeks} '
+                f'week{"s" if weeks != 1 else ""}. Following the crowd averaged '
+                f'<b>{close["points_gain"]:+.2f} points</b> per choice versus our projections.')
+    else:
+        lead = "Waiting for the first graded pair within 2 projected points."
+    body = (
+        '<h3>Crowd vs. projections</h3>'
+        '<p class="sub">For players at the same position with the same kickoff, '
+        'would starting the more popular player have earned more points?</p>'
+        f'<p>{lead}</p>'
+        f'<p class="sub">{card["season"]} · {total("started"):,} of {total("eligible"):,} player-weeks '
+        f'had a start percentage. {total("with_final"):,} also had a projection. '
+        f'{total("graded"):,} graded · {total("pending"):,} pending · {total("unresolved"):,} unresolved.</p>'
+    )
+    if summary:
+        rows = "".join(row("All" if k == "all" else f"Within {k}", summary[k])
+                       for k in (2, 1, 3, 5, "all") if k in summary)
+        body += table("Projected gap", rows)
+        if card["positions"]:
+            body += ('<details><summary>Within 2 points by position</summary>'
+                     + table("Position", "".join(row(r["position"], r) for r in card["positions"]))
+                     + '</details>')
+        body += ('<p class="sub">Accuracy excludes ties in actual points. Tied predictions get half credit. '
+                 'Positive points favor the crowd. Disagreements count opposite picks. '
+                 'Players repeat across pairs and the ranges overlap. Treat early results cautiously.</p>')
+    return body
 
 
 def _scorecard(report: MatchupReport) -> str:

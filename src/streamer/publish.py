@@ -1370,6 +1370,12 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
             scorecard.save(bound, report.scorecard)
         except Exception as exc:  # noqa: BLE001 - grading is a bonus section
             log.warning("scorecard for %s skipped: %s", name, exc)
+        try:
+            from .roster import start_benchmark
+
+            report.start_scorecard = start_benchmark.publish(bound, snap.season, live=log_waivers)
+        except Exception as exc:
+            log.warning("Crowd scorecard for %s skipped (%s)", name, type(exc).__name__)
     engine = None
     rules = snap.rules or {}
     in_playoffs = rules.get("playoff_teams") and snap.week > int(rules.get("regular_season_weeks") or 14)

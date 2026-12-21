@@ -8,7 +8,14 @@ import pytest
 
 
 @pytest.fixture
-def audit(monkeypatch):
+def audit():
+    from streamer.roster import start_benchmark
+
+    return start_benchmark
+
+
+@pytest.fixture
+def cli(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
     import benchmark_starts
 
@@ -174,7 +181,7 @@ def test_kicker_requires_identity_and_matched_outcome(audit, tmp_cfg):
         assert audit.unit_rows(tmp_cfg, rates, cal, LATE).actual.isna().all()
 
 
-def test_refresh_public_feeds_once_across_platforms(tmp_cfg, monkeypatch, audit):
+def test_refresh_public_feeds_once_across_platforms(tmp_cfg, monkeypatch, cli):
     import nflreadpy
 
     from streamer.data import nflverse
@@ -183,7 +190,7 @@ def test_refresh_public_feeds_once_across_platforms(tmp_cfg, monkeypatch, audit)
         path = tmp_cfg.for_profile(profile).results_dir
         path.mkdir(parents=True, exist_ok=True)
         pd.DataFrame({"season": [2026, 2026]}).to_parquet(path / "start_rates.parquet")
-    monkeypatch.setattr(audit, "get_config", tmp_cfg.for_profile)
+    monkeypatch.setattr(cli, "get_config", tmp_cfg.for_profile)
     monkeypatch.setattr(nflverse, "load_schedules", lambda cfg, refresh: None)
     from types import SimpleNamespace
 
@@ -195,6 +202,50 @@ def test_refresh_public_feeds_once_across_platforms(tmp_cfg, monkeypatch, audit)
 
     for name in ("player_stats", "rosters_weekly", "snap_counts"):
         monkeypatch.setattr(nflreadpy, "load_" + name, loader)
-    audit.refresh_public()
+    cli.refresh_public()
     assert calls == [[2026]] * 3
     assert len(list(tmp_cfg.raw_dir.glob("*_2026.parquet"))) == 3
+
+
+def test_auto_scorecard_pending_graded_and_repeated(tmp_cfg, audit, monkeypatch):
+    import json
+
+    from streamer.data import cache
+    from streamer.roster.page import _start_scorecard
+
+    tmp_cfg.results_dir.mkdir(parents=True, exist_ok=True)
+    assert audit.publish(tmp_cfg, 2026, live=True) is None
+    (tmp_cfg.results_dir / "start_rates.parquet").touch()
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.setattr(cache, "cached_frame", lambda *a, **kw: None)
+    data = pd.DataFrame(
+        [player("one", 50, None, 10, finished=False), player("two", 90, None, 9, finished=False)]
+    )
+    for col in audit.SOURCES:
+        if col not in data:
+            data[col] = np.nan
+
+    def load(cfg, now, consensus, season):
+        assert season == 2026 and not consensus
+        return data
+
+    monkeypatch.setattr(audit, "load", load)
+    path = tmp_cfg.results_dir / "start_scorecard.json"
+    offline = audit.publish(tmp_cfg, 2026, live=False)
+    assert not path.exists()
+    assert "2 pending" in _start_scorecard(offline)
+    assert "Waiting" in _start_scorecard(offline)
+    assert "Pts / pair" not in _start_scorecard(offline)
+    data["actual"] = [6.0, 14.0]
+    data["finished"] = True
+    for _ in range(2):
+        card = audit.publish(tmp_cfg, 2026, live=True)
+        assert json.loads(path.read_text()) == card
+        assert "player_id" not in path.read_text()
+        view = _start_scorecard(card)
+        assert "+8.00 points" in view and "100.0%" in view and "WR" in view
+        assert card["positions"][0]["pairs"] == 1
+    data["actual"] = [0.0, 0.0]
+    view = _start_scorecard(audit.publish(tmp_cfg, 2026, live=True))
+    assert "—" in view and "nan" not in view.lower()
+    assert _start_scorecard(None) == ""

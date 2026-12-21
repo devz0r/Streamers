@@ -52,6 +52,7 @@ class MatchupReport:
     unit_drift: dict | None = None      # unit_drift.load: each D/ST's and kicker's first and latest reading of the week
     #: How the projections have done, graded on results (a Scorecard).
     scorecard: object | None = None
+    start_scorecard: dict | None = None
     #: Waiver plans -- several moves priced together (None when the league
     #: structure has not been read).
     plans: list | None = None
