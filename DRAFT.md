@@ -687,3 +687,35 @@ by projected starter shares over 32 availability draws. Replace the
 generic season shock, retain weekly noise. Require a one percentage
 point gain over ADP on both the original search budget and a separately
 seeded head-to-head repeat for that winner only. No second chances.
+
+### Reproduce player title search
+
+Use the trusted inputs from [title search](#reproduce-title-search)
+and the checked-in primary seats. Run from the repository root.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+out=$(mktemp -d)
+.venv/bin/python scripts/player_title.py "$cache" "$root" "$status_dir" "$work" "$out/player"
+diff -r "$out/player" reports/player_title
+```
+
+The price and player forecasts cover the same mapped QB, RB, WR and TE
+market. A pick beyond 180 or an undrafted player gets price 181. Frequency
+is the fraction drafted by pick 180. Prior usage includes carries and
+targets in weeks 1–17 and combined carries and targets in weeks 13–17.
+Missing history gets zero, missing age gets 25 and only a unique July
+FA listing sets the free-agent flag. Rookie capital uses log(300 / pick).
+Stat weeks proxy availability. A player with no stat line counts for
+weeks and total points only. The season projection multiplies expected
+stat weeks by conditional points per week.
+
+For each search, sample a persistent rate error per player and draw,
+independently across players. Reuse these across rosters and draft
+completions. Pick starters and flex on the forecast before adding any
+errors. Unfilled slots retain the original replacement floors. Weekly
+team noise has standard deviation 24. Both searches use three completions
+and 256 draws per completion. The second stream offsets the seed by
+1,000,000. Its mean gain in checks.csv covers every proposed change,
+including rejected changes, in probability units. The summary compares
+each policy to ADP. Seats contain synthetic scenario outcomes only.

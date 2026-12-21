@@ -106,6 +106,11 @@ class Search:
             )
             self.units.update({k: 1 - j / 16 for j, k in enumerate(ranked)})
 
+    def noise(self):
+        return self.rng.normal(0, 24, (DRAWS, 17, self.n)) + self.rng.normal(
+            0, 8, (DRAWS, 1, self.n)
+        )
+
     def compare(self, prefix, choices):
         wins = np.zeros(len(choices))
         for _ in range(COMPLETIONS):
@@ -117,9 +122,7 @@ class Search:
             for w, a, b in fd.dr.lr.round_robin(self.n, 14):
                 schedule[w - 1, seats[a]] = seats[b]
                 schedule[w - 1, seats[b]] = seats[a]
-            noise = self.rng.normal(0, 24, (DRAWS, 17, self.n)) + self.rng.normal(
-                0, 8, (DRAWS, 1, self.n)
-            )
+            noise = self.noise()
             for j, candidate in enumerate(choices):
                 ids, units = fd.complete(
                     self.pool,
@@ -132,7 +135,7 @@ class Search:
                     orders,
                     forced=prefix + (candidate,),
                 )
-                scores = noise + np.array([self.strength(team) for team in ids])
+                scores = noise + np.stack([self.strength(team) for team in ids], axis=-1)
                 scores[:, 0] += np.array([sum(self.units[k] for k in pair) for pair in units])
                 wins[j] += np.count_nonzero(
                     champions(scores, schedule, self.fmt.reseed) == self.mine
@@ -162,7 +165,7 @@ class Search:
         return choices[use]
 
 
-def run(task):
+def run(task, search_factory=Search, alternative="title"):
     folder, profile, year, pool, missing, estimates, rep = task
     data = fd.inputs(folder, profile, year)
     dr = fd.dr
@@ -177,8 +180,8 @@ def run(task):
             for mine in range(fmt.n_teams):
                 seed = year * 10000 + rep * 100 + mine
                 meta = dict(profile=profile, season=year, weight=weight, rep=rep, seat=mine + 1)
-                search = Search(pool, estimates, profile, mine, seed)
-                for policy in POLICIES:
+                search = search_factory(pool, estimates, profile, mine, seed)
+                for policy in ("adp", alternative):
                     ids, units = fd.draft(
                         pool,
                         profile,
@@ -186,7 +189,7 @@ def run(task):
                         mine,
                         weight,
                         "adp",
-                        choose=search if policy == "title" else None,
+                        choose=search if policy == alternative else None,
                     )
                     if policy == "adp":
                         base = (ids, units)
