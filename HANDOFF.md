@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Draft forecast diagnostics, 21 December 2026
+
+[Method and reproduction](DRAFT.md#projection-selection-diagnostic) ·
+[Results](DECISIONS.md#draft-forecast-diagnostics-21-december-2026).
+Wider same-position search raises selected forecast bias. Early
+disagreements lost in all four seasons. The overall gap changes sign
+when each selected player-season gets equal weight. Keep the current
+draft benchmark. No new signal, ranking or page changes. Next study
+market anchoring with training-only calibration, testing both selected
+errors and championships. Track time-stamped news, availability and
+market inputs separately. Existing data cannot establish news timing.
+
 ## Draft ranking comparison, 21 December 2026
 
 [Design](DRAFT.md#draft-ranking-experiment) ·

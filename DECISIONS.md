@@ -1,5 +1,115 @@
 # Decisions
 
+## Draft forecast diagnostics, 21 December 2026
+
+[Method and commands](DRAFT.md#projection-selection-diagnostic) ·
+[Market](reports/draft_errors/market.csv) ·
+[Search width](reports/draft_errors/search.csv) ·
+[Draft paths](reports/draft_errors/paths.csv) ·
+[Disagreements](reports/draft_errors/pairs.csv) ·
+[Phase by year](reports/draft_errors/phase_year.csv) ·
+[Influence](reports/draft_errors/sensitivity.csv) ·
+[Weighting](reports/draft_errors/concentration.csv)
+
+**The optimizer repeatedly selected overestimated players.** Across
+1,120 player-seasons scored in two formats, the player forecast's mean
+signed error was only +0.09 points, with mean absolute error 52.28.
+Position biases partly canceled. QB averaged +19.52, RB −9.54, TE
+−6.45 and WR +3.46. Low aggregate bias hid the errors that mattered
+when using the forecast to select a player.
+
+### Holding the draft board fixed
+
+On each of 7,728 skill turns across 576 scenarios, consider the position
+taken by ADP. Take the highest-projected available player among the first
+K by ADP. Score all widths, then advance the board with ADP. The picker
+never sees grades. All entries below are mean season points.
+
+| Candidates | Forecast | Actual | Bias | Bias above pool | Above pool after price adjustment |
+|---|---:|---:|---:|---:|---:|
+| 1 (ADP) | 174.89 | 173.49 | +1.40 | 0 | 0 |
+| 2 | 180.95 | 174.41 | +6.54 | +5.31 | +4.87 |
+| 4 | 183.98 | 173.53 | +10.45 | +11.04 | +9.59 |
+| 8 | 185.40 | 171.69 | +13.71 | +14.78 | +12.33 |
+| All | 187.45 | 167.61 | +19.84 | +19.15 | +16.07 |
+
+Unrestricted search raised bias relative to ADP in each season.
+The within-pool excess was near zero in 2022 and negative for RB
+across years before adjustment. The pattern is consistent with
+selection amplifying errors. Changing pool composition, missed player
+roles and systematic miscalibration could all contribute. A favorable
+average at K=2 does not validate a two-player cutoff.
+
+The effect also appeared when the policies advanced their own boards.
+The same model overestimated picks by 1.40 for ADP, 16.64 for total
+points, 23.90 for starter VBD, 13.02 for immediate lineup gain and
+14.10 for two-pick lineup gain. For VBD 18.88 points came from scoring
+rate errors and 5.02 from stat weeks. VBD's MAE of 54.95 was below ADP's
+56.96 despite its worse signed error. These selections differ by position
+and opportunity. This does not isolate causal championship effects.
+
+### When the forecast and ADP disagree
+
+The full search changed 4,705 choices. The 1,071 distinct format-year
+pairs involved only 216 forecast-favored player-seasons. Positive actual
+gaps favor the forecast. The final columns allocate forecast advantage
+minus realized advantage to stat weeks and conditional scoring rate.
+
+| Group | Pairs | Forecast gap | Actual gap | Weeks error | Rate error |
+|---|---:|---:|---:|---:|---:|
+| All | 1,071 | +19.29 | −6.82 | +14.12 | +11.99 |
+| ESPN | 437 | +19.45 | −9.99 | +16.20 | +13.24 |
+| Yahoo | 634 | +19.18 | −4.64 | +12.69 | +11.13 |
+| Rounds 1–5 | 338 | +18.38 | −24.84 | +26.80 | +16.41 |
+| Rounds 6–10 | 439 | +20.52 | +2.20 | +9.03 | +9.29 |
+| Rounds 11+ | 336 | +18.97 | −0.34 | +7.05 | +12.25 |
+| QB | 89 | +25.28 | −31.30 | +31.14 | +25.43 |
+| RB | 394 | +13.96 | −8.01 | +10.99 | +10.98 |
+| TE | 82 | +24.62 | −11.38 | +20.30 | +15.71 |
+| WR | 506 | +21.52 | −0.86 | +12.57 | +9.81 |
+
+Large projected edges were unreliable. Above 25 points the average
+forecast advantage was 41.20 and realized difference −7.84 in 298
+pairs. Within six ADP slots the forecast gained 2.37 in 447 pairs.
+Beyond 24 slots it lost 21.05 in 117. These descriptive bins are
+unsuitable for setting a draft threshold on the same seasons.
+
+| Season | Pairs | Actual gap | Early pairs | Early actual gap |
+|---|---:|---:|---:|---:|
+| 2022 | 258 | +5.20 | 81 | −10.75 |
+| 2023 | 279 | −8.69 | 82 | −12.50 |
+| 2024 | 273 | −3.12 | 87 | −3.32 |
+| 2025 | 261 | −20.59 | 88 | −70.57 |
+
+Early projections expected 14.24 stat weeks for their favorite against
+12.93 for ADP. Observed means were 13.21 and 13.79. Eight or fewer
+weeks occurred in 18.6% versus 9.5%, elite finishes in 25.1% versus
+33.1%. Among all pairs with neither player flagged as a drafted rookie
+the forecast still lost 9.25. Only one selected player-season exceeded
+16 projected weeks but it appeared in 27 pairs. The other 1,044 pairs
+lost 6.75. The full search never selected a July free agent in a strict
+disagreement, so the effects of that status are unresolved.
+
+### How much repeated choices matter
+
+The realized difference was −9.66 per disagreement turn, −6.82 per
+distinct format-year pair, −3.35 with matching pairs merged across
+formats and **+3.63** weighting each forecast-selected player-season
+equally across both formats. The last measure still fell 12.96 short
+of projections. One selected player-season appeared in 42 distinct
+comparisons. The choice of weighting changes the question. Repeated
+mistakes matter to a manager using the policy, while equal weighting
+checks whether a broad population of players underperformed.
+
+In rounds 1–5 all these weightings were negative. Equal selected-player
+weight gave −16.66 across 76 player-seasons. Dropping 2025 cut the
+pair deficit to 8.74. Removing any one player from both roles left a
+deficit between 18.41 and 34.80. These are sensitivity checks, not
+independent validation. We cannot attribute missing stat weeks to injury,
+discipline or development, or measure which source received news first.
+The forecast already contains market price and frequency. No new
+model, coefficient or production rule follows from this diagnostic.
+
 ## Draft ranking comparison, 21 December 2026
 
 [Predeclared test](DRAFT.md#draft-ranking-experiment) ·
