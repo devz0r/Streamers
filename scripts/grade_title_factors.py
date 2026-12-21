@@ -86,10 +86,12 @@ def contrasts(seats):
     )
 
 
-def read(folder):
+def read(folder, additional=False):
     seats = []
     choices = []
-    for i in range(len(ARMS) * len(td.fd.YEARS) * len(td.fd.dr.lr.FORMATS)):
+    for i in range(
+        len(ARMS) * len(td.fd.YEARS) * len(td.fd.dr.lr.FORMATS) * (2 if additional else 1)
+    ):
         d = pd.read_csv(folder / f"seats{i}.csv")
         c = pd.read_csv(folder / f"choices{i}.csv")
         arm = name(ARMS[i % len(ARMS)])
@@ -105,9 +107,10 @@ def read(folder):
     return pd.concat(seats, ignore_index=True), pd.concat(choices, ignore_index=True)
 
 
-def report(folder, output):
-    seats, choices = read(folder)
-    reference = pd.read_csv(ROOT / "title_draft/primary/title_draft_seats.csv")
+def report(folder, output, additional=False):
+    seats, choices = read(folder, additional)
+    archive = ROOT / "title_draft" / ("additional" if additional else "primary")
+    reference = pd.read_csv(archive / "title_draft_seats.csv")
     check(seats, choices, reference)
     keys = ["profile", "season", "weight", "round"]
     turns = (
@@ -122,16 +125,19 @@ def report(folder, output):
             gain=("gain", "mean"),
         )
     )
-    archived = pd.read_csv(ROOT / "title_draft/primary/title_draft_choices.csv")
+    archived = pd.read_csv(archive / "title_draft_choices.csv")
     pd.testing.assert_frame_equal(turns, archived, atol=1.01e-6, rtol=0)
-    old = pd.read_csv(ROOT / "player_title/seats.csv")
-    pd.testing.assert_frame_equal(
-        old[old.policy == "adp"].reset_index(drop=True),
-        reference[reference.policy == "adp"].reset_index(drop=True),
-        check_exact=True,
-    )
-    prior = old[old.policy == "confirmed"].assign(policy="previous")
-    summary = td.fd.summarize(pd.concat([seats, prior]), ["adp", "previous", *map(name, ARMS)])
+    if additional:
+        summary = td.fd.summarize(seats, ["adp", *map(name, ARMS)])
+    else:
+        old = pd.read_csv(ROOT / "player_title/seats.csv")
+        pd.testing.assert_frame_equal(
+            old[old.policy == "adp"].reset_index(drop=True),
+            reference[reference.policy == "adp"].reset_index(drop=True),
+            check_exact=True,
+        )
+        prior = old[old.policy == "confirmed"].assign(policy="previous")
+        summary = td.fd.summarize(pd.concat([seats, prior]), ["adp", "previous", *map(name, ARMS)])
     totals = choices.groupby(KEYS + ["policy"], as_index=False).agg(
         switches=("switched", "sum"), proposals=("proposed", "sum"), turns=("round", "size")
     )
@@ -156,5 +162,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--additional", action="store_true")
     args = parser.parse_args()
-    report(args.folder, args.output)
+    report(args.folder, args.output, args.additional)

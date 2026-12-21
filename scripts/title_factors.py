@@ -142,9 +142,12 @@ def main():
     parser = argparse.ArgumentParser()
     for key in ("public", "root", "status", "weekly", "output"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--additional", action="store_true")
     a = parser.parse_args()
     a.output.mkdir()
     jobs, errors = pt.tasks(a.public, a.root, a.status, a.weekly, include_price=True)
+    if a.additional:
+        jobs = [(*job[:-1], rep) for job in jobs for rep in (1, 2)]
     boards = []
     with ProcessPoolExecutor(max_workers=4) as executor:
         for i, (rows, traces) in enumerate(executor.map(run, product(jobs, ARMS))):
