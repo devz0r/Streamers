@@ -1,5 +1,53 @@
 # Decisions
 
+## Player title search, 20 December 2026
+
+[Protocol and commands](DRAFT.md#player-title-experiment) ·
+[Errors by position and year](reports/player_title/forecasts.csv) ·
+[Independent checks](reports/player_title/checks.csv) ·
+[Season and opponent splits](reports/player_title/summary.csv) ·
+[Paired seats](reports/player_title/seats.csv)
+
+**Reject the combined policy.** It missed the predeclared improvement
+requirement in both formats. Keep the player forecasts as a research
+baseline. They reduced all three mean absolute errors in each season
+for both scoring profiles. The draft policy also improved average
+regular-season points over ADP by 16.10 on ESPN and 1.16 on Yahoo,
+yet playoff appearances fell from 55 to 51 and 67 to 66 respectively.
+
+| Profile | PPG price → player | Stat weeks | Season points |
+|---|---:|---:|---:|
+| ESPN | 3.107 → 2.884 | 3.855 → 3.323 | 57.51 → 51.30 |
+| Yahoo | 3.206 → 2.977 | 3.855 → 3.323 | 59.86 → 53.25 |
+
+The same 1,120 mapped player-seasons enter each profile, including
+81 without a stat week. Conditional rate errors use 1,039. Public
+reference prices, prior nflverse stats and rosters, rookie draft picks
+and July team listings feed expanding fits. The scoring proxy follows
+the original search. Stat weeks miss appearances without a stat line.
+Do not generalize whole-market improvements to close draft decisions.
+
+| Year | ESPN ADP | Original | Confirmed | Yahoo ADP | Original | Confirmed |
+|---|---:|---:|---:|---:|---:|---:|
+| 2022 | 1 | 5 | 3 | 3 | 0 | 3 |
+| 2023 | 2 | 2 | 0 | 5 | 4 | 3 |
+| 2024 | 3 | 1 | 0 | 0 | 0 | 0 |
+| 2025 | 1 | 4 | 1 | 2 | 0 | 2 |
+| Total | 7/80 | 12/80 | 4/80 | 10/112 | 4/112 | 8/112 |
+
+The historical grader reproduced all 192 original ADP controls at
+published precision. Versus ADP the policy gained 4 titles and lost
+7 on ESPN, gained 6 and lost 8 on Yahoo. Versus original search the
+paired counts were 2 and 10, then 6 and 2. Of 2,960 turns, 874
+proposals cleared the initial threshold and 285 cleared both checks
+(121 ESPN, 164 Yahoo). The second search tested only the proposed
+alternative against ADP. It cannot establish that the simulator is
+well calibrated. Shared seasons and opponents make these scenarios
+dependent. The public market lacks room timestamps and may contain
+later information. These are previously studied seasons. The joint
+experiment cannot isolate the impact of forecasts, position errors
+or confirmation. No additional seeds or production changes.
+
 ## Title search diagnostics, 20 December 2026
 
 [Design and commands](DRAFT.md#title-search-diagnostic-design) ·

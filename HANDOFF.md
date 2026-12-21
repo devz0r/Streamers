@@ -1,5 +1,16 @@
 # HANDOFF: streamer
 
+## Player title search, 20 December 2026
+
+[Reproduce](DRAFT.md#reproduce-player-title-search) ·
+[Results](DECISIONS.md#player-title-search-20-december-2026).
+Player forecasts beat price on all three errors every season in both
+formats. The confirmed policy lost to ADP, 4–7 ESPN and 8–10 Yahoo.
+No live changes. Next isolate forecast substitution, position shocks
+and confirmation with common scenarios, then grade forecast gains at
+actual decision margins by draft round. Keep ADP as control. Avoid
+tuning on the same four seasons and collect timestamped market data.
+
 ## Title search diagnostics, 20 December 2026
 
 [Commands](DRAFT.md#reproduce-the-title-diagnostics) ·
