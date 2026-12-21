@@ -1,5 +1,78 @@
 # Decisions
 
+## Title factors, 21 December 2026
+
+[Design and commands](DRAFT.md#title-factor-experiment) ·
+[Paired effects](reports/title_factors/effects.csv) ·
+[Results by season and opponent](reports/title_factors/summary.csv) ·
+[Decisions](reports/title_factors/choices.csv) ·
+[Forecasts by round](reports/title_factors/margins.csv) ·
+[Synthetic seats](reports/title_factors/seats.csv)
+
+**Repeat the independent confirmation test. Keep live recommendations
+unchanged.** Of the three changes, only confirmation cleared the
+predeclared replication threshold. Each row below averages the change in
+championship counts across the four settings of the other two factors.
+The same 80 ESPN and 112 Yahoo scenarios contribute to each comparison.
+
+| Format | Change | 2022 | 2023 | 2024 | 2025 | Total |
+|---|---|---:|---:|---:|---:|---:|
+| ESPN | Player forecasts | −2 | +0.5 | +1.25 | −2.25 | −2.5 |
+| ESPN | Position errors | −1 | 0 | +0.25 | −1.25 | −2 |
+| ESPN | Confirmation | 0 | 0 | −0.75 | +1.25 | +0.5 |
+| Yahoo | Player forecasts | +0.25 | +0.25 | +0.75 | +1 | +2.25 |
+| Yahoo | Position errors | +0.25 | −0.75 | +0.25 | +1 | +0.75 |
+| Yahoo | Confirmation | +1.75 | +1.25 | −0.25 | +0.5 | +3.25 |
+
+The average hides an interaction. With price forecasts and position
+errors, confirmation gained seven titles on ESPN and eight on Yahoo.
+On the other three ESPN settings it tied or lost. The ESPN mean gain
+also comes from one season. Independent confirmation alone tied original
+search on ESPN and gained four on Yahoo, still two short of Yahoo ADP.
+
+| Policy | ESPN titles / 80 | Yahoo titles / 112 |
+|---|---:|---:|
+| ADP | 7 | 10 |
+| Original search | 12 | 4 |
+| Player forecasts | 11 | 8 |
+| Position errors | 6 | 3 |
+| Confirmation | 12 | 8 |
+| Player + position | 8 | 9 |
+| Player + confirmation | 7 | 9 |
+| Position + confirmation | 13 | 11 |
+| All three | 7 | 9 |
+| Earlier combined run | 4 | 8 |
+
+Only the position plus confirmation pair beat ADP in both formats.
+That comparison was selected after seeing eight variants. It lost five
+Yahoo playoff berths versus ADP. All three together moved from 4 to 7
+ESPN titles and 8 to 9 Yahoo titles with the revised draw allocation
+and round-specific confirmation seeds. The forecast inputs were unchanged.
+This sensitivity limits conclusions about small differences.
+
+### Forecasts at the draft decision
+
+On original boards, whole-market improvements disappeared for the
+shortlisted players. Figures show price → player. The ordering column
+asks which member of a pair scored more over the season.
+
+| Format | Candidate appearances | Points MAE | Pairs | Gap MAE | Ordering |
+|---|---:|---:|---:|---:|---:|
+| ESPN | 4,933 | 54.20 → 55.09 | 3,813 | 78.36 → 79.32 | 59.74% → 60.50% |
+| Yahoo | 6,467 | 57.55 → 58.21 | 5,011 | 81.58 → 81.71 | 61.25% → 63.64% |
+
+Three Yahoo pairs had tied outcomes. Better ordering overall included
+worse ordering in rounds two and three in both formats. Repeated players
+and overlapping boards limit inference. Total points omit lineup fit,
+waiver replacement and the cost of passing on another position. These
+diagnostics cannot establish a single cause of the title differences.
+
+All 64 batches reconciled to ADP and the 192 original-search seats
+reproduced at published precision. The eight variants cover 23,680 turns.
+This is retrospective on the same four seasons with undated reference
+markets. More simulation seeds can test stability only. Prospective
+drafts with timestamped inputs remain necessary.
+
 ## Player title search, 20 December 2026
 
 [Protocol and commands](DRAFT.md#player-title-experiment) ·

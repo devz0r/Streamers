@@ -1,5 +1,17 @@
 # HANDOFF: streamer
 
+## Title factors, 21 December 2026
+
+[Reproduce](DRAFT.md#reproduce-title-factors) ·
+[Results](DECISIONS.md#title-factors-21-december-2026).
+All eight combinations ran on the 192 primary scenarios. Only independent
+confirmation met the criterion for replication. Its ESPN gain depended
+on the position-error arm with price forecasts. Forecast MAE rose on
+actual shortlists despite better whole-market scores. No live changes.
+Next freeze and repeat all contrasts on reps 1 and 2 against the archived
+additional controls. Treat the position plus confirmation result as
+exploratory. Use timestamped drafts for prospective evaluation.
+
 ## Player title search, 20 December 2026
 
 [Reproduce](DRAFT.md#reproduce-player-title-search) ·
