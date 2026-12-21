@@ -665,3 +665,25 @@ counts and estimated gains per round. The supplemental ADP sensitivity
 run replaces only scoring or only availability **after** roster selection.
 Its two control arms must also reproduce their completed-board grades.
 [Findings](DECISIONS.md#title-search-diagnostics-20-december-2026).
+
+### Player title experiment
+
+Freeze before grading. Repeat the primary 192 seat scenarios, same
+opponents, schedules, units, waiver engine and ADP controls. Compare
+paired championships against ADP and original search by profile and
+season. Require improvement against both in each format with at most
+one losing season each before any replication. This is exploratory on
+previously inspected seasons. No automatic adoption.
+
+Fit position-specific ridge (existing standardization and penalty) on
+earlier market cohorts from 2020 onward for weeks with a stat line / 17
+and PPR per such week (Yahoo adds two per passing TD). Use draft price,
+log price, draft frequency, previous production and workload, late
+usage, age, rookie draft capital and July free agency. Grade forecast
+MAE for conditional rates, weeks and total points against price alone.
+Use centered prior walk-forward rate errors by position starting in
+2021 as season shocks shared across picks within a search. Weight them
+by projected starter shares over 32 availability draws. Replace the
+generic season shock, retain weekly noise. Require a one percentage
+point gain over ADP on both the original search budget and a separately
+seeded head-to-head repeat for that winner only. No second chances.
