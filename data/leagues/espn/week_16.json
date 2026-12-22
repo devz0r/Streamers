@@ -12974,7 +12974,7 @@
           "name": "Colston Loveland",
           "position": "TE",
           "team": "CHI",
-          "status": "DOUBTFUL",
+          "status": "QUESTIONABLE",
           "slot": "IR",
           "eligible_slots": [
             "FLEX",
@@ -74140,7 +74140,7 @@
       "player_id": "4243371",
       "name": "Riley Patterson",
       "position": "K",
-      "team": "BAL",
+      "team": "WAS",
       "status": "",
       "slot": "FA",
       "eligible_slots": [
@@ -77266,7 +77266,7 @@
     "my_points": 0.0,
     "opp_points": 0.0
   },
-  "synced_at": "2026-12-22T15:03:55.278042+00:00",
+  "synced_at": "2026-12-22T15:26:12.769006+00:00",
   "extra": {
     "nfl_week": 16,
     "current_week": 16,
