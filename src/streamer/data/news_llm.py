@@ -14,7 +14,7 @@ by side in ``results/<profile>/news_llm_log.parquet`` (one row per player per
 day), and ``scripts/grade_news_llm.py`` grades both against the week each
 player actually played again. The model switches over only if this one is
 better. Answers are cached by the news they read
-(``results/<profile>/news_llm_cache.json``), so an unchanged story costs
+(``results/news_llm_cache.json``, shared by both leagues), so an unchanged story costs
 nothing on the next run. Needs ``ANTHROPIC_API_KEY`` (a GitHub Actions
 secret); without it this does nothing. DECISIONS.md, "The news, read by a
 language model (shadow mode)".
@@ -27,6 +27,7 @@ import json
 import logging
 import os
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -43,6 +44,11 @@ LOG = "news_llm_log.parquet"
 CACHE = "news_llm_cache.json"
 #: News items read per player, newest first.
 MAX_ITEMS = 6
+#: Questions in flight at once (config ``roster.news_llm.parallel``). One at a
+#: time, the 160 asked when the week turned to 16 held the refresh up 7 minutes.
+PARALLEL = 8
+#: Asked first, before anything has worked: a setup problem fails these alone.
+TRIAL = 3
 
 
 class Reading(BaseModel):
@@ -96,6 +102,13 @@ def _key(player_id: str, items: list[dict], model: str, week: int) -> str:
     raw = json.dumps([player_id, model, week, PROMPT_VERSION,
                       [(i.get("id"), i.get("lastModified") or i.get("published")) for i in items]], sort_keys=True)
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
+
+
+def _shared_key(name: str, position: str, team: str, items: list[dict], model: str, week: int) -> str:
+    """The same question whichever league asks it: the player by name, not by the platform's id."""
+    from ..roster.players import normalize_name
+
+    return _key("|".join((normalize_name(name), position, team)), items, model, week)
 
 
 def _schedule_text(cfg: Config, season: int, team: str, week: int) -> str:
@@ -168,14 +181,13 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
     cap = int(conf.get("max_players", 40))
     now = now or datetime.now(UTC)
     week = int(snapshot.week)
-    cache_path = cfg.results_dir / CACHE
-    try:
-        cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
-    except (OSError, ValueError):
-        cache = {}
+    # One cache for both leagues: the second reads the first's answers. Each
+    # league's own older file is still read, so nothing already asked is asked again.
+    cache_path = cfg.results_dir.parent / CACHE
+    cache, legacy = _load_cache(cache_path), _load_cache(cfg.results_dir / CACHE)
     news_names = {normalize_name(n.name) for n in getattr(snapshot, "_news", []) if n.tag in ("out", "injury")}
     rows, lines, asked, cached, failed = [], [], Counter(), Counter(), Counter()
-    dead: set[str] = set()
+    reads, answers, jobs = [], {}, []
     for p in snapshot.all_players():
         signing = getattr(p, "signing_team", None) is not None      # a veteran the news has signed or close to it
         if p.position not in ("QB", "RB", "WR", "TE") or (p.unsigned and not signing):
@@ -198,28 +210,53 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
         if not items:
             continue
         sched, text = _schedule_text(cfg, int(snapshot.season), p.team or "", week), _items_text(items)
-        parser = p.reported_back or [None, None]
         for model in models:
-            k = _key(str(p.player_id), items, model, week)
-            got = cache.get(k)
-            cached[model] += got is not None
-            if got is None:
-                if asked[model] >= cap or model in dead:
-                    continue
+            k = _shared_key(p.name, p.position, p.team or "", items, model, week)
+            got = cache.get(k) or legacy.get(_key(str(p.player_id), items, model, week))
+            if got is not None:
+                cached[model] += 1
+                answers[k] = cache[k] = got
+            elif k not in answers and asked[model] < cap:
                 asked[model] += 1
-                try:
-                    r = ask(client, model, p.name, p.position, p.team or "", now, week, sched, text)
-                except Exception as exc:  # noqa: BLE001 - a shadow read never blocks the page
-                    log.warning("news read for %s (%s) failed: %s: %s", p.name, model, type(exc).__name__,
+                answers[k] = None
+                jobs.append((k, model, p.name, p.position, p.team or "", sched, text))
+            reads.append((p, model, k, signing))
+
+    def one(job):
+        _k, model, name, position, team, sched, text = job
+        try:
+            r = ask(client, model, name, position, team, now, week, sched, text)
+            return (r.model_dump() if r is not None else None), None
+        except Exception as exc:  # noqa: BLE001 - a shadow read never blocks the page
+            return None, exc
+
+    dead, worked = set(), set()
+    size = max(int(conf.get("parallel", PARALLEL)), 1)
+    with ThreadPoolExecutor(max_workers=size) as pool:
+        while jobs:
+            n = size if worked else min(size, TRIAL)
+            batch, jobs = jobs[:n], jobs[n:]
+            for job, (got, exc) in zip(batch, pool.map(one, batch)):
+                k, model, name = job[:3]
+                if exc is not None:
+                    log.warning("news read for %s (%s) failed: %s: %s", name, model, type(exc).__name__,
                                 str(getattr(exc, "message", exc))[:200])
                     failed[model] += 1
-                    if failed[model] >= 3 and not any(r["model"] == model for r in rows):
+                    if failed[model] >= TRIAL and model not in worked:
                         dead.add(model)            # the first calls all fail: a setup problem, not this player
                     continue
-                if r is None:
-                    continue
-                got = r.model_dump()
-                cache[k] = got
+                worked.add(model)
+                if got is not None:
+                    answers[k] = cache[k] = got
+            left = [j for j in jobs if j[1] not in dead]
+            for j in jobs:
+                asked[j[1]] -= j[1] in dead
+            jobs = left
+
+    for p, model, k, signing in reads:
+        parser = p.reported_back or [None, None]
+        got = answers.get(k)
+        if got is not None:
             rows.append({"season": int(snapshot.season), "week": week, "player_id": str(p.player_id),
                          "nfl_id": getattr(p, "nfl_id", None), "name": p.name, "position": p.position,
                          "team": p.team, "status": p.status, "parser_lo": parser[0], "parser_hi": parser[1],
@@ -244,6 +281,13 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
         lines.append(f"news read by {model}: {sum(r['model'] == model for r in rows)} players "
                      f"({asked[model]} asked, {cached[model]} from the cache)")
     return lines
+
+
+def _load_cache(path) -> dict:
+    try:
+        return json.loads(path.read_text()) if path.exists() else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def _record(path, rows: list[dict]) -> None:

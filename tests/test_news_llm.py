@@ -81,6 +81,7 @@ def test_each_model_reads_the_same_news_and_is_logged_separately(tmp_cfg, monkey
     inner = fake.beta.messages.parse
     fake.beta.messages.parse = lambda **kw: (seen.append(kw), inner(**kw))[1]
     lines = news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
+    seen.sort(key=lambda k: k["model"], reverse=True)                   # asked together: any order
     assert fake.calls == 2 and [k["model"] for k in seen] == ["claude-opus-5-5", "claude-haiku-5-5"]
     assert "fallbacks" in seen[0] and "fallbacks" not in seen[1]        # Haiku has no server-side fallback
     df = pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG)
@@ -147,7 +148,7 @@ def test_an_older_cached_answer_without_the_new_fields_still_logs(tmp_cfg, monke
     tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["claude-opus-5-5"]}
     fake = _Fake(_reading())
     news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
-    cache = tmp_cfg.results_dir / news_llm.CACHE
+    cache = tmp_cfg.results_dir.parent / news_llm.CACHE
     old = json.loads(cache.read_text())
     for v in old.values():
         for k in ("why_available", "team_role", "role_evidence"):
@@ -198,3 +199,58 @@ def test_models_are_compared_on_the_same_players_at_the_same_moment():
     o = _outcomes()
     got = news_llm.grade_week(news_llm.pregame(log, {("NE", 13): kick}, o.finished), o, 13)
     assert got == {"players": 2, "ambiguous": 1, "tag": 1, "right": {"m1": 1, "m2": 1}, "pairs": {("m1", "m2"): (1, 1)}}
+
+
+def test_the_second_league_reuses_the_first_leagues_answers(tmp_cfg, monkeypatch):
+    monkeypatch.setattr(news, "player_items", _items)
+    tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["claude-opus-5-5"]}
+    espn, yahoo = tmp_cfg.for_profile("espn"), tmp_cfg.for_profile("yahoo")
+    assert espn.results_dir != yahoo.results_dir
+    fake = _Fake(_reading())
+    news_llm.shadow(_snap(), espn, {"drake maye": "1"}, now=NOW, client=fake)
+    other = _snap()
+    other.my_team.roster[0].player_id = "yahoo-77"                      # the other platform's id
+    news_llm.shadow(other, yahoo, {"drake maye": "1"}, now=NOW, client=fake)
+    assert fake.calls == 1
+    assert pd.read_parquet(yahoo.results_dir / news_llm.LOG)["player_id"].tolist() == ["yahoo-77"]
+
+
+def test_an_answer_in_a_leagues_own_older_cache_is_not_asked_again(tmp_cfg, monkeypatch):
+    monkeypatch.setattr(news, "player_items", _items)
+    tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["claude-opus-5-5"]}
+    tmp_cfg.results_dir.mkdir(parents=True, exist_ok=True)
+    k = news_llm._key("9", _items(), "claude-opus-5-5", 12)
+    (tmp_cfg.results_dir / news_llm.CACHE).write_text(json.dumps({k: _reading().model_dump()}))
+    fake = _Fake(_reading())
+    news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
+    assert fake.calls == 0 and len(pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG)) == 1
+
+
+def test_questions_are_asked_together_and_each_answer_stays_with_its_player(tmp_cfg, monkeypatch):
+    import threading
+    import time
+
+    monkeypatch.setattr(news, "player_items", _items)
+    tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["m"], "max_players": 12, "parallel": 4}
+    players = [PlayerRow(player_id=str(i), name=f"P{chr(97 + i)} Maye", position="QB", team="NE", status="OUT", slot="BE")
+               for i in range(15)]
+    snap = _snap()
+    snap.all_players = lambda: players
+    lock, state = threading.Lock(), {"now": 0, "most": 0, "calls": 0}
+
+    def parse(**kw):
+        with lock:
+            state["now"] += 1
+            state["calls"] += 1
+            state["most"] = max(state["most"], state["now"])
+        name = kw["messages"][0]["content"].split("Player: ")[1].split(",")[0]
+        time.sleep(0.01 * (ord(name[1]) % 3))
+        with lock:
+            state["now"] -= 1
+        return SimpleNamespace(stop_reason="end_turn", parsed_output=_reading(evidence=name))
+
+    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(parse=parse)))
+    news_llm.shadow(snap, tmp_cfg, {p.name.lower(): p.player_id for p in players}, now=NOW, client=client)
+    df = pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG)
+    assert state["calls"] == 12 and 1 < state["most"] <= 4              # the cap and the limit both hold
+    assert (df["name"] == df["evidence"]).all() and len(df) == 12
