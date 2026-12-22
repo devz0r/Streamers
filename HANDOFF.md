@@ -14,6 +14,11 @@ The owner asked for this to be done regularly, for good. A weekly scheduled task
    open work is still true.
 5. Fix what is small and certain, each fix with a test. Report the rest in a few lines instead of starting it.
 
+**Writing DECISIONS.md:** an entry holds the question, the result in a short table, the decision and why. A score
+table over about 25 lines goes in `DECISIONS_TABLES.md` under a heading of its own with an `<a id>`, linked from the
+entry. A test that checks a script's output word for word reads whichever file holds that table. Tables tests
+already check in DECISIONS.md stay there.
+
 Out of bounds without the owner's say: anything that changes a projection, a recommendation or the page; deleting
 logs, data, branches or DECISIONS entries; rewriting history; dependency upgrades; changes to workflow schedules or
 secrets. Section 2's rules hold. If nothing needs doing, change nothing and say so in one line.
