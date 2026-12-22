@@ -2,8 +2,34 @@
 
 Shadow evaluation only. The target is next week's rival ownership. Unobserved or losing claims cannot be counted.
 
-Through 2026-12-21 22:45 ET. 1041 forecast rows across all refreshes. 0 eligible weekly player decisions.
+Through 2026-12-22 05:28 ET. 1230 forecast rows across all refreshes. 189 eligible weekly player decisions.
 
 The last pre-clear forecast before 2 a.m. Wednesday ET is graded a week later. Missing listings and our own holdings stay ungraded. Changes are adjusted minus original. Lower loss is better.
 
-No eligible pre-clear forecast batch. Both targets await paired observations.
+## Coverage
+
+| Cycle | Forecasts | Rival | Unowned | Ours | Missing or uncertain | Pending | Shift |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2026 W16 | 189 | 0 | 0 | 0 | 0 | 189 | +0.0000 |
+
+## Any rival
+
+Insufficient evidence. 0 weeks with changes, 0 positives in 0 weeks. Weekly improvements 0, regressions 0. Season regressions 0.
+
+| Cycle or group | N | Observed | Expected | Adjusted | Log loss | Adjusted | Change | Brier | Adjusted | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026 W16 | 0 | — | — | — | — | — | — | — | — | — |
+| Overall | 0 | — | — | — | — | — | — | — | — | — |
+| Changed | 0 | — | — | — | — | — | — | — | — | — |
+| Advised | 0 | — | — | — | — | — | — | — | — | — |
+
+## Rival originally ahead
+
+Insufficient evidence. 0 weeks with changes, 0 positives in 0 weeks. Weekly improvements 0, regressions 0. Season regressions 0.
+
+| Cycle or group | N | Observed | Expected | Adjusted | Log loss | Adjusted | Change | Brier | Adjusted | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026 W16 | 0 | — | — | — | — | — | — | — | — | — |
+| Overall | 0 | — | — | — | — | — | — | — | — | — |
+| Changed | 0 | — | — | — | — | — | — | — | — | — |
+| Advised | 0 | — | — | — | — | — | — | — | — | — |
