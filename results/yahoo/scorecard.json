@@ -57,7 +57,7 @@
       "pairs": 0.7293561848271404,
       "miss": 4.679137037037037,
       "ours_pairs": 0.7327743554642938,
-      "ours_miss": 4.64437037037037,
+      "ours_miss": 4.644370370370371,
       "scope": "played"
     },
     {
@@ -107,7 +107,7 @@
       "pairs": 0.7405833954320922,
       "miss": 4.793274074074074,
       "ours_pairs": 0.7452077106878616,
-      "ours_miss": 4.664562962962964,
+      "ours_miss": 4.664562962962963,
       "scope": "all"
     },
     {
@@ -115,7 +115,7 @@
       "players": 408,
       "weeks": 4,
       "pairs": 0.7311890554504439,
-      "miss": 4.309019607843137,
+      "miss": 4.309019607843138,
       "ours_pairs": 0.739924341626655,
       "ours_miss": 4.218602941176471,
       "scope": "all"
@@ -155,7 +155,7 @@
       "players": 1014,
       "weeks": 13,
       "pairs": 0.5981299844165368,
-      "miss": 6.868510848126233,
+      "miss": 6.868510848126232,
       "ours_pairs": 0.6151164923867181,
       "ours_miss": 6.7451873767258395,
       "scope": "starters"
@@ -195,7 +195,7 @@
       "players": 777,
       "weeks": 10,
       "pairs": 0.6090044540748766,
-      "miss": 6.743423423423424,
+      "miss": 6.7434234234234225,
       "ours_pairs": 0.6113452968806455,
       "ours_miss": 6.7168082368082365,
       "scope": "starters"
@@ -318,7 +318,7 @@
       "Our model alone": 4.52,
       "Yahoo's projection": 5.6,
       "Betting props": 4.54,
-      "FantasyPros projections": 3.06,
+      "FantasyPros projections": 3.07,
       "Sleeper's projection": 4.51
     },
     {
