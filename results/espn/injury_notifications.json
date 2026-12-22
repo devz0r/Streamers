@@ -8,27 +8,35 @@
     "urgent": false
   },
   "247e54a87730de77db8ddc6f": {
-    "at": "2026-12-22T13:27:07.784878+00:00",
-    "body": "Mike Evans is questionable. Start Breece Hall at FLEX. Match all slots to the recommended lineup in Streamers.",
-    "check": null,
-    "lock": "2026-12-27T18:00:00+00:00",
-    "title": "Change starters \u00b7 Mike Evans \u2192 Breece Hall",
+    "at": "2026-12-22T15:08:07.394053+00:00",
+    "body": "Check inactives around Sun 2:55 PM ET. If ruled out \u2014 Check availability and add Elic Ayomanor. Start Elic Ayomanor at WR.",
+    "check": "2026-12-27T19:55:00+00:00",
+    "lock": "2026-12-27T21:05:00+00:00",
+    "title": "Watch \u00b7 Mike Evans \u00b7 backup Elic Ayomanor",
     "urgent": false
   },
   "329ebddb2b17a5c5c64ae6f9": {
-    "at": "2026-12-22T13:27:07.784878+00:00",
-    "body": "Check inactives around Sun 11:30 AM ET. If ruled out \u2014 Check availability and add Harrison Wallace III. Start Harrison Wallace III at WR.",
+    "at": "2026-12-22T15:08:07.394053+00:00",
+    "body": "Check inactives around Sun 11:30 AM ET. If ruled out \u2014 Start KC Concepcion at WR.",
     "check": "2026-12-27T16:30:00+00:00",
     "lock": "2026-12-27T18:00:00+00:00",
-    "title": "Watch \u00b7 Drake London \u00b7 backup Harrison Wallace III",
+    "title": "Watch \u00b7 Drake London \u00b7 backup KC Concepcion",
+    "urgent": false
+  },
+  "8805103c1f526e6e6ec9ceac": {
+    "at": "2026-12-22T15:08:07.394053+00:00",
+    "body": "Jalen Coker locks before expected news on Mike Evans. Decide whether to wait.",
+    "check": null,
+    "lock": "2026-12-27T18:00:00+00:00",
+    "title": "Earlier backup \u00b7 Jalen Coker",
     "urgent": false
   },
   "c3c69780726d716872a398f1": {
-    "at": "2026-12-22T13:27:07.784878+00:00",
-    "body": "Check inactives around Fri 11:30 AM ET. If ruled out \u2014 Move Breece Hall to RB. Start KC Concepcion at FLEX.",
+    "at": "2026-12-22T15:08:07.394053+00:00",
+    "body": "Check inactives around Fri 11:30 AM ET. If ruled out \u2014 Move Breece Hall to RB. Start Jalen Coker at FLEX.",
     "check": "2026-12-25T16:30:00+00:00",
     "lock": "2026-12-25T18:00:00+00:00",
-    "title": "Watch \u00b7 Josh Jacobs \u00b7 backup KC Concepcion",
+    "title": "Watch \u00b7 Josh Jacobs \u00b7 backup Jalen Coker",
     "urgent": false
   }
 }

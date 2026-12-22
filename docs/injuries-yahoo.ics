@@ -11,4 +11,70 @@ TZOFFSETFROM:+0000
 TZOFFSETTO:+0000
 END:STANDARD
 END:VTIMEZONE
+BEGIN:VEVENT
+UID:5fda2209a035d780687133aa-lock@streamers
+SEQUENCE:1797939276
+DTSTAMP:20261222T113436Z
+DTSTART:20261226T011500Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:YAHOO Backup plan deadline · Zach Charbonnet · backup Mike Washin
+ gton Jr.
+URL:https://devz0r.github.io/Streamers/#yahoo-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Backup plan deadline · Zach Charbonnet · backup Mike Washingt
+ on Jr.. Check current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:5fda2209a035d780687133aa-check@streamers
+SEQUENCE:1797939276
+DTSTAMP:20261222T113436Z
+DTSTART:20261225T234500Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:YAHOO Check inactive list · Zach Charbonnet · backup Mike Washing
+ ton Jr.
+URL:https://devz0r.github.io/Streamers/#yahoo-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:PT0S
+DESCRIPTION:Check inactive list · Zach Charbonnet · backup Mike Washingto
+ n Jr.. Check current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:968bd12e9069ac41edbc109e-lock@streamers
+SEQUENCE:1797952087
+DTSTAMP:20261222T150807Z
+DTSTART:20261227T180000Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:YAHOO Backup plan deadline · Drake London · backup Emeka Egbuka
+URL:https://devz0r.github.io/Streamers/#yahoo-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Backup plan deadline · Drake London · backup Emeka Egbuka. Ch
+ eck current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:968bd12e9069ac41edbc109e-check@streamers
+SEQUENCE:1797952087
+DTSTAMP:20261222T150807Z
+DTSTART:20261227T163000Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:YAHOO Check inactive list · Drake London · backup Emeka Egbuka
+URL:https://devz0r.github.io/Streamers/#yahoo-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:PT0S
+DESCRIPTION:Check inactive list · Drake London · backup Emeka Egbuka. Che
+ ck current status in your league.
+END:VALARM
+END:VEVENT
 END:VCALENDAR
