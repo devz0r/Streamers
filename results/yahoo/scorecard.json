@@ -107,7 +107,7 @@
       "pairs": 0.7405833954320922,
       "miss": 4.793274074074074,
       "ours_pairs": 0.7452077106878616,
-      "ours_miss": 4.664562962962963,
+      "ours_miss": 4.664562962962964,
       "scope": "all"
     },
     {
@@ -177,7 +177,7 @@
       "pairs": 0.6091096495533523,
       "miss": 6.866768916155419,
       "ours_pairs": 0.6129063942638248,
-      "ours_miss": 6.784550102249488,
+      "ours_miss": 6.78455010224949,
       "scope": "starters"
     },
     {
@@ -318,7 +318,7 @@
       "Our model alone": 4.52,
       "Yahoo's projection": 5.6,
       "Betting props": 4.54,
-      "FantasyPros projections": 3.07,
+      "FantasyPros projections": 3.06,
       "Sleeper's projection": 4.51
     },
     {
