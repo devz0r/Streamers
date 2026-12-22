@@ -549,7 +549,8 @@ def executed_adds(league: Any, week: int) -> list[tuple[str, str, int, str]]:
     data = league.espn_request.league_get(params={"view": "mTransactions2", "scoringPeriodId": week},
                                          headers={"x-fantasy-filter": json.dumps(filters)})
     out = []
-    for tx in data["transactions"]:
+    # ESPN leaves the list out altogether in a week with none yet.
+    for tx in data.get("transactions") or []:
         kind, ms = tx.get("type"), tx.get("processDate")
         if (kind not in ("FREEAGENT", "WAIVER") or tx.get("status") != "EXECUTED"
                 or not isinstance(ms, int) or ms <= 0 or tx.get("teamId") is None):

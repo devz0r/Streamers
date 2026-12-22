@@ -140,19 +140,6 @@ def add_shrunk_rate(
     return frame
 
 
-def add_shrunk_rates(
-    frame: pd.DataFrame,
-    specs: list[RateSpec],
-    group_cols: list[str],
-    prefix: str = "",
-) -> pd.DataFrame:
-    """Vectorised :func:`add_shrunk_rate` over several specs."""
-    frame = frame.sort_values(["season", "week", "game_id"]).reset_index(drop=True)
-    for spec in specs:
-        frame = add_shrunk_rate(frame, spec, group_cols, out_col=f"{prefix}{spec.name}")
-    return frame
-
-
 def decayed_per_game(
     frame: pd.DataFrame, col: str, group_cols: list[str], out_col: str
 ) -> pd.DataFrame:

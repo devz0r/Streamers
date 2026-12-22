@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..config import Config, get_config
-from ..league.model import LeagueSnapshot, PlayerRow, position_limits
+from ..league.model import LeagueSnapshot, PlayerRow
 from .lineup import (
     Optimisation,
     PickupOption,

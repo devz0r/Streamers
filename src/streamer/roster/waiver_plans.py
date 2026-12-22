@@ -27,7 +27,7 @@ from itertools import combinations, permutations, product
 
 import numpy as np
 
-from ..league.model import PlayerRow, breaks_limit, position_limits
+from ..league.model import PlayerRow, breaks_limit
 from .season import replacement_levels
 from .title_moves import MIN_GAIN, TOSS_UP_SE, TitleEngine, drop_choice, drop_limits, toss_up_text, toss_ups
 from .waivers import MIN_KEEP, _ros, roster_value

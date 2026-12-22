@@ -299,7 +299,8 @@ def _record(path, rows: list[dict]) -> None:
         if "model" not in old:
             old["model"] = None
         pairs = set(zip(new["player_id"], new["model"]))
-        same = old["logged_at"].astype(str).str[:10].eq(day) & [(a, b) in pairs for a, b in zip(old["player_id"], old["model"])]
+        same = old["logged_at"].astype(str).str[:10].eq(day) & pd.Series(
+            [(a, b) in pairs for a, b in zip(old["player_id"], old["model"])], index=old.index, dtype=bool)
         new = pd.concat([old[~same], new], ignore_index=True)
     new.to_parquet(path, index=False)
 

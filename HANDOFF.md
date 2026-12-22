@@ -1,5 +1,23 @@
 # HANDOFF: streamer
 
+## Keeping the code healthy
+
+The owner asked for this to be done regularly, for good. A weekly scheduled task follows this list; anyone may.
+
+1. `git fetch`, fast-forward to `origin/main`, and see who pushed what lately. Leave files another agent is
+   working on alone.
+2. Run the full suite, and `.venv/bin/python scripts/health_check.py` (unused code, stray or oversized files).
+3. Read the last week of workflow runs: failures, how long the refresh takes against the week before, and the
+   warnings in the latest log. A warning that is always there hides the next one: fix its cause or, when it is
+   expected, say so in the message.
+4. Check that each `results/` log still grows, that both leagues' `sync_status.json` are ok, and that this file's
+   open work is still true.
+5. Fix what is small and certain, each fix with a test. Report the rest in a few lines instead of starting it.
+
+Out of bounds without the owner's say: anything that changes a projection, a recommendation or the page; deleting
+logs, data, branches or DECISIONS entries; rewriting history; dependency upgrades; changes to workflow schedules or
+secrets. Section 2's rules hold. If nothing needs doing, change nothing and say so in one line.
+
 ## Running scorecard and news audit, 21 December 2026
 
 The [crowd scorecard](DECISIONS.md#running-crowd-scorecard-21-december-2026)

@@ -188,14 +188,6 @@ class LadderModel:
     def expected_tier_points(self, frame: pd.DataFrame) -> np.ndarray:
         return self.tier_probabilities(frame) @ self.tier_values
 
-    def sample_tier_points(
-        self, frame: pd.DataFrame, draws: int, rng: np.random.Generator
-    ) -> np.ndarray:
-        """``(draws, n_rows)`` simulated ladder points."""
-        mu = self.expected_value(frame)
-        return self.tier_values[self._bin(self.bands.sample(mu, draws, rng))]
-
-
 @dataclass
 class TierModel(LadderModel):
     """The points-allowed ladder, with the shorthand the D/ST model reads."""
@@ -213,6 +205,3 @@ class TierModel(LadderModel):
 
     def expected_points_allowed(self, frame: pd.DataFrame) -> np.ndarray:
         return self.expected_value(frame)
-
-    def shutout_probability(self, frame: pd.DataFrame) -> np.ndarray:
-        return self.tier_probabilities(frame)[:, 0]

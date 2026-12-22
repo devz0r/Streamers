@@ -144,3 +144,11 @@ def test_yahoo_waiver_list_reaches_fifth_page_and_separate_positions(monkeypatch
     rows = [_fa("100", "RB", 9), _fa("101", "TE", 6), _fa("unit", "DST", 5), _fa("kick", "K", 5)]
     yahoo_web.mark_waivers(str, "test", 15, rows)
     assert [p.on_waivers for p in rows] == [True, False, True, None]
+
+
+def test_a_week_with_no_transactions_yet_has_no_pickups():
+    """ESPN omits the list until the week's first transaction (week 16's first refreshes)."""
+    from types import SimpleNamespace
+
+    league = SimpleNamespace(espn_request=SimpleNamespace(league_get=lambda **k: {"id": 1, "seasonId": 2026}))
+    assert executed_adds(league, 16) == []

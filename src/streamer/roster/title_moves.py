@@ -609,10 +609,6 @@ class TitleEngine:
     def market_value(self, p: PlayerRow) -> float:
         return float(self.market.get(p.player_id, p.ros_value or 0.0))
 
-    def _phase(self, week: int) -> str:
-        reg = int(self.model.reg_weeks)
-        return "playoffs" if week > reg else "late" if week > reg - 3 else "early"
-
     def _liveness(self) -> dict[str, np.ndarray]:
         """Phase -> (teams, sims) multiplier on each rival's claim rate: a
         team that misses the playoffs in a season goes quiet late and all but
@@ -856,9 +852,6 @@ class TitleEngine:
 
     def worth_mean(self) -> dict[str, float]:
         return {pid: float(w.mean()) for pid, w in self.worth().items()}
-
-    def _title(self, roster_ids: list[str], **kw) -> float:
-        return float(self._won(roster_ids, **kw).mean())
 
     def _won(self, roster_ids: list[str], rivals: dict[str, np.ndarray] | None = None, **kw) -> np.ndarray:
         """Per simulated season: 1 if you win the title with this roster

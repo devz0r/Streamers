@@ -147,13 +147,6 @@ FACTOR_LABELS: dict[str, str] = {
 }
 
 
-def _safe_div(num, den, default=0.0):
-    num = pd.to_numeric(num, errors="coerce")
-    den = pd.to_numeric(den, errors="coerce")
-    out = np.where(den > 0, num / den.replace(0, np.nan), default)
-    return pd.Series(out, index=getattr(num, "index", None)).fillna(default)
-
-
 # ---------------------------------------------------------------------------
 # Shared team-level priors
 # ---------------------------------------------------------------------------

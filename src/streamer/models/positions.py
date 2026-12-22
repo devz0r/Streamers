@@ -92,10 +92,6 @@ class _AnchoredCore:
         adjust = np.asarray(self.estimator.predict(self.design.transform(frame)), dtype=float)
         return base + adjust
 
-    def anchor_only(self, frame: pd.DataFrame) -> np.ndarray:
-        return np.asarray(self.anchor_model.predict(self.anchor.transform(frame)), dtype=float)
-
-
 def _fit_core(
     train: pd.DataFrame,
     columns: list[str],
