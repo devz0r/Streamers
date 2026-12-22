@@ -338,9 +338,11 @@ def spoiler(out: dict[str, str]) -> None:
     out["waivers"] = banner + out.get("waivers", "")
 
 
-def _lineup_core(snapshot: LeagueSnapshot, report: MatchupReport, has_vegas: bool, key: str = "") -> str:
+def _lineup_core(snapshot: LeagueSnapshot, report: MatchupReport, has_vegas: bool, key: str = "",
+                 first=None) -> str:
     """P(win), head to head, the recommended lineup and why, for one
-    optimisation (against the opponent as set, or at their best)."""
+    optimisation (against the opponent as set, or at their best). ``first``:
+    see :func:`_editor`."""
     opt = report.optimisation
     cur = report.current_win_probability
     gain = "" if cur is None else f" (from {_pct(cur)} as set)"
@@ -403,7 +405,7 @@ def _lineup_core(snapshot: LeagueSnapshot, report: MatchupReport, has_vegas: boo
         "percentile), with teammates and opponents correlated as they are on the field.</p>")
     lineup.append(_compare_lineups(opt))
     if not getattr(report, "light", False):          # another team's lighter view: no lineup lab
-        lineup.append(_editor(snapshot, opt, key))
+        lineup.append(_editor(snapshot, opt, key, first=first))
     if opt.reasons:
         items = "".join(f"<li>{_e(r)}</li>" for r in opt.reasons)
         lineup.append(f'<p class="sub">Not simply the highest projections, because:</p><ul class="sub">{items}</ul>')
@@ -456,7 +458,7 @@ def _lineup_modes(snapshot: LeagueSnapshot, report: MatchupReport, has_vegas: bo
         '<button type="button" data-m="set" aria-pressed="true">As set</button>'
         '<button type="button" data-m="ideal" aria-pressed="false">Optimal</button></div></div>'
         f'<div class="lu-mode" data-m="set">{plain}</div>'
-        f'<div class="lu-mode" data-m="ideal" hidden>{note}{_lineup_core(snapshot, alt, has_vegas, "-ideal")}</div>'
+        f'<div class="lu-mode" data-m="ideal" hidden>{note}{_lineup_core(snapshot, alt, has_vegas, "-ideal", first=opt)}</div>'
         f"<script>{_MODE_JS}('{uid}');</script></div>"
     )
 
@@ -2154,22 +2156,17 @@ def _b64_bits(flags: np.ndarray) -> str:
     return base64.b64encode(np.packbits(np.asarray(flags, dtype=bool), bitorder="little").tobytes()).decode()
 
 
-def _editor(snapshot: LeagueSnapshot, opt, key: str = "") -> str:
-    """Try any lineup by hand and see P(win) and the projection move.
-
-    The page carries a slice of the same simulation that chose the lineup
-    (5,000 draws of your players and your opponent's total), so a lineup
-    scored here is scored exactly as the optimiser scored it, just with
-    fewer draws. Players whose game has kicked off cannot be moved.
-    """
+def _editor_data(snapshot: LeagueSnapshot, opt) -> dict | None:
+    """What :func:`_editor` carries: your players, their simulated scores, the
+    opponent's totals and the preset lineups."""
     from .lineup import _eligible, _in_time, _kick, win_shrink
 
-    if opt.samples is None or not opt.sample_ids or opt.opp_samples is None:
-        return ""
+    if opt is None or opt.samples is None or not opt.sample_ids or opt.opp_samples is None:
+        return None
     by_id = {p.player_id: p for p in snapshot.my_team.roster}
     players = [by_id[i] for i in opt.sample_ids if i in by_id]
     if len(players) != len(opt.sample_ids):
-        return ""
+        return None
     idx = {p.player_id: k for k, p in enumerate(players)}
     slots = [slot for slot, n in snapshot.starting_slots.items() for _ in range(n)]
 
@@ -2200,7 +2197,7 @@ def _editor(snapshot: LeagueSnapshot, opt, key: str = "") -> str:
             if any(per.values()):
                 cover[i] = per
                 sit_cols[i] = _b64_bits(col)
-    data = {
+    return {
         "slots": slots, "cover": cover, "sits": sit_cols,
         "players": [{
             "n": p.name, "pos": p.position, "tm": p.team or "", "p": round(p.week_value, 1),
@@ -2212,7 +2209,27 @@ def _editor(snapshot: LeagueSnapshot, opt, key: str = "") -> str:
         "m": len(players), "n": int(opt.samples.shape[0]), "k": win_shrink(),
         "s": _b64(np.asarray(opt.samples, dtype=float)), "o": _b64(np.asarray(opt.opp_samples, dtype=float)),
     }
+
+
+def _editor(snapshot: LeagueSnapshot, opt, key: str = "", first=None) -> str:
+    """Try any lineup by hand and see P(win) and the projection move.
+
+    The page carries a slice of the same simulation that chose the lineup
+    (5,000 draws of your players and your opponent's total), so a lineup
+    scored here is scored exactly as the optimiser scored it, just with
+    fewer draws. Players whose game has kicked off cannot be moved.
+
+    ``first``: the optimisation behind the editor already on the page with no
+    ``key``. What the two share (your players' draws, most of the size) is
+    left out here and read from that one.
+    """
+    data = _editor_data(snapshot, opt)
+    if data is None:
+        return ""
     uid = f"ed-{_e(snapshot.profile)}{key}"
+    before = _editor_data(snapshot, first) if first is not None and key else None
+    if before is not None:
+        data = {"like": f"ed-{snapshot.profile}", **{k: v for k, v in data.items() if v != before[k]}}
     # Inside a script element "</" would end it early.
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     return (
@@ -2233,10 +2250,16 @@ def _editor(snapshot: LeagueSnapshot, opt, key: str = "") -> str:
 _EDITOR_JS = r"""
 (function(){
 var root=document.getElementById('__UID__');if(!root)return;
-var D=JSON.parse(root.querySelector('.ed-data').textContent);
+// Set up when it is first opened: decoding the simulated weeks is most of what the page would do on load.
+if(root.open)start();else root.addEventListener('toggle',start,{once:true});
+function start(){
+function read(el){return JSON.parse(el.querySelector('.ed-data').textContent);}
+var D=read(root);
+if(D.like){var B=read(document.getElementById(D.like));Object.keys(B).forEach(function(k){if(!(k in D))D[k]=B[k];});}
 function dec(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Int16Array(u.buffer);}
 var S=dec(D.s),O=dec(D.o),m=D.m,n=D.n,body=root.querySelector('.ed-rows'),out=root.querySelector('.ed-out'),sel=[];
 var base=null;
+body.textContent='';                       // put back after viewing another team: drawn already
 D.slots.forEach(function(slot,k){
   var tr=document.createElement('tr'),td=document.createElement('td'),td2=document.createElement('td'),s=document.createElement('select');
   td.textContent=slot;
@@ -2275,6 +2298,7 @@ function load(k){var pr=D.presets[k]||[];sel.forEach(function(s,i){if(!s.disable
 root.querySelectorAll('button[data-p]').forEach(function(b){b.addEventListener('click',function(){load(b.getAttribute('data-p'));});});
 var bw=[],bs={};D.presets.win.forEach(function(v,k){if(v>=0){bw.push(v);bs[v]=D.slots[k];}});base=score(bw,bs);
 load('set');
+}
 })();
 """
 

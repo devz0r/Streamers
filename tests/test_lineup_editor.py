@@ -19,7 +19,7 @@ SHIM = r"""
 function el(){return {children:[],value:'',disabled:false,textContent:'',appendChild:function(c){this.children.push(c);},
   addEventListener:function(){},getAttribute:function(){return null;}};}
 var rows=el(),out=el(),data={textContent:PAYLOAD};
-var root={querySelector:function(q){return q==='.ed-data'?data:q==='.ed-rows'?rows:out;},querySelectorAll:function(){return [];}};
+var root={open:true,querySelector:function(q){return q==='.ed-data'?data:q==='.ed-rows'?rows:out;},querySelectorAll:function(){return [];}};
 global.document={getElementById:function(){return root;},createElement:function(){return el();}};
 global.atob=function(b){return Buffer.from(b,'base64').toString('binary');};
 """
@@ -51,3 +51,21 @@ def test_the_box_counts_the_bench_cover_for_a_questionable_starter(tmp_path):
     without = lineup.calibrated(float((np.round(opt.samples[:, i] * 10) > o_).mean()))
     assert opt.sample_sits[:, i].any() and expect > without + 0.05
     assert shown == pytest.approx(expect, abs=0.001)
+
+
+def test_the_second_box_reads_what_it_shares_from_the_first():
+    def row(i, slot, points=10.0):
+        return PlayerRow(player_id=i, name=i, position="WR", slot=slot, projection=points, projection_sd=5.0,
+                         outcome_sd=5.0)
+
+    mine = [row("a", "WR"), row("b", "BN")]
+    opts = [lineup.optimise(mine, {"WR": 1}, [row(*o)], n_sims=3000) for o in (("x", "WR"), ("y", "WR", 14.0))]
+    snap = SimpleNamespace(my_team=SimpleNamespace(roster=mine), starting_slots={"WR": 1}, profile="espn")
+
+    def data(html):
+        return json.loads(re.search(r'class="ed-data">(.*?)</script>', html, re.S).group(1))
+
+    first = data(_editor(snap, opts[0]))
+    alone, shared = data(_editor(snap, opts[1], "-ideal")), data(_editor(snap, opts[1], "-ideal", first=opts[0]))
+    assert shared.pop("like") == "ed-espn" and "s" not in shared and "o" in shared
+    assert {**first, **shared} == alone

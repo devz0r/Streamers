@@ -24,7 +24,14 @@ against the plain version):
 
 `golden_page.py refs` on the same data and clock: 193 files byte-identical,
 196 s to 117 (offline, so without the betting saving). The season simulation
-was left alone: it is already array maths.
+was left alone: it is already array maths. Live, ranking and publishing took
+108 s against 206 in the refresh before it (betting 7 s against 30).
+
+The page was 1,018 KB to download, 789 now. "Try a lineup" carried your
+players' simulated scores twice, once per opponent lineup; the second box
+now reads them from the first, and both start when opened. All 24 presets
+(both leagues, and the other full team view) read the same in a browser. Coming back
+from another team no longer doubles an opened box's rows.
 
 ## Running crowd scorecard, 21 December 2026
 
