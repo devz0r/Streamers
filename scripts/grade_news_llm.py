@@ -4,10 +4,12 @@
 
 Reads ``results/<profile>/news_llm_log.parquet`` (``data.news_llm``), and this
 season's snap counts, weekly rosters and injury reports from nflverse. Only
-readings made before the player's own kickoff count, only for games that are
-final, and "played" means an offensive snap: a player with no snap and no
-documented absence is left out, not called absent. This week: every model on
-the same players at the same moment, beside the platform's tag. Return times:
+readings made and answered before the player's own kickoff count, only for
+games that are final, and "played" means an offensive snap: a player with no
+snap and no documented absence is left out, not called absent. This week: what
+every model was saying at kickoff, only where all read the same words (weeks
+logged before fingerprints: the last run all were in), beside the platform's
+tag. Tokens are counted once per question actually asked. Return times:
 the first pregame reading, week ranges apart from season-over calls. The two
 leagues share most players, so they are not independent samples. Counts only.
 DECISIONS.md, "News reader grading corrected (week 15)".
@@ -51,6 +53,7 @@ def main(argv: list[str]) -> int:
     last = max(w for _t, w in out.finished)
     played = {k: True for k in out.on_field}
 
+    spent = []
     for profile in argv or ["espn", "yahoo"]:
         cfg = base.for_profile(profile)
         path = cfg.results_dir / news_llm.LOG
@@ -59,6 +62,9 @@ def main(argv: list[str]) -> int:
             continue
         df = pd.read_parquet(path)
         df = df[df["season"] == season].copy()
+        if "answered_at" in df:
+            spent.append(df.dropna(subset=["answered_at"])[["model", "input_digest", "answered_at", "tokens_in",
+                                                            "tokens_out"]])
         sl = cfg.results_dir / "skill_log.parquet"
         if sl.exists():
             ids = pd.read_parquet(sl, columns=["player_id", "nfl_id"]).dropna()
@@ -74,6 +80,9 @@ def main(argv: list[str]) -> int:
             print(f"  plays in week {w}, {n} players ({g['ambiguous']} without snaps or a documented absence left "
                   f"out): injury tag right {g['tag']} ({g['tag'] / n:.0%}); "
                   + "; ".join(f"{m} {k} ({k / n:.0%})" for m, k in g["right"].items()))
+            if "different_input" in g:
+                print(f"    not compared: {g['different_input']} players whose readers had not all read the same "
+                      f"words, {g['stand_in']} answered by a stand-in model")
             for (a, b), (i, j) in g["pairs"].items():
                 print(f"    only {a} right {i}, only {b} right {j} (chance of so uneven a split: {chance(i, j):.0%})")
         for src, s in news_llm.grade(before, played, last).items():
@@ -88,6 +97,11 @@ def main(argv: list[str]) -> int:
                          for n, wk in zip(first["nfl_id"], first["week"])]
                 print(f"  signed veterans, {m}: {len(first)} players, {sum(later)} played by week {last}; roles "
                       f"{first['team_role'].value_counts().to_dict()}, reasons {first['why_available'].value_counts().to_dict()}")
+    if spent:
+        calls = pd.concat(spent).drop_duplicates(["model", "input_digest", "answered_at"])
+        for m, c in calls.groupby("model"):
+            print(f"asked {m} {len(c)} times since answers were timed: {c['tokens_in'].sum():,.0f} tokens in, "
+                  f"{c['tokens_out'].sum():,.0f} out")
     return 0
 
 

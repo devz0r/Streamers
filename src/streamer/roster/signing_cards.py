@@ -47,7 +47,9 @@ def evidence(p, snap, reads, seen, now):
                     & reads.signing.eq(True) & (reads.name == p.name)]
     phrases = []
     for row in matches.itertuples():
-        stamp = pd.to_datetime(row.logged_at, utc=True, errors="coerce")
+        # The latest run that found this reading standing (older logs have only the first time).
+        confirmed = getattr(row, "last_seen_at", None)
+        stamp = pd.to_datetime(confirmed if isinstance(confirmed, str) else row.logged_at, utc=True, errors="coerce")
         text = str(row.role_evidence).lower()
         if not seen <= stamp <= now or p.signing_team not in teams_named(str(row.role_evidence)):
             continue
@@ -108,8 +110,9 @@ def annotate(snap, cfg, history, now=None):
             table = pd.read_csv(path, usecols=["season", "week", "team", "gsis_id", "landed_as", "complete", "ppg"])
         path = cfg.results_dir / "news_llm_log.parquet"
         if path.exists():
-            reads = pd.read_parquet(path, columns=["season", "player_id", "name", "signing", "logged_at",
-                                                   "why_available", "team_role", "role_evidence"])
+            reads = pd.read_parquet(path)
+            reads = reads[[c for c in ("season", "player_id", "name", "signing", "logged_at", "last_seen_at",
+                                       "why_available", "team_role", "role_evidence") if c in reads]]
     except Exception as exc:  # older logs lack the role fields
         log.debug("signing context unavailable: %s", type(exc).__name__)
     for p in players:

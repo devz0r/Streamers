@@ -271,3 +271,67 @@ def test_an_answer_that_never_matched_the_schema_is_skipped(tmp_cfg, monkeypatch
     fake.beta.messages.parse = lambda **kw: SimpleNamespace(stop_reason="schema_enforcement_failed", parsed_output=None)
     lines = news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
     assert "0 players" in lines[-1] and not (tmp_cfg.results_dir / news_llm.LOG).exists()
+
+
+def _clock(monkeypatch, *times):
+    at = iter(times)
+    monkeypatch.setattr(news_llm, "_now", lambda: next(at))
+
+
+def test_every_reading_is_kept_with_when_it_was_answered_and_what_it_read(tmp_cfg, monkeypatch):
+    story = {"text": "Maye fractured his ankle."}
+    monkeypatch.setattr(news, "player_items", lambda *a, **k: [{**_items()[0], "story": story["text"],
+                                                                "lastModified": story["text"]}])
+    tmp_cfg.raw.setdefault("roster", {})["news_llm"] = {"models": ["claude-opus-5-5"]}
+    fake = _Fake(_reading())
+    fake.beta.messages.parse = lambda **kw: SimpleNamespace(
+        stop_reason="end_turn", parsed_output=fake.reading, model="claude-opus-5-5-20261001",
+        usage=SimpleNamespace(input_tokens=900, output_tokens=60))
+    answered = [NOW.replace(minute=1), NOW.replace(hour=20, minute=1)]
+    _clock(monkeypatch, *answered)
+
+    def run(hour):
+        news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW.replace(hour=hour), client=fake)
+        return pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG)
+
+    first = run(15)
+    assert first["answered_at"].iloc[0] == answered[0].isoformat() and not first["cached"].iloc[0]
+    assert (first["tokens_in"].iloc[0], first["tokens_out"].iloc[0]) == (900, 60)
+    again = run(17)                                   # nothing changed: no new row, only confirmed later
+    assert len(again) == 1 and again["logged_at"].iloc[0] == first["logged_at"].iloc[0]
+    assert again["last_seen_at"].iloc[0] == NOW.replace(hour=17).isoformat()
+    story["text"] = "Maye returned to practice."
+    fake.reading = _reading(plays_this_week="likely")
+    later = run(20)                                   # the same day: the earlier reading stays
+    assert list(later["llm_plays"]) == ["no", "likely"] and later["input_digest"].nunique() == 2
+    assert list(later["answered_at"]) == [a.isoformat() for a in answered]
+
+
+def test_an_answer_that_came_back_after_kickoff_is_not_graded():
+    kick = datetime(2026, 12, 6, 18, tzinfo=UTC)
+    log = pd.DataFrame([dict(nfl_id="a", week=13, team="NE", model=m, llm_plays="yes",
+                             logged_at="2026-12-06T17:59:00+00:00", answered_at=back)
+                        for m, back in (("in", "2026-12-06T17:59:30+00:00"), ("late", "2026-12-06T18:00:40+00:00"),
+                                        ("old", None))])
+    got = news_llm.pregame(log, {("NE", 13): kick}, _outcomes().finished)
+    assert list(got["model"]) == ["in", "old"]
+
+
+def test_marked_weeks_compare_what_each_model_said_at_kickoff_about_the_same_words():
+    kick = datetime(2026, 12, 6, 18, tzinfo=UTC)
+
+    def row(player, model, hour, plays, words, served=None, seen="15"):
+        return dict(nfl_id=player, week=13, team="NE", model=model, llm_plays=plays, status="", input_digest=words,
+                    served_model=served, logged_at=f"2026-12-06T{hour}:00:00+00:00",
+                    last_seen_at=f"2026-12-06T{seen}:00:00+00:00")
+
+    rows = [row("a", "m1", "08", "no", "x"), row("a", "m1", "12", "yes", "y"), row("a", "m2", "10", "yes", "y"),
+            row("c", "m1", "12", "yes", "z"), row("c", "m2", "10", "no", "older"),   # m2 never read the newer story
+            row("e", "m1", "10", "no", "w"), row("e", "m2", "10", "no", "w", served="another-model")]
+    o = _outcomes()
+    got = news_llm.grade_week(news_llm.pregame(pd.DataFrame(rows), {("NE", 13): kick}, o.finished), o, 13)
+    assert got["players"] == 1 and got["right"] == {"m1": 1, "m2": 1}     # "a" played; m1's later "yes" counts
+    assert got["different_input"] == 1 and got["stand_in"] == 1
+    gone = row("a", "old", "08", "yes", "y", seen="08") | {"last_seen_at": "2026-12-03T08:00:00+00:00"}
+    again = news_llm.grade_week(news_llm.pregame(pd.DataFrame([*rows, gone]), {("NE", 13): kick}, o.finished), o, 13)
+    assert set(again["right"]) == {"m1", "m2"}           # a model swapped out midweek does not block the grade

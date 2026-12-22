@@ -1,7 +1,9 @@
 """Paired pregame diagnostic for the archived weekly participation calls.
 
-Only the latest shared read per player survives. A timestamp identifies a
-shared run, not necessarily identical text or a fresh response. No API calls.
+For weeks logged before answers were timed and fingerprinted (through week
+15, and the start of 16): only the latest shared read per player survives, and
+a timestamp identifies a shared run, not necessarily identical text or a fresh
+response. Later weeks: ``grade_news_llm.py``. No API calls.
 """
 
 import argparse

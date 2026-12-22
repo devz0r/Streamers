@@ -23,6 +23,12 @@ Out of bounds without the owner's say: anything that changes a projection, a rec
 logs, data, branches or DECISIONS entries; rewriting history; dependency upgrades; changes to workflow schedules or
 secrets. Section 2's rules hold. If nothing needs doing, change nothing and say so in one line.
 
+## News readings, 22 December 2026
+
+[Every reading is now kept](DECISIONS.md#keeping-every-news-reading-22-december-2026).
+Grade week 16 on with `scripts/grade_news_llm.py` (runner-script `grade_news_llm`)
+once snap counts are in; `audit_news_readings.py` is for weeks up to the change.
+
 ## Running scorecard and news audit, 21 December 2026
 
 The [crowd scorecard](DECISIONS.md#running-crowd-scorecard-21-december-2026)

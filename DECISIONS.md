@@ -3,6 +3,29 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Keeping every news reading, 22 December 2026
+
+The grading could not tell what each reader had said before a kickoff: a
+later run the same day replaced a player's row, the time kept was when the
+run began, and nothing showed whether two readers had read the same story.
+
+The log now keeps every distinct reading (an unchanged one only moves
+`last_seen_at`) with when the answer came back, a fingerprint of the words
+given (news, schedule and question; not today's date), whether it came from
+the cache, which model served it and its tokens. The signing cards read
+`last_seen_at`, as they read the latest run's time before.
+
+Grading counts only answers back before kickoff. For weeks with fingerprints
+it compares what each reader was saying at kickoff, only where all read the
+same words and none was answered by a stand-in model, and leaves out a reader
+not confirmed for a day or more. Weeks 13 and 15 have no fingerprints and
+grade exactly as before. Confidence calibration was not added: the readers
+give none. No change to any projection, lineup or the page.
+
+Answers cached before this change carry no answer time. Their fingerprint is
+taken from the news items their cache key names, so week 16 can be compared
+without asking again.
+
 ## Faster refreshes, same numbers, 22 December 2026
 
 A refresh ranked and published in 309 s. A sampler on the offline build and
