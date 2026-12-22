@@ -33,10 +33,12 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
 from scipy import stats
+from scipy.special import pdtrc
 
 from ..config import Config, get_config
 
@@ -199,12 +201,22 @@ def mean_from_poisson_line(line: float, p_over: float) -> float:
     at least ``floor(line) + 1`` events (a whole-number line pushes on the number). Solved by bisection: the survival function
     rises monotonically in the rate, so there is exactly one answer.
     """
-    k = int(np.floor(line)) + 1       # smallest count that beats the line (3 for a whole-number 2)
-    p_over = float(np.clip(p_over, 1e-6, 1 - 1e-6))
+    # The smallest count that beats the line is floor(line) + 1 (3 for a whole-number 2).
+    return _poisson_rate(int(np.floor(line)), min(max(float(p_over), 1e-6), 1 - 1e-6))
+
+
+@lru_cache(maxsize=65536)
+def _poisson_rate(count: int, p_over: float) -> float:
+    """The rate whose P(X > count) is ``p_over``. ``pdtrc`` is the function
+    ``scipy.stats.poisson.sf`` calls, without its argument handling (60 times
+    the cost of the sum itself); grading the betting board asks this for
+    every posted line of the season."""
     lo, hi = 1e-6, 25.0
     for _ in range(80):
         mid = (lo + hi) / 2.0
-        if stats.poisson.sf(k - 1, mid) < p_over:
+        if mid == lo or mid == hi:              # neighbouring floats: halving changes nothing more
+            break
+        if pdtrc(count, mid) < p_over:
             lo = mid
         else:
             hi = mid

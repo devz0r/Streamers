@@ -8,6 +8,7 @@ through :func:`normalize_team` first.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 #: Historic / feed-specific aliases mapped to the modern nflverse abbreviation.
@@ -100,8 +101,14 @@ def _match_by_name(text: str) -> str | None:
 
 
 def normalize_team_series(series: pd.Series) -> pd.Series:
-    """Vectorised :func:`normalize_team` over a pandas Series."""
-    return series.map(normalize_team)
+    """:func:`normalize_team` over a pandas Series, worked out once per
+    distinct name: play-by-play repeats 32 of them half a million times."""
+    if series.empty or series.dtype != object:
+        return series.map(normalize_team)
+    codes, names = pd.factorize(series, use_na_sentinel=False)
+    known = np.empty(len(names), dtype=object)
+    known[:] = [normalize_team(n) for n in names]
+    return pd.Series(known[codes], index=series.index, name=series.name)
 
 
 def require_team(value: object) -> str:

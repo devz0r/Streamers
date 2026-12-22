@@ -18,7 +18,7 @@ import pandas as pd
 
 from ..config import Config, get_config
 from ..teams import normalize_team_series
-from .cache import cached_frame
+from .cache import cached_frame, is_stale, refresh_requested
 
 log = logging.getLogger(__name__)
 
@@ -115,12 +115,46 @@ def load_pbp(seasons: list[int], cfg: Config | None = None, refresh: bool = Fals
     """Play-by-play for ``seasons``, one cached parquet per season.
 
     Seasons with no published data yet (e.g. the upcoming season before Week 1)
-    are skipped with a warning rather than raising.
+    are skipped with a warning rather than raising. Both leagues' rankings and
+    pages want the same seasons, so the last few reads are kept while their
+    files stand (each caller gets its own copy).
     """
     cfg = cfg or get_config()
+    wanted = sorted(set(int(s) for s in seasons))
+    held = None if refresh or refresh_requested() else _on_disk(wanted, cfg)
+    if held is not None and held in _PBP:
+        return _PBP[held].copy()
+    out = _read_pbp(wanted, cfg, refresh)
+    held = _on_disk(wanted, cfg)             # after the read: it may have fetched a newer file
+    if held is not None:
+        while len(_PBP) >= PBP_KEPT:
+            _PBP.pop(next(iter(_PBP)))
+        _PBP[held] = out.copy()
+    return out
+
+
+#: Reads of :func:`load_pbp` kept in memory (all seasons are about 300 MB).
+PBP_KEPT = 3
+_PBP: dict[tuple, pd.DataFrame] = {}
+
+
+def _on_disk(seasons: list[int], cfg: Config) -> tuple | None:
+    """Which files a read of ``seasons`` would use, as a key; None when one
+    is missing or due to be fetched again."""
+    key = []
+    for season in seasons:
+        path = cfg.raw_dir / f"pbp_{season}.parquet"
+        if not path.exists() or is_stale(path, live_max_age(season, cfg)):
+            return None
+        stat = path.stat()
+        key.append((str(path), stat.st_mtime_ns, stat.st_size))
+    return tuple(key)
+
+
+def _read_pbp(seasons: list[int], cfg: Config, refresh: bool) -> pd.DataFrame:
     frames: list[pd.DataFrame] = []
     newest = latest_available_season(cfg)
-    for season in sorted(set(int(s) for s in seasons)):
+    for season in seasons:
         path = cfg.raw_dir / f"pbp_{season}.parquet"
         if season > newest and not path.exists():
             log.info("season %s has no published play-by-play yet; skipping", season)

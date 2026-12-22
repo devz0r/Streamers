@@ -50,7 +50,9 @@ def features(h: pd.DataFrame, games: pd.DataFrame) -> pd.DataFrame:
     g = h.groupby("player_id", sort=False)
 
     def trail(col, n):
-        return g[col].transform(lambda s: s.shift(1).rolling(n, min_periods=MIN_GAMES).mean())
+        # One pass over everyone, not one call a player (2,300 of them).
+        before = g[col].shift(1).groupby(h["player_id"], sort=False)
+        return before.rolling(n, min_periods=MIN_GAMES).mean().to_numpy()
 
     h["xfp4"] = trail("total_fantasy_points_exp", 4)
     h["xfp8"] = trail("total_fantasy_points_exp", 8)

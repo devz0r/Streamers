@@ -37,7 +37,7 @@ def latest_rates(rates, calendar, now):
     clocks = calendar[GAME + ["kickoff", "finished"]].rename(columns={"kickoff": "current"})
     d = rates.dropna(subset=PLAYER).merge(clocks, on=GAME, validate="m:1")
     for col in ["synced_at", "kickoff", "current"]:
-        d[col] = pd.to_datetime(d[col].map(deadlines.utc), utc=True)
+        d[col] = deadlines.instants(d[col])
     d = d[(d.synced_at <= now) & (d.synced_at < d.kickoff) & (d.synced_at < d.current)].copy()
     key = ["platform", *WEEK, "player_id"]
     if d.duplicated(key + ["synced_at"]).any():
@@ -67,7 +67,7 @@ def skill_rows(cfg, rates, calendar, now, consensus):
         from streamer.data.fantasypros import log_path
 
         aux = deadlines.auxiliary(pd.read_parquet(log_path(cfg)), cfg)
-        aux = aux[aux.nfl_id.notna() & (aux.logged_at.map(deadlines.utc) <= now)]
+        aux = aux[aux.nfl_id.notna() & (deadlines.instants(aux.logged_at) <= now)]
         d = d.merge(
             aux[WEEK + ["nfl_id", *SOURCES[-2:]]], on=WEEK + ["nfl_id"], how="left", validate="m:1"
         )

@@ -1,6 +1,8 @@
 """Public regular-season deadlines for forecast storage and grading."""
 from __future__ import annotations
 
+from functools import lru_cache
+
 import pandas as pd
 
 from ..teams import normalize_team
@@ -16,6 +18,14 @@ def utc(value):
         return pd.NaT
 
 
+def instants(values):
+    """:func:`utc` over a Series, worked out once per distinct value: a log
+    stamps every row of a refresh with the same instant."""
+    codes, known = pd.factorize(values, use_na_sentinel=False)
+    found = pd.to_datetime(pd.Series([utc(v) for v in known], dtype=object), utc=True)
+    return pd.Series(found.array.take(codes), index=values.index, name=values.name)
+
+
 def calendar(cfg, season):
     """Return unique team-week games and complete weekly deadlines.
 
@@ -25,6 +35,15 @@ def calendar(cfg, season):
     path = cfg.raw_dir / "schedules.parquet"
     if not path.exists():
         return {}, {}
+    seen = path.stat()
+    games, weeks = _calendar(path, seen.st_mtime_ns, seen.st_size, int(season))
+    return dict(games), dict(weeks)
+
+
+@lru_cache(maxsize=8)
+def _calendar(path, _changed, _size, season):
+    """:func:`calendar` read once per copy of the file: a refresh asks for it
+    some forty times."""
     try:
         schedule = pd.read_parquet(path)
     except (OSError, ValueError):
@@ -59,11 +78,11 @@ def latest(frame, cut, key, now=None):
     """Filter before deduplication. Legacy rows have only the current schedule."""
     if frame.empty or "logged_at" not in frame:
         return frame.iloc[:0]
-    stamp = pd.to_datetime(frame.logged_at.map(utc), utc=True)
-    cuts = pd.to_datetime(pd.Series(cut, index=frame.index).map(utc), utc=True)
+    stamp = instants(frame.logged_at)
+    cuts = instants(pd.Series(cut, index=frame.index))
     valid = stamp.notna() & (stamp < cuts)
     if "deadline" in frame:
-        saved = pd.to_datetime(frame.deadline.map(utc), utc=True)
+        saved = instants(frame.deadline)
         valid &= frame.deadline.isna() | (stamp < saved)
     if now is not None:
         valid &= stamp <= utc(now)
@@ -119,11 +138,11 @@ def eligible(frame, cfg, key, now=None):
             cuts.append(game[0])
     view = latest(frame, cuts, key, now)
     if "ros_value" in view and "ros_logged_at" in view:
-        ros = pd.to_datetime(view.ros_logged_at.map(utc), utc=True)
+        ros = instants(view.ros_logged_at)
         cut = pd.Series(pd.to_datetime(cuts, utc=True), index=frame.index).loc[view.index]
         valid = ros.lt(cut)
         if "deadline" in view:
-            valid &= view.deadline.isna() | ros.lt(pd.to_datetime(view.deadline.map(utc), utc=True))
+            valid &= view.deadline.isna() | ros.lt(instants(view.deadline))
         view = view.copy()
         view.loc[~valid, "ros_value"] = float("nan")
     return view

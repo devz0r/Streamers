@@ -107,19 +107,26 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
             base_tot = lu._totals([opt.best_win.starters], confirm, index)[0]
         base_ind = (base_tot > opp_conf) + 0.5 * (base_tot == opp_conf)
         week = (index, select, confirm, opp_sel, opp_conf, base_ind)
+    # Shared by every pair: each player's bit, and what each lineup won on
+    # the select draws and (the ones picked) on the confirm draws.
+    bits: dict[str, int] = {}
+    chosen_by: dict[int, float] = {}
+    confirmed: dict[int, float] = {}
 
     def win_change(add: PlayerRow, drop: PlayerRow | None) -> float | None:
         if week is None:
             return None
         index, select, confirm, opp_sel, opp_conf, base_ind = week
         team = [p for p in roster if drop is None or p.player_id != drop.player_id] + [add]
-        lineups = lu._with_locks(team, snap.starting_slots)
+        lineups = lu._with_locks(team, snap.starting_slots, of=bits)
         if not lineups:
             return None
-        best = lineups[int(np.argmax(lu._win_rates(lineups, select, index, opp_sel)))]
-        tot = lu._totals([best], confirm, index)[0]
-        ind = (tot > opp_conf) + 0.5 * (tot == opp_conf)
-        return float(ind.mean() - base_ind.mean())
+        best = lu.best_known(lineups, select, index, opp_sel, chosen_by)
+        key = lineups.keys[best]
+        if key not in confirmed:
+            tot = lu._totals([lineups[best]], confirm, index)[0]
+            confirmed[key] = ((tot > opp_conf) + 0.5 * (tot == opp_conf)).mean()
+        return float(confirmed[key] - base_ind.mean())
 
     def row(p: PlayerRow) -> dict:
         return {"id": p.player_id, "name": p.name, "pos": p.position, "team": p.team or "",

@@ -3,6 +3,29 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Faster refreshes, same numbers, 22 December 2026
+
+A refresh ranked and published in 309 s. A sampler on the offline build and
+the live log said where it went, and each part below was replaced by one
+that gives exactly the same answer (`tests/test_speedups.py` holds each
+against the plain version):
+
+- Grading the betting board solved one equation per posted line through
+  `scipy.stats.poisson.sf`, 1.09 million calls. It now calls the function
+  underneath (`pdtrc`) and remembers repeats: 64 s to under 10.
+- The add/drop table simulated every lineup of every add and drop pairing.
+  Neighbouring pairings share nearly all their lineups, so each distinct one
+  is scored once, and lineups are held as numbers until one is shown
+  (`lineup.Lineups`, `lineup.best_known`): 51 s to 17.
+- Play-by-play, the schedule and the team-week table are read or built once
+  for both leagues (`nflverse.load_pbp`, `deadlines.calendar`). Team names
+  and timestamps are worked out once per distinct value, and trailing form
+  in one pass instead of one call a player.
+
+`golden_page.py refs` on the same data and clock: 193 files byte-identical,
+196 s to 117 (offline, so without the betting saving). The season simulation
+was left alone: it is already array maths.
+
 ## Running crowd scorecard, 21 December 2026
 
 The primary team view now regrades the current season during publication

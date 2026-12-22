@@ -156,15 +156,17 @@ def team_priors(
     cfg: Config | None = None,
     future_games: pd.DataFrame | None = None,
     position: str = "DST",
+    team_week: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Leak-free offensive and defensive priors for every team-game.
 
     ``position`` selects the shrinkage strength; see
-    :meth:`streamer.config.Config.team_prior_games`.
+    :meth:`streamer.config.Config.team_prior_games`. ``team_week`` is
+    :func:`build_team_week` of the same inputs, where the caller has it.
     """
     cfg = cfg or get_config()
     k = cfg.team_prior_games(position)
-    tw = build_team_week(pbp, games, future_games)
+    tw = build_team_week(pbp, games, future_games) if team_week is None else team_week
     if tw.empty:
         return tw
     tw = tw.sort_values(["season", "week", "game_id", "team"]).reset_index(drop=True)
@@ -214,6 +216,7 @@ def kicker_priors(
     pbp: pd.DataFrame,
     cfg: Config | None = None,
     future_kickers: pd.DataFrame | None = None,
+    team_week: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Per kicker-game accuracy priors, shrunk to league mean by attempts.
 
@@ -273,10 +276,11 @@ def build_kicker_features(
     cfg: Config | None = None,
     future_games: pd.DataFrame | None = None,
     future_kickers: pd.DataFrame | None = None,
+    team_week: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """One row per kicker-game with :data:`KICKER_FEATURES` and the target."""
     cfg = cfg or get_config()
-    priors = team_priors(pbp, games, cfg, future_games, position="K")
+    priors = team_priors(pbp, games, cfg, future_games, position="K", team_week=team_week)
     kick = kicker_priors(pbp, cfg, future_kickers)
     if priors.empty or kick.empty:
         return pd.DataFrame(columns=["season", "week", "game_id", "team", *KICKER_FEATURES])
@@ -331,10 +335,11 @@ def build_dst_features(
     games: pd.DataFrame,
     cfg: Config | None = None,
     future_games: pd.DataFrame | None = None,
+    team_week: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """One row per defense-game with :data:`DST_FEATURES` and the targets."""
     cfg = cfg or get_config()
-    priors = team_priors(pbp, games, cfg, future_games, position="DST")
+    priors = team_priors(pbp, games, cfg, future_games, position="DST", team_week=team_week)
     if priors.empty:
         return pd.DataFrame(columns=["season", "week", "game_id", "team", *DST_FEATURES])
 

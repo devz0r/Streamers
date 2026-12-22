@@ -34,6 +34,7 @@ the simulation can actually resolve.
 from __future__ import annotations
 
 import itertools
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -363,6 +364,13 @@ def _reach(c: PlayerRow, slot: str, x: PlayerRow, lineup: dict[str, list[PlayerR
     return None
 
 
+def _may_sit(x: PlayerRow) -> bool:
+    """A starter who might still be ruled out: tagged with a chance to play,
+    his kickoff known and not begun."""
+    q = float(x.play_probability if x.play_probability is not None else 1.0)
+    return not (x.locked or q >= 1.0 or q <= 0.0) and _kick(x) is not None
+
+
 def swap_plan(lineup: dict[str, list[PlayerRow]], roster: list[PlayerRow],
               wire: Wire | None = None) -> list[tuple[PlayerRow, PlayerRow, str]]:
     """(questionable starter, who replaces him, how) for each starter who may
@@ -371,6 +379,8 @@ def swap_plan(lineup: dict[str, list[PlayerRow]], roster: list[PlayerRow],
     kicked off by then -- or, where the roster has room then, a free agent
     like that. The better of the two by this week's projection; one
     replacement per starter, each used once."""
+    if not any(_may_sit(x) for ps in lineup.values() for x in ps):
+        return []
     started = {p.player_id for ps in lineup.values() for p in ps}
     bench = sorted((p for p in roster if p.player_id not in started and not p.locked and not p.in_ir_slot),
                    key=lambda p: -p.week_value)
@@ -383,10 +393,9 @@ def swap_plan(lineup: dict[str, list[PlayerRow]], roster: list[PlayerRow],
     out = []
     for slot, ps in lineup.items():
         for x in ps:
-            q = float(x.play_probability if x.play_probability is not None else 1.0)
-            kx = _kick(x)
-            if x.locked or q >= 1.0 or q <= 0.0 or kx is None:
+            if not _may_sit(x):
                 continue
+            kx = _kick(x)
             ok = lambda c, kx=kx, slot=slot, x=x: (c.player_id not in used and _in_time(c, kx)  # noqa: E731
                                                    and _reach(c, slot, x, lineup, kx) is not None)
             b = next((c for c in bench if ok(c)), None)
@@ -448,39 +457,92 @@ def enumerate_lineups(
     Two lineups that start the same set of players in different slot
     arrangements score identically, so they are collapsed to one.
     """
+    ordered, ranked, picks, _keys = _picks(roster, slots, prune_extra)
+    return [{slot: [ranked[j] for j in combo] for slot, combo in zip(ordered, pick)} for pick in picks]
+
+
+def _picks(roster: list[PlayerRow], slots: dict[str, int], prune_extra: int = PRUNE_EXTRA,
+           of: dict[str, int] | None = None
+           ) -> tuple[list[str], list[PlayerRow], list[tuple[tuple[int, ...], ...]], list[int]]:
+    """:func:`enumerate_lineups` as numbers: the slots in the order they are
+    filled, the players best first, per lineup each slot's players as
+    positions in that list, and per lineup who starts as one number (a bit a
+    player, handed out in ``of``: pass the same one to compare rosters)."""
     ordered = sorted(
         slots.items(),
         key=lambda kv: (len(SLOT_ELIGIBILITY.get(kv[0], (kv[0],))), kv[0]),
     )
     ranked = sorted(roster, key=lambda p: -p.week_value)
+    of = {} if of is None else of
+    bits = [of.setdefault(p.player_id, 1 << len(of)) for p in ranked]
+    can = [[j for j, p in enumerate(ranked) if _eligible(p, slot)] for slot, _n in ordered]
 
-    results: list[dict[str, list[PlayerRow]]] = []
-    seen: set[frozenset[str]] = set()
+    results: list[tuple[tuple[int, ...], ...]] = []
+    keys: list[int] = []
+    seen: set[int] = set()
 
-    def recurse(i: int, used: set[str], chosen: dict[str, list[PlayerRow]]) -> None:
+    def recurse(i: int, used: int, chosen: tuple[tuple[int, ...], ...]) -> None:
         if i == len(ordered):
-            key = frozenset(used)
-            if key not in seen:
-                seen.add(key)
-                results.append({k: list(v) for k, v in chosen.items()})
+            if used not in seen:
+                seen.add(used)
+                results.append(chosen)
+                keys.append(used)
             return
-        slot, count = ordered[i]
-        pool = [p for p in ranked if p.player_id not in used and _eligible(p, slot)]
-        pool = pool[: count + prune_extra]
-        if len(pool) < count:
-            # Cannot fill the slot; start what we can (an empty slot scores 0).
-            for combo in itertools.combinations(pool, len(pool)):
-                chosen[slot] = list(combo)
-                recurse(i + 1, used | {p.player_id for p in combo}, chosen)
-            chosen.pop(slot, None)
-            return
-        for combo in itertools.combinations(pool, count):
-            chosen[slot] = list(combo)
-            recurse(i + 1, used | {p.player_id for p in combo}, chosen)
-        chosen.pop(slot, None)
+        count = ordered[i][1]
+        pool = [j for j in can[i] if not bits[j] & used][: count + prune_extra]
+        # A slot that cannot be filled starts who it can (an empty one scores 0).
+        for combo in itertools.combinations(pool, min(count, len(pool))):
+            now = used
+            for j in combo:
+                now |= bits[j]
+            recurse(i + 1, now, (*chosen, combo))
 
-    recurse(0, set(), {})
-    return results
+    recurse(0, 0, ())
+    return [slot for slot, _n in ordered], ranked, results, keys
+
+
+class Lineups(Sequence):
+    """Many lineups of one roster: locked starters plus each of
+    :func:`_picks`. A lineup is written out (slot -> players) only when
+    somebody asks for it; scoring hundreds of them to keep one needs only
+    :meth:`indicator`."""
+
+    def __init__(self, slots, fixed, ordered, ranked, picks, keys):
+        self.slots, self.fixed, self.ordered, self.ranked = list(slots), fixed, ordered, ranked
+        self.picks, self.keys = picks, keys
+        self._made: dict[int, dict[str, list[PlayerRow]]] = {}
+
+    def __len__(self) -> int:
+        return len(self.picks)
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return Lineups(self.slots, self.fixed, self.ordered, self.ranked, self.picks[i], self.keys[i])
+        i = range(len(self.picks))[i]
+        if i not in self._made:
+            mine = dict(zip(self.ordered, self.picks[i]))
+            self._made[i] = {s: list(self.fixed.get(s, [])) + [self.ranked[j] for j in mine.get(s, ())]
+                             for s in self.slots}
+        return self._made[i]
+
+    def take(self, at: list[int]) -> Lineups:
+        """Just the lineups at these positions."""
+        return Lineups(self.slots, self.fixed, self.ordered, self.ranked,
+                       [self.picks[i] for i in at], [self.keys[i] for i in at])
+
+    def indicator(self, width: int, index: dict[str, int]) -> np.ndarray:
+        """``(lineups, width)``: 1 where a lineup starts the player, columns by ``index``."""
+        out = np.zeros((len(self.picks), width))
+        for ps in self.fixed.values():
+            for p in ps:
+                out[:, index[p.player_id]] = 1.0
+        rows = [i for i, pick in enumerate(self.picks) for combo in pick for _ in combo]
+        cols = [index.get(p.player_id, -1) for p in self.ranked]
+        at = [cols[j] for pick in self.picks for combo in pick for j in combo]
+        if at and min(at) < 0:
+            raise KeyError("a lineup starts a player with no simulated scores")
+        out[rows, at] = 1.0
+        return out
 
 
 def best_by_key(
@@ -528,11 +590,13 @@ def current_lineup(roster: list[PlayerRow], slots: dict[str, int]) -> dict[str, 
 # Optimisation
 # ---------------------------------------------------------------------------
 def _totals(
-    lineups: list[dict[str, list[PlayerRow]]], samples: np.ndarray, index: dict[str, int]
+    lineups: Sequence[dict[str, list[PlayerRow]]], samples: np.ndarray, index: dict[str, int]
 ) -> np.ndarray:
     """``(n_lineups, n_sims)`` totals via one indicator-matrix multiply."""
     if not lineups:
         return np.zeros((0, samples.shape[0]))
+    if isinstance(lineups, Lineups):
+        return lineups.indicator(samples.shape[1], index) @ samples.T
     ind = np.zeros((len(lineups), samples.shape[1]))
     for i, lineup in enumerate(lineups):
         for ps in lineup.values():
@@ -549,8 +613,13 @@ def _win_rates(lineups, samples, index, opp_total, chunk: int = 256, sits=None, 
         t = _totals(lineups[lo:lo + chunk], samples, index)
         if sits is not None and roster is not None:
             t = t + _swap_totals(lineups[lo:lo + chunk], samples, sits, index, roster, wire)
-        out[lo:lo + chunk] = (t > opp_total).mean(axis=1) + 0.5 * (t == opp_total).mean(axis=1)
+        out[lo:lo + chunk] = _share(t > opp_total) + 0.5 * _share(t == opp_total)
     return calibrated(out)
+
+
+def _share(hit: np.ndarray) -> np.ndarray:
+    """``hit.mean(axis=1)`` for a true/false array: counted, not summed as decimals."""
+    return np.array([np.count_nonzero(row) for row in hit]) / hit.shape[1]
 
 
 def _projected(lineup: dict[str, list[PlayerRow]]) -> float:
@@ -581,7 +650,7 @@ def best_expected(lineups: list[dict[str, list[PlayerRow]]], roster: list[Player
     return max(top, key=lambda lu: expected_with_swaps(lu, roster))
 
 
-def _with_locks(roster: list[PlayerRow], slots: dict[str, int]) -> list[dict[str, list[PlayerRow]]]:
+def _with_locks(roster: list[PlayerRow], slots: dict[str, int], of: dict[str, int] | None = None) -> Lineups:
     """Every valid lineup that respects kickoffs: a starter whose game has
     begun keeps his slot, and a benched one cannot come in."""
     fixed: dict[str, list[PlayerRow]] = {}
@@ -591,12 +660,21 @@ def _with_locks(roster: list[PlayerRow], slots: dict[str, int]) -> list[dict[str
     free_slots = {s: n - len(fixed.get(s, [])) for s, n in slots.items()}
     free_slots = {s: n for s, n in free_slots.items() if n > 0}
     free = [p for p in roster if not p.locked]
-    lineups = enumerate_lineups(free, free_slots) if free_slots else [{}]
-    out = []
-    for lu in lineups:
-        merged = {s: list(fixed.get(s, [])) + list(lu.get(s, [])) for s in slots}
-        out.append(merged)
-    return out
+    return Lineups(slots, fixed, *(_picks(free, free_slots, of=of) if free_slots else ([], [], [()], [0])))
+
+
+def best_known(lineups: Lineups, samples: np.ndarray, index: dict[str, int], opp_total: np.ndarray,
+               known: dict[int, float]) -> int:
+    """The position of the lineup that wins most often (the first on a tie),
+    scoring only those not in ``known`` (players started -> win rate), which
+    it fills. For many rosters a player or two apart, built with one ``of``,
+    the same locked starters and the same draws: nearly all their lineups
+    are the same ones."""
+    new = [i for i, key in enumerate(lineups.keys) if key not in known]
+    if new:
+        rates = _win_rates(lineups.take(new), samples, index, opp_total)
+        known.update(zip((lineups.keys[i] for i in new), rates.tolist()))
+    return int(np.argmax([known[key] for key in lineups.keys]))
 
 
 def opponent_fixes(lineup: dict[str, list[PlayerRow]], roster: list[PlayerRow]

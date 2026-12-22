@@ -25,6 +25,7 @@ import logging
 
 import numpy as np
 import pandas as pd
+from scipy.special import pdtrc
 
 from ..config import Config
 
@@ -140,11 +141,9 @@ def center(stat: str, line: float, p_over: float, shape: dict) -> float | None:
 
 def p_over(stat: str, c: float, line: float, shape: dict) -> float | None:
     """The chance of beating ``line`` for a player centred at ``c`` (median, or rate)."""
-    from scipy import stats as st
-
     if stat in POISSON:
         # Beating the line takes at least floor(line) + 1: 2 for 1.5, and 3 for a whole-number 2 (a 2 pushes).
-        return float(st.poisson.sf(int(np.floor(line)), max(c, 1e-6)))
+        return float(pdtrc(int(np.floor(line)), max(c, 1e-6)))
     got = _rows(shape, stat, c)
     if got is None:
         return None

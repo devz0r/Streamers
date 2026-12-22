@@ -157,7 +157,7 @@ def record(cfg: Config, snapshot, report, model=None, light: bool = False, mine:
 
 def _cutoffs(df, kickoffs, games, writing=False):
     df = df.copy()
-    df["_t"] = pd.to_datetime(df.logged_at.map(deadlines.utc), utc=True)
+    df["_t"] = deadlines.instants(df.logged_at)
     limits = []
     for row in df.itertuples():
         cuts = [deadlines.utc(row.kickoff)] if pd.notna(row.kickoff) else []

@@ -21,6 +21,7 @@ from .data.nflverse import games_frame, latest_available_season, load_pbp
 from .data.odds import LinesResult, get_lines
 from .data.weather import resolve_weather
 from .features.build import build_dst_features, build_kicker_features
+from .features.team_week import build_team_week
 from .teams import CURRENT_TEAMS
 
 log = logging.getLogger(__name__)
@@ -125,8 +126,9 @@ def build_slate(
         future_kickers = future_games.merge(kickers, on="team", how="left")
         future_kickers = future_kickers[future_kickers["player_id"].notna()]
 
-    kicker_all = build_kicker_features(pbp, games, cfg, future_games, future_kickers)
-    dst_all = build_dst_features(pbp, games, cfg, future_games)
+    team_week = build_team_week(pbp, games, future_games)
+    kicker_all = build_kicker_features(pbp, games, cfg, future_games, future_kickers, team_week=team_week)
+    dst_all = build_dst_features(pbp, games, cfg, future_games, team_week=team_week)
 
     kicker_train = _completed_only(kicker_all)
     kicker_pool = _analog_pool(pbp, games, kicker_train, cfg)

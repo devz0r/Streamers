@@ -68,19 +68,22 @@ def _decayed_prior(
     num = pd.to_numeric(frame[num_col], errors="coerce").fillna(0.0).to_numpy(float)
     den = pd.to_numeric(frame[den_col], errors="coerce").fillna(0.0).to_numpy(float)
     seasons = frame["season"].to_numpy()
-    group_key = (
-        frame[group_cols].astype(str).agg("|".join, axis=1).to_numpy()
-        if group_cols
-        else np.zeros(len(frame), dtype=object)
-    )
+    if len(group_cols) == 1:
+        group_key = frame[group_cols[0]].astype(str).tolist()
+    elif group_cols:
+        group_key = frame[group_cols].astype(str).agg("|".join, axis=1).tolist()
+    else:
+        group_key = [0] * len(frame)
 
     if FUTURE_FLAG in frame.columns:
         future = pd.to_numeric(frame[FUTURE_FLAG], errors="coerce").fillna(0).to_numpy() == 1
     else:
         future = np.zeros(len(frame), dtype=bool)
 
-    out_num = np.zeros(len(frame))
-    out_den = np.zeros(len(frame))
+    # Plain lists: one number at a time, an array is several times slower.
+    num, den, seasons, future = num.tolist(), den.tolist(), seasons.tolist(), future.tolist()
+    out_num = [0.0] * len(frame)
+    out_den = [0.0] * len(frame)
     state: dict[object, tuple[float, float, int]] = {}
     for i in range(len(frame)):
         key = group_key[i]
@@ -97,7 +100,7 @@ def _decayed_prior(
             state[key] = (acc_n, acc_d, seasons[i])
         else:
             state[key] = (acc_n * game_decay + num[i], acc_d * game_decay + den[i], seasons[i])
-    return out_num, out_den
+    return np.array(out_num, dtype=float), np.array(out_den, dtype=float)
 
 
 def add_shrunk_rate(

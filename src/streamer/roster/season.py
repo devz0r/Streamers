@@ -311,9 +311,10 @@ def all_play(scores: np.ndarray) -> np.ndarray:
         return np.full(n_t, 0.5)
     out = np.zeros(n_t)
     for k in range(scores.shape[2]):
-        wk = scores[:, :, k]
-        beat = (wk[:, None, :] > wk[None, :, :]).sum(axis=1) + 0.5 * ((wk[:, None, :] == wk[None, :, :]).sum(axis=1) - 1)
-        out += (beat / (n_t - 1)).mean(axis=1)
+        wk = np.ascontiguousarray(scores[:, :, k])
+        for i, mine in enumerate(wk):
+            beat = (mine > wk).sum(axis=0) + 0.5 * ((mine == wk).sum(axis=0) - 1)
+            out[i] += (beat / (n_t - 1)).mean()
     return out / scores.shape[2]
 
 
