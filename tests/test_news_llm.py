@@ -254,3 +254,20 @@ def test_questions_are_asked_together_and_each_answer_stays_with_its_player(tmp_
     df = pd.read_parquet(tmp_cfg.results_dir / news_llm.LOG)
     assert state["calls"] == 12 and 1 < state["most"] <= 4              # the cap and the limit both hold
     assert (df["name"] == df["evidence"]).all() and len(df) == 12
+
+
+def test_a_model_swapped_out_midweek_does_not_block_the_grade():
+    kick = datetime(2026, 12, 6, 18, tzinfo=UTC)
+    log = pd.DataFrame([dict(nfl_id=g, week=13, team="NE", model=m, llm_plays="yes", status="", logged_at=f"2026-12-06T{h}:00:00+00:00")
+                        for h, m in (("08", "old"), ("08", "small"), ("12", "new"), ("12", "small")) for g in ("a", "c")])
+    o = _outcomes()
+    got = news_llm.grade_week(news_llm.pregame(log, {("NE", 13): kick}, o.finished), o, 13)
+    assert got["players"] == 2 and got["right"] == {"new": 1, "small": 1}
+
+
+def test_an_answer_that_never_matched_the_schema_is_skipped(tmp_cfg, monkeypatch):
+    monkeypatch.setattr(news, "player_items", _items)
+    fake = _Fake(None)
+    fake.beta.messages.parse = lambda **kw: SimpleNamespace(stop_reason="schema_enforcement_failed", parsed_output=None)
+    lines = news_llm.shadow(_snap(), tmp_cfg, {"drake maye": "1"}, now=NOW, client=fake)
+    assert "0 players" in lines[-1] and not (tmp_cfg.results_dir / news_llm.LOG).exists()

@@ -149,7 +149,7 @@ def ask(client, model: str, name: str, position: str, team: str, today: datetime
         messages=[{"role": "user", "content": user}],
         output_format=Reading,
     )
-    if resp.stop_reason in ("refusal", "max_tokens"):
+    if resp.stop_reason in ("refusal", "max_tokens", "schema_enforcement_failed"):
         log.info("news read for %s stopped: %s", name, resp.stop_reason)
         return None
     return resp.parsed_output
@@ -177,7 +177,7 @@ def shadow(snapshot, cfg: Config, espn_ids: dict[str, str], allow_network: bool 
     from ..roster.players import normalize_name
     from .news import ARTICLE_DAYS, IN_GAME, PLAYER_TYPES, TIMELINE_DAYS, _when, player_items
 
-    models = [str(m) for m in conf.get("models") or [conf.get("model", "claude-opus-5-5")]]
+    models = [str(m) for m in conf.get("models") or [conf.get("model", "claude-opus-5-6")]]
     cap = int(conf.get("max_players", 40))
     now = now or datetime.now(UTC)
     week = int(snapshot.week)
@@ -356,9 +356,14 @@ def grade_week(before: pd.DataFrame, outcomes: Outcomes, week: int) -> dict:
     "unknown" is not a yes. ``pairs``: for each two models, how often only
     the first, and only the second, was right."""
     d = before[before["week"] == week]
-    models = sorted(d["model"].dropna().unique())
-    if not models:
+    if d.empty:
         return {}
+    # The models of the week's last run that two or more shared: one swapped out in the
+    # middle of the week read none of the later runs, and waiting for it would leave none.
+    by_run = d.groupby("_at")["model"].unique()
+    shared = by_run[by_run.map(len) > 1]
+    models = sorted((shared if len(shared) else by_run).iloc[-1])
+    d = d[d["model"].isin(models)]
     runs = d.groupby(["nfl_id", "_at"])["model"].nunique()
     runs = runs[runs == len(models)].reset_index().sort_values("_at").drop_duplicates("nfl_id", keep="last")
     d = d.merge(runs[["nfl_id", "_at"]], on=["nfl_id", "_at"])
