@@ -762,3 +762,18 @@ def test_a_signing_needs_a_point_of_title_odds_to_be_a_claim():
     vet.signing_odds = 0.16
     assert claim_bar(vet, 0.0005) == SIGNING_MIN_GAIN
     assert claim_bar(vet, 0.02) == 0.04                     # the noise bar still rules when larger
+
+
+def test_a_tie_between_two_defences_goes_by_the_odds_not_the_season_value():
+    from streamer.roster.title_moves import toss_ups
+
+    rng = np.random.default_rng(1)
+    base = (rng.random(4000) < 0.22).astype(float)
+    better = base.copy()
+    better[np.flatnonzero(base == 0)[:6]] = 1.0            # a hair ahead, inside the noise
+    better[np.flatnonzero(base == 1)[:3]] = 0.0
+    bucs, chiefs = _fa("bucs", "DST", 7.1), _fa("chiefs", "DST", 7.0)
+    got = toss_ups([(chiefs, base), (bucs, better)], lambda q: q.ros_value)
+    assert [q.player_id for q, _v in got] == ["bucs", "chiefs"]
+    a, b = _fa("a", "WR", 7.1), _fa("b", "WR", 7.0)
+    assert [q.player_id for q, _v in toss_ups([(b, base), (a, better)], lambda q: q.ros_value)] == ["b", "a"]

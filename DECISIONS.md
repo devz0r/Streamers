@@ -10,12 +10,14 @@ own position, each judged alone. For a third defence that misses the point:
 the Texans are the best week 16 start, so what matters is which one is
 kept for week 17. The Chiefs (9.0 at the Chargers) beat the Buccaneers (5.8
 against the Rams), yet only the Chiefs were tried. Replayed on that refresh's
-week 16 numbers, Texans for Buccaneers is +1.20 points of title odds and
-Texans for Chiefs +0.75 (noise 0.3).
+week 16 numbers, Texans for Buccaneers was +1.20 and +1.05 points of title
+odds in two runs and Texans for Chiefs +0.75 and +0.97 (noise 0.3): close to
+a tie, because a week 17 defence can also be streamed off the wire.
 
 Every defence or kicker you hold is now tried as the drop for another one.
-The same simulation picks among them, so no number changes, only which
-drops it sees.
+Ties between drops go to the lower season value; between two defences or
+two kickers they now go by the simulated odds, which know the matchups
+left. No title odds change, only which drop is named first.
 
 ## "Three out of four games" is not out four games, 22 December 2026
 

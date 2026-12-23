@@ -374,6 +374,10 @@ def toss_ups(options: list[tuple[PlayerRow, np.ndarray]],
     Vaki, 2.2 a game, was listed behind Emeka Egbuka, 9.9, on a 0.2-point
     gap the simulation could not tell from noise.)
 
+    Two defences (or kickers) go by the simulation instead: what is left to
+    play is a week or two of known matchups, which the odds count and a
+    season value does not.
+
     ``floor``: P(title) standing pat. A drop priced below it is never
     offered beside the best -- being inside the noise of the best does not
     make a move that lowers your odds a fair alternative to it."""
@@ -386,7 +390,12 @@ def toss_ups(options: list[tuple[PlayerRow, np.ndarray]],
         se = float(diff.std()) / np.sqrt(len(diff))
         if float(diff.mean()) <= TOSS_UP_SE * se and (q is best_q or floor is None or float(w.mean()) >= floor):
             out.append((q, float(w.mean())))
-    return sorted(out, key=lambda t: (max(float(market(t[0]) or 0.0), float(t[0].ros_value or 0.0)), -t[1]))
+    out.sort(key=lambda t: (max(float(market(t[0]) or 0.0), float(t[0].ros_value or 0.0)), -t[1]))
+    for pos in ("DST", "K"):
+        at = [i for i, (q, _v) in enumerate(out) if q.position == pos]
+        for i, t in zip(at, sorted((out[i] for i in at), key=lambda t: -t[1])):
+            out[i] = t
+    return out
 
 
 def drop_choice(drop: PlayerRow, options: list[tuple[PlayerRow, float]] | None, shown: int = 3) -> str:
