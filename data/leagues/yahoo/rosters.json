@@ -70,7 +70,8 @@
    "41786": "Cam Ward",
    "41795": "Colston Loveland",
    "41824": "Luther Burden III",
-   "42696": "Malachi Fields"
+   "42696": "Malachi Fields",
+   "42791": "Reggie Virgil"
   },
   "13": {
    "100030": "Jaguars",
@@ -163,12 +164,12 @@
   },
   "5": {
    "100012": "Chiefs",
-   "100027": "Buccaneers",
+   "100034": "Texans",
    "26686": "Travis Kelce",
    "30121": "Christian McCaffrey",
    "32231": "Jakobi Meyers",
+   "33113": "Juwan Johnson",
    "33963": "Drake London",
-   "34099": "Chig Okonkwo",
    "40040": "Anthony Richardson Sr.",
    "40075": "Zach Charbonnet",
    "40084": "Rashee Rice",
@@ -197,6 +198,7 @@
    "41087": "Ryan Flournoy"
   },
   "7": {
+   "100018": "Saints",
    "100020": "Jets",
    "30423": "Austin Ekeler",
    "30971": "Baker Mayfield",
