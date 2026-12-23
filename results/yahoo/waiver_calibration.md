@@ -2,7 +2,7 @@
 
 Shadow evaluation only. The target is next week's rival ownership. Unobserved or losing claims cannot be counted.
 
-Through 2026-12-22 20:10 ET. 3120 forecast rows across all refreshes. 189 eligible weekly player decisions.
+Through 2026-12-22 20:22 ET. 3309 forecast rows across all refreshes. 189 eligible weekly player decisions.
 
 The last pre-clear forecast before 2 a.m. Wednesday ET is graded a week later. Missing listings and our own holdings stay ungraded. Changes are adjusted minus original. Lower loss is better.
 
