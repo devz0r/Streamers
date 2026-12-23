@@ -3,6 +3,20 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Every defence you hold is a possible drop, 22 December 2026
+
+A pickup was priced against the few cheapest drops and the cheapest at his
+own position, each judged alone. For a third defence that misses the point:
+the Texans are the best week 16 start, so what matters is which one is
+kept for week 17. The Chiefs (9.0 at the Chargers) beat the Buccaneers (5.8
+against the Rams), yet only the Chiefs were tried. Replayed on that refresh's
+week 16 numbers, Texans for Buccaneers is +1.20 points of title odds and
+Texans for Chiefs +0.75 (noise 0.3).
+
+Every defence or kicker you hold is now tried as the drop for another one.
+The same simulation picks among them, so no number changes, only which
+drops it sees.
+
 ## "Three out of four games" is not out four games, 22 December 2026
 
 The Yahoo page said to claim Chris Brooks for +2.6 points of title odds; the

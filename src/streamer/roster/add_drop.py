@@ -140,7 +140,8 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
     skill_rank = {p.player_id: i for i, p in enumerate(p for p in adds if p.position not in ("DST", "K"))}
     for a in adds:
         k = n_drops if skill_rank.get(a.player_id, 0) < n_full else min(n_tail, n_drops)
-        drops = [d for d in drop_candidates(roster, a, k + 2, worth, limits) if not d.locked][:k]
+        found = [d for d in drop_candidates(roster, a, k + 2, worth, limits) if not d.locked]
+        drops = found[:k] + [d for d in found[k:] if d.position == a.position and a.position in ("DST", "K")]
         priced = []
         for d in drops:
             won = engine.value_now(a, d, per_sim=True)

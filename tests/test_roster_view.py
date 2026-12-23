@@ -105,3 +105,14 @@ def test_a_toss_up_drop_reads_as_your_odds_if_he_goes_not_as_his_rating():
     text = toss_up_text([(kc, 0.061), (jm, 0.059)], lambda q: {"KC Concepcion": 10.4, "Jakobi Meyers": 9.8}[q.name])
     assert "KC Concepcion (title 6.1% if he goes; we see 9.9 a game, the market 10.4)" in text
     assert "Jakobi Meyers (title 5.9% if he goes; we and the market see 9.8 a game)" in text
+
+
+def test_every_defence_you_hold_is_tried_as_the_drop_for_a_new_one():
+    from streamer.roster.title_moves import drop_candidates
+
+    roster = [_p("qb1", "QB", 18), _p("qb2", "QB", 16), _p("rb1", "RB", 14), _p("rb2", "RB", 6), _p("wr1", "WR", 12),
+              _p("bucs", "DST", 7.1), _p("chiefs", "DST", 7.0), _p("k", "K", 8.0)]
+    worth = {"qb1": 0.05, "qb2": 0.0, "rb1": 0.04, "rb2": 0.006, "wr1": 0.03, "bucs": 0.0103, "chiefs": 0.0034, "k": 0.03}
+    got = [p.player_id for p in drop_candidates(roster, _p("texans", "DST", 6.7), 2, worth)]
+    assert got == ["qb2", "chiefs", "bucs"]             # the dearer one alone can be the better cut beside him
+    assert "bucs" not in [p.player_id for p in drop_candidates(roster, _p("new", "RB", 9.0), 2, worth)]

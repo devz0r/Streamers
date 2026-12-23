@@ -464,12 +464,16 @@ def drop_candidates(roster: list[PlayerRow], add: PlayerRow, n: int,
                     worth: dict[str, float] | None = None, limits: dict[str, int] | None = None) -> list[PlayerRow]:
     """The ``n`` drops worth pricing for ``add``: the cheapest to your title,
     and always the cheapest at his own position -- the one he replaces, whose
-    loss he covers."""
+    loss he covers. For a defence or kicker, every one you hold is priced
+    too, past ``n``: with him for one week and the other for the next, the
+    cheapest to lose alone need not be the one to lose for him."""
     pool = _droppable(roster, add, worth, limits)
     picks = pool[:n]
     same = next((p for p in pool if p.position == add.position), None)
     if worth and same is not None and same not in picks and n > 1:
         picks = picks[: n - 1] + [same]
+    if add.position in ("DST", "K") and n > 1:
+        picks = picks + [p for p in pool if p.position == add.position and p not in picks]
     return picks
 
 
