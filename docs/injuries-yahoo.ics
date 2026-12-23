@@ -12,69 +12,83 @@ TZOFFSETTO:+0000
 END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
-UID:5fda2209a035d780687133aa-lock@streamers
-SEQUENCE:1797939276
-DTSTAMP:20261222T113436Z
+UID:74b2ba3fb2dd87b28270d075-lock@streamers
+SEQUENCE:1798016889
+DTSTAMP:20261223T090809Z
 DTSTART:20261226T011500Z
 DURATION:PT5M
 TRANSP:TRANSPARENT
-SUMMARY:YAHOO Backup plan deadline · Zach Charbonnet · backup Mike Washin
- gton Jr.
+SUMMARY:YAHOO Lineup deadline · Zach Charbonnet
 URL:https://devz0r.github.io/Streamers/#yahoo-lineup
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT30M
-DESCRIPTION:Backup plan deadline · Zach Charbonnet · backup Mike Washingt
- on Jr.. Check current status in your league.
+DESCRIPTION:Lineup deadline · Zach Charbonnet. Check current status in you
+ r league.
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:5fda2209a035d780687133aa-check@streamers
-SEQUENCE:1797939276
-DTSTAMP:20261222T113436Z
-DTSTART:20261225T234500Z
-DURATION:PT5M
-TRANSP:TRANSPARENT
-SUMMARY:YAHOO Check inactive list · Zach Charbonnet · backup Mike Washing
- ton Jr.
-URL:https://devz0r.github.io/Streamers/#yahoo-lineup
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:PT0S
-DESCRIPTION:Check inactive list · Zach Charbonnet · backup Mike Washingto
- n Jr.. Check current status in your league.
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
-UID:968bd12e9069ac41edbc109e-lock@streamers
-SEQUENCE:1797952087
-DTSTAMP:20261222T150807Z
+UID:4369b0652630b069f6995744-lock@streamers
+SEQUENCE:1798030885
+DTSTAMP:20261223T130125Z
 DTSTART:20261227T180000Z
 DURATION:PT5M
 TRANSP:TRANSPARENT
-SUMMARY:YAHOO Backup plan deadline · Drake London · backup Emeka Egbuka
+SUMMARY:YAHOO Backup plan deadline · Bucky Irving · backup J.K. Dobbins
 URL:https://devz0r.github.io/Streamers/#yahoo-lineup
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT30M
-DESCRIPTION:Backup plan deadline · Drake London · backup Emeka Egbuka. Ch
+DESCRIPTION:Backup plan deadline · Bucky Irving · backup J.K. Dobbins. Ch
  eck current status in your league.
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:968bd12e9069ac41edbc109e-check@streamers
-SEQUENCE:1797952087
-DTSTAMP:20261222T150807Z
+UID:4369b0652630b069f6995744-check@streamers
+SEQUENCE:1798030885
+DTSTAMP:20261223T130125Z
 DTSTART:20261227T163000Z
 DURATION:PT5M
 TRANSP:TRANSPARENT
-SUMMARY:YAHOO Check inactive list · Drake London · backup Emeka Egbuka
+SUMMARY:YAHOO Check inactive list · Bucky Irving · backup J.K. Dobbins
 URL:https://devz0r.github.io/Streamers/#yahoo-lineup
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:PT0S
-DESCRIPTION:Check inactive list · Drake London · backup Emeka Egbuka. Che
+DESCRIPTION:Check inactive list · Bucky Irving · backup J.K. Dobbins. Che
  ck current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:968bd12e9069ac41edbc109e-lock@streamers
+SEQUENCE:1798017614
+DTSTAMP:20261223T092014Z
+DTSTART:20261227T180000Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:YAHOO Backup plan deadline · Drake London · backup Juwan Johnson
+URL:https://devz0r.github.io/Streamers/#yahoo-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Backup plan deadline · Drake London · backup Juwan Johnson. C
+ heck current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:968bd12e9069ac41edbc109e-check@streamers
+SEQUENCE:1798017614
+DTSTAMP:20261223T092014Z
+DTSTART:20261227T163000Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:YAHOO Check inactive list · Drake London · backup Juwan Johnson
+URL:https://devz0r.github.io/Streamers/#yahoo-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:PT0S
+DESCRIPTION:Check inactive list · Drake London · backup Juwan Johnson. Ch
+ eck current status in your league.
 END:VALARM
 END:VEVENT
 END:VCALENDAR

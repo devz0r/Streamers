@@ -29,82 +29,82 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:c3c69780726d716872a398f1-lock@streamers
-SEQUENCE:1797952087
-DTSTAMP:20261222T150807Z
+SEQUENCE:1797968414
+DTSTAMP:20261222T194014Z
 DTSTART:20261225T180000Z
 DURATION:PT5M
 TRANSP:TRANSPARENT
-SUMMARY:ESPN Backup plan deadline · Josh Jacobs · backup Jalen Coker
+SUMMARY:ESPN Backup plan deadline · Josh Jacobs · backup KC Concepcion
 URL:https://devz0r.github.io/Streamers/#espn-lineup
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT30M
-DESCRIPTION:Backup plan deadline · Josh Jacobs · backup Jalen Coker. Chec
- k current status in your league.
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
-UID:c3c69780726d716872a398f1-check@streamers
-SEQUENCE:1797952087
-DTSTAMP:20261222T150807Z
-DTSTART:20261225T163000Z
-DURATION:PT5M
-TRANSP:TRANSPARENT
-SUMMARY:ESPN Check inactive list · Josh Jacobs · backup Jalen Coker
-URL:https://devz0r.github.io/Streamers/#espn-lineup
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:PT0S
-DESCRIPTION:Check inactive list · Josh Jacobs · backup Jalen Coker. Check
-  current status in your league.
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
-UID:329ebddb2b17a5c5c64ae6f9-lock@streamers
-SEQUENCE:1797952087
-DTSTAMP:20261222T150807Z
-DTSTART:20261227T180000Z
-DURATION:PT5M
-TRANSP:TRANSPARENT
-SUMMARY:ESPN Backup plan deadline · Drake London · backup KC Concepcion
-URL:https://devz0r.github.io/Streamers/#espn-lineup
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT30M
-DESCRIPTION:Backup plan deadline · Drake London · backup KC Concepcion. C
- heck current status in your league.
-END:VALARM
-END:VEVENT
-BEGIN:VEVENT
-UID:329ebddb2b17a5c5c64ae6f9-check@streamers
-SEQUENCE:1797952087
-DTSTAMP:20261222T150807Z
-DTSTART:20261227T163000Z
-DURATION:PT5M
-TRANSP:TRANSPARENT
-SUMMARY:ESPN Check inactive list · Drake London · backup KC Concepcion
-URL:https://devz0r.github.io/Streamers/#espn-lineup
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:PT0S
-DESCRIPTION:Check inactive list · Drake London · backup KC Concepcion. Ch
+DESCRIPTION:Backup plan deadline · Josh Jacobs · backup KC Concepcion. Ch
  eck current status in your league.
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
-UID:8805103c1f526e6e6ec9ceac-lock@streamers
-SEQUENCE:1797952087
-DTSTAMP:20261222T150807Z
+UID:c3c69780726d716872a398f1-check@streamers
+SEQUENCE:1797968414
+DTSTAMP:20261222T194014Z
+DTSTART:20261225T163000Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:ESPN Check inactive list · Josh Jacobs · backup KC Concepcion
+URL:https://devz0r.github.io/Streamers/#espn-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:PT0S
+DESCRIPTION:Check inactive list · Josh Jacobs · backup KC Concepcion. Che
+ ck current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:329ebddb2b17a5c5c64ae6f9-lock@streamers
+SEQUENCE:1797968414
+DTSTAMP:20261222T194014Z
 DTSTART:20261227T180000Z
 DURATION:PT5M
 TRANSP:TRANSPARENT
-SUMMARY:ESPN Lineup deadline · Jalen Coker
+SUMMARY:ESPN Backup plan deadline · Drake London · backup Jalen Coker
 URL:https://devz0r.github.io/Streamers/#espn-lineup
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT30M
-DESCRIPTION:Lineup deadline · Jalen Coker. Check current status in your le
- ague.
+DESCRIPTION:Backup plan deadline · Drake London · backup Jalen Coker. Che
+ ck current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:329ebddb2b17a5c5c64ae6f9-check@streamers
+SEQUENCE:1797968414
+DTSTAMP:20261222T194014Z
+DTSTART:20261227T163000Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:ESPN Check inactive list · Drake London · backup Jalen Coker
+URL:https://devz0r.github.io/Streamers/#espn-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:PT0S
+DESCRIPTION:Check inactive list · Drake London · backup Jalen Coker. Chec
+ k current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:8805103c1f526e6e6ec9ceac-lock@streamers
+SEQUENCE:1797968414
+DTSTAMP:20261222T194014Z
+DTSTART:20261227T180000Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:ESPN Lineup deadline · KC Concepcion
+URL:https://devz0r.github.io/Streamers/#espn-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Lineup deadline · KC Concepcion. Check current status in your 
+ league.
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
@@ -137,6 +137,38 @@ ACTION:DISPLAY
 TRIGGER:PT0S
 DESCRIPTION:Check inactive list · Mike Evans · backup Elic Ayomanor. Chec
  k current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:b717afc7b721c98039115c00-lock@streamers
+SEQUENCE:1797986811
+DTSTAMP:20261223T004651Z
+DTSTART:20261227T010000Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:ESPN Backup plan deadline · T.J. Hockenson · backup Juwan Johnson
+URL:https://devz0r.github.io/Streamers/#espn-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Backup plan deadline · T.J. Hockenson · backup Juwan Johnson.
+  Check current status in your league.
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:b717afc7b721c98039115c00-check@streamers
+SEQUENCE:1797986811
+DTSTAMP:20261223T004651Z
+DTSTART:20261226T233000Z
+DURATION:PT5M
+TRANSP:TRANSPARENT
+SUMMARY:ESPN Check inactive list · T.J. Hockenson · backup Juwan Johnson
+URL:https://devz0r.github.io/Streamers/#espn-lineup
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:PT0S
+DESCRIPTION:Check inactive list · T.J. Hockenson · backup Juwan Johnson. 
+ Check current status in your league.
 END:VALARM
 END:VEVENT
 END:VCALENDAR
