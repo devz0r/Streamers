@@ -43,6 +43,15 @@ NOW = datetime(2026, 10, 20, 14, 0, tzinfo=UTC)
     ("With Bryant ruled out for the next four games, Troy Franklin steps in.", (4, 4)),
     ("The move to IR rules him out for the next four games, but he is projected to miss around 6-to-8 weeks.",
      (6, 8)),
+    # A share of games, or an absence that is over: week 16 sat Josh Jacobs and RJ Harvey on these.
+    ("Jacobs, who has scored 18-plus fantasy points in three out of four games, is an RB2 who should be started.", None),
+    ("He has seen three-or-fewer targets in five out of his last nine games.", None),
+    ("He has worked as the passing-down back in two games since returning from a knee injury.", None),
+    ("The wideout's hit-or-miss production through 12 games to date limits his lineup viability.", None),
+    ("Jacobs returned against the Saints after missing two games with a finger injury.", None),
+    ("The high-ankle sprain that kept him out for four games is healed.", None),
+    ("He is out of the lineup for three weeks.", (3, 3)),
+    ("Bartholomew sustained an MCL sprain and will now miss the Vikings' next four games.", (4, 4)),
 ])
 def test_the_timeline_is_read_from_the_report(text, expected):
     assert news.timeline(text) == expected

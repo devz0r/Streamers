@@ -776,6 +776,17 @@ _WEEK_LABEL = re.compile(r"\bweeks?\s*$|\bwk\.?\s*$", re.I)
 _CUE_BEFORE = re.compile(r"\b(miss|missing|out|sidelined|sideline|shelved|absent|timetable|timeline|"
                          r"recovery|return in|back in)\b(?:\W+[\w'-]+){0,4}?\W+$", re.I)
 _CUE_AFTER = re.compile(r"\s*(?:absence|recovery|layoff|timetable|timeline|stint)\b", re.I)
+#: A share of games, not time away: "18-plus points in three out of four
+#: games", "in five out of his last nine games".
+_SHARE_OF = re.compile(rf"\b{_N}\s+(?:out\s+)?of\s+(?:(?:his|the|their|its|last|past)\s+){{0,3}}$", re.I)
+#: An absence already over, or counted so far: "after missing two games",
+#: "that kept him out for four games", "so far has sidelined him for one game".
+_OVER = re.compile(r"\b(?:after|since|despite) (?:missing|sitting out|being (?:out|sidelined))\b(?:\W+[\w'-]+){0,3}?\W+$|"
+                   r"\bkept (?:him|[A-Z][\w'.-]+) (?:out|sidelined)\b[^.]{0,20}$|"
+                   r"\bhas (?:sidelined|kept)\b[^.]{0,20}$|"
+                   r"\bwas (?:out|sidelined) for all\s+$", re.I)
+#: "In two games since returning", "through 12 games to date".
+_SO_FAR = re.compile(r"\s*(?:since|to date|so far|ago)\b", re.I)
 #: "Name (injury)": who a clause is about. A sentence that names him can
 #: still give someone else's timeline ("Moore is next up after Jayden Reed
 #: (neck) will undergo season-ending surgery").
@@ -818,7 +829,8 @@ def timeline(text: str, last: str | None = None) -> tuple[int, int] | str | None
     ("missed the last three weeks"), "Week 7" and "Week 7 game", a floor
     ("must miss at least four games" on injured reserve), a guess ("fear a
     season-ending injury", "hopeful to return"), a number with no words for
-    time away beside it, and, given his ``last`` name, a time that follows
+    time away beside it, a share of games ("three out of four games"), an
+    absence that is over ("after missing two games"), and, given his ``last`` name, a time that follows
     another player's "Name (injury)"."""
     text = str(text or "")
     for sentence in re.split(r"(?<=[.!?])\s+", text):
@@ -832,7 +844,8 @@ def timeline(text: str, last: str | None = None) -> tuple[int, int] | str | None
         for rx, pair in ((_RANGE, True), (_SINGLE, False)):
             for m in rx.finditer(sentence):
                 before = sentence[max(0, m.start() - 40):m.start()]
-                if _PAST.search(before[-24:]) or _FLOOR.search(before) or _WEEK_LABEL.search(before):
+                if _PAST.search(before[-24:]) or _FLOOR.search(before) or _WEEK_LABEL.search(before) \
+                        or _SHARE_OF.search(before) or _OVER.search(before) or _SO_FAR.match(sentence[m.end():]):
                     continue
                 if not (_CUE_BEFORE.search(before) or _CUE_AFTER.match(sentence[m.end():])) \
                         or _someone_else(sentence, m.start(), last):

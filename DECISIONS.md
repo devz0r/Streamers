@@ -3,6 +3,21 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## "Three out of four games" is not out four games, 22 December 2026
+
+The Yahoo page said to claim Chris Brooks for +2.6 points of title odds; the
+refresh five hours earlier said +0.5. The phrase parser had read "Jacobs, who has
+scored 18-plus fantasy points in three out of four games" as out four weeks,
+so the season simulation sat Josh Jacobs through week 17 and gave Brooks his
+work, while the lineup had Jacobs 93% to play. RJ Harvey was sat the same way
+("back in two games since returning"). Replayed on that refresh's numbers
+without it, the claim is worth +0.2 to +0.3.
+
+The parser now skips a share of games, an absence that is over ("after
+missing two games", "kept him out for") and a count so far ("since", "to
+date"). Over the season's 90 logged sentences it drops 12 wrong week counts
+and keeps every real one.
+
 ## Keeping every news reading, 22 December 2026
 
 The grading could not tell what each reader had said before a kickoff: a
