@@ -5,9 +5,7 @@
    "-16012": "Chiefs D/ST",
    "-16025": "49ers D/ST",
    "-16027": "Buccaneers D/ST",
-   "2976212": "Stefon Diggs",
    "3046779": "Jared Goff",
-   "3052587": "Baker Mayfield",
    "3916387": "Lamar Jackson",
    "4241478": "DeVonta Smith",
    "4262921": "Justin Jefferson",
@@ -18,10 +16,12 @@
    "4608686": "Kyle Monangai",
    "4686361": "Cam Little",
    "4702555": "Jonah Coleman",
+   "4837248": "Fernando Mendoza",
+   "4887558": "Emanuel Wilson",
    "5220680": "Ted Hurst III"
   },
   "10": {
-   "-16007": "Broncos D/ST",
+   "-16008": "Lions D/ST",
    "-16026": "Seahawks D/ST",
    "15818": "Keenan Allen",
    "2971573": "Ka'imi Fairbairn",
@@ -67,6 +67,7 @@
    "4429096": "Blake Corum",
    "4430871": "Sean Tucker",
    "4431611": "Caleb Williams",
+   "4569923": "Andy Borregales",
    "4576297": "AJ Barner",
    "4685472": "Tetairoa McMillan",
    "4696981": "Cam Skattebo",
@@ -75,8 +76,7 @@
    "4832800": "Denzel Boston",
    "4870795": "Makai Lemon",
    "4870808": "Jeremiyah Love",
-   "4890973": "Ashton Jeanty",
-   "5081335": "Drew Stevens"
+   "4890973": "Ashton Jeanty"
   },
   "2": {
    "-16005": "Browns D/ST",
