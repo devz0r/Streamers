@@ -3,6 +3,46 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Kickers in the cold, 23 December 2026
+
+**Shipped in both leagues.** A kicker outdoors loses 0.4 points for each 10F
+the kickoff forecast is under 50, 0.8 at the most, for games within seven
+days (`weather.kicker_cold`, `streamer.kicker_cold`). Found by screening
+23 matchup facts against D/ST and kicker misses; the only one that stood out
+(z -3.5), so it was tested on seasons the screen had not seen. At 40F or
+colder kickers fell short in 11 of 12 seasons, 2015-2026, by 0.6 on average.
+
+Fitted on the seasons before each one (`scripts/fit_kicker_cold.py`), change in
+squared error over all kickers:
+
+| | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---:|---:|---:|---:|---:|
+| ESPN, recorded temperature | -0.066 | -0.029 | -0.054 | -0.132 | -0.059 |
+| Yahoo, recorded temperature | -0.059 | -0.022 | -0.041 | -0.136 | -0.057 |
+| ESPN, forecast | -0.069 | -0.026 | -0.023 | -0.019 | |
+| Yahoo, forecast | -0.069 | -0.017 | -0.012 | -0.017 | |
+
+Absolute error fell in every cell too. The effect is small: a tie-breaker in a
+list whose top dozen sit within a point. Forecasts were 2.6F off on average;
+the archive lost about a quarter of the stadium-seasons to timeouts, which
+count as no adjustment. A 40F step did as well; the slope has no cliff. Two
+cautions: 25F and colder showed nothing in 2015-2021 (58 kickers), hence the
+cap, and forecasts beyond near kickoff were not tested.
+
+Only stadiums listed as outdoors count: one with a movable roof has no roof
+listed until the game is over, and closes in the cold.
+
+**The forecast service.** Open-Meteo left one game's request hanging in most
+refreshes (30 s each, and that game's rain and wind factor silently skipped).
+`data/open_meteo.py` gives up after 8 s, tries twice, keeps forecasts three
+hours, and falls back to the last good one for 36.
+
+Also screened: tight ends with touchdowns in their last three games (over their
+number, z -3.9) and quarterbacks by game total (z +3.7) repeat in all five
+seasons, but correcting them moves the error by under 0.03. Not shipped;
+retest in the offseason. A receiver's hot streak and a defence facing a new
+quarterback did not repeat.
+
 ## Every defence you hold is a possible drop, 22 December 2026
 
 A pickup was priced against the few cheapest drops and the cheapest at his

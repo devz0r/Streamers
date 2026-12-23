@@ -436,6 +436,10 @@ weather:
   default_temp_f: 60.0
   # Wind above this is treated as materially kicker-suppressing.
   high_wind_threshold: 15.0
+  # Points off a kicker outdoors in the cold: `per_10` for each 10F the
+  # kickoff forecast is under `below`, `most` at the most, for games within
+  # `max_days` (streamer.kicker_cold; DECISIONS.md, "Kickers in the cold").
+  kicker_cold: {enabled: true, below: 50, per_10: 0.4, most: 0.8, max_days: 7}
 
 paths:
   raw: data/raw

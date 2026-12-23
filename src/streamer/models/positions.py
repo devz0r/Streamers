@@ -224,6 +224,8 @@ class KickerModel:
             analog = analogs.analog_mean(pool, slate, list(conf["features"]), int(conf.get("k", 100)))
             out["model_points"], out["analog_points"] = preds, analog
             preds = analogs.blend(preds, analog, float(conf["weight"]))
+        if "cold_points" in slate:                       # outdoors in the cold (streamer.kicker_cold)
+            preds = preds - slate["cold_points"].fillna(0.0).to_numpy(float)
         out["expected_points"] = preds
         out["floor"] = np.maximum(
             0.0, self.core.bands.quantile(preds, float(cfg.model["floor_quantile"]))

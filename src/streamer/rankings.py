@@ -61,8 +61,11 @@ def rank_week(
     dst_all = _project(
         "DST", context.dst_slate, context.dst_train, season, week, cfg
     )
+    from . import kicker_cold
+
+    kicker_slate = kicker_cold.attach(context.kicker_slate, context.games, cfg, allow_network)
     kicker_all = _project(
-        "K", context.kicker_slate, context.kicker_train, season, week, cfg,
+        "K", kicker_slate, context.kicker_train, season, week, cfg,
         pool=getattr(context, "kicker_pool", None),
     )
 
@@ -263,6 +266,9 @@ def _kicker_edges(row, cfg: Config) -> list[str]:
         notes.append("indoors")
     elif np.isfinite(wind) and wind >= threshold:
         notes.append(f"{wind:.0f} mph wind")
+    cold = getattr(row, "cold_points", 0.0)
+    if cold >= 0.05:
+        notes.insert(0, f"{row.kick_temp:.0f}\u00b0F at kickoff (-{cold:.1f})")
     long_share = getattr(row, "k_long_att_share", np.nan)
     if np.isfinite(long_share) and long_share >= 0.20:
         notes.append(f"{long_share:.0%} of attempts from 50+")

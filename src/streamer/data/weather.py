@@ -1,8 +1,7 @@
 """Weather for kicker projections.
 
-Wind is the only weather variable with a robust, well-documented effect on
-field-goal accuracy and attempt distance, so it is the one we model; temp is
-carried for reporting. No free forecast API is reliable enough (and key-free)
+Wind is the only weather variable the kicker model reads; temp is carried for
+reporting, and cold comes off the finished number (:mod:`streamer.kicker_cold`). No free forecast API is reliable enough (and key-free)
 to depend on for an automated weekly job, so the design is:
 
 1. ``data/weather_week_N.csv`` -- manual override, committed from a Mac.

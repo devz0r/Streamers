@@ -32,16 +32,9 @@ def settings(cfg: Config) -> dict:
 
 
 def _fetch(lat: float, lon: float, day: str, end: str) -> dict:
-    import requests
+    from ..data.open_meteo import hourly
 
-    from ..data.forecast_wind import FORECAST_URL
-
-    r = requests.get(FORECAST_URL, timeout=30, params={
-        "latitude": lat, "longitude": lon, "hourly": "precipitation,wind_speed_10m,temperature_2m",
-        "wind_speed_unit": "mph", "temperature_unit": "fahrenheit", "timezone": "UTC",
-        "start_date": day, "end_date": end})
-    r.raise_for_status()
-    return r.json()
+    return hourly(lat, lon, day, end)
 
 
 def kickoff_weather(payload: dict, kickoff: datetime, hours: int = 4) -> tuple[float, float, float] | None:
