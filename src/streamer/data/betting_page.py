@@ -73,7 +73,8 @@ def _games_html(cfg: Config) -> str:
                 f" ({hours:.0f}h before this page was built); the feed is re-read every few hours, not every refresh.</p>")
     rec = g.get("record") or {}
     record = (f"<p class='sub'><b>Record:</b> {rec['flagged']} flagged, {rec.get('wins', 0)}-{rec.get('losses', 0)}, "
-              f"{rec.get('profit', 0):+.1f} units at one a bet.</p>" if rec.get("flagged") else "")
+              f"{rec.get('profit', 0):+.1f} units at one a bet, each game, market and side counted once at its first price.</p>"
+              if rec.get("flagged") else "")
     wind = _wind_html(g.get("wind") or {}, game)
     return wind + ("<h3>Game lines: spreads, moneylines, totals</h3><p class='sub'>The same check on the main markets. "
             "Each book's price against the other books' read; a spread or total at a different number is priced on "
@@ -120,16 +121,23 @@ def _strong_block(data: dict, strong: list[dict], table) -> str:
     k = (data.get("by_kind") or {}).get("strong_forward") or {}
     all_ = (data.get("by_kind") or {}).get("strong") or {}
     done = int(k.get("settled", 0))
-    rec = (f"{done} of {betting.STRONG_NEEDED} settled so far, {k.get('wins', 0)}-{k.get('losses', 0)}, "
+    rec = (f"{done} settled ({betting.STRONG_NEEDED} needed), {k.get('wins', 0)}-{k.get('losses', 0)}, "
            f"{k.get('profit', 0):+.1f} units" if done else f"none settled yet (need {betting.STRONG_NEEDED})")
-    early = (f" On the first three weeks, where the 15-point cut was found, they were {all_.get('wins', 0)}-"
-             f"{all_.get('losses', 0)}, {all_.get('profit', 0):+.1f} units: picked after looking, so not evidence."
-             if all_.get("settled") else "")
+    toward, away = k.get("move_toward"), k.get("move_away")
+    moved = f"; the market moved toward {toward:.0%} and away from {away:.0%}" if toward is not None else ""
+    before = {n: int(all_.get(n, 0)) - int(k.get(n, 0)) for n in ("wins", "losses")}
+    early = (f" Before that date, where the 15-point cut was found, they were {before['wins']}-{before['losses']}, "
+             f"{all_.get('profit', 0) - k.get('profit', 0):+.1f} units: picked after looking, so not evidence."
+             if before["wins"] + before["losses"] > 0 else "")
+    met = (done >= betting.STRONG_NEEDED and k.get("profit", 0) > 0 and toward is not None and toward > away)
+    status = ("The test set for making these a recommendation (150 settled, profitable, the market moving toward "
+              "more than away) is met. They stay on trial anyway: the profit could still be luck, and most were at "
+              "a worse price than the close." if met else
+              "Not a recommendation until the bets settle profitable with the market moving toward them.")
     return ("<h3>Strong leans: on trial</h3><p class='sub'>Where our chance is 15 or more points above the books'. "
             "Across the first three weeks our numbers were overconfident everywhere else (the books' read with a "
-            "fifth of ours fitted best), but these big disagreements did better than the books. Not a "
-            "recommendation until the bets flagged from "
-            f"{betting.FORWARD_FROM} on settle profitable with the market moving toward them: {rec}.{early} "
+            f"fifth of ours fitted best), but these big disagreements did better than the books. Since "
+            f"{betting.FORWARD_FROM}: {rec}{moved}. {status}{early} "
             "Rushing-yard leans are not shown: 41% on 128.</p>"
             + table(strong, "None right now.", verb="Strong lean"))
 

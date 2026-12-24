@@ -3,6 +3,24 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Strong leans reach their test, 24 December 2026
+
+The rule (week 12): promote after 150 settled, profitable, with the market
+moving toward more of them than away. From 25 November: 87-69, +14.8 units
+on 156, the market toward 49% and away from 27%. **All three are met.**
+
+**Held on trial**, a judgment that sets the rule aside, pending the owner's
+word: the 95% interval on the return is -3% to +22% (clustered by game), only
+35% beat the closing price, and the weekly profit ran down to -0.2 units in
+week 15. Look again after week 17.
+
+The books' read tier (since 2 December) is 101-90, +14.3 units, 54% beating
+the close. Other leans are 950-961, -88.9.
+
+The tab also credited every strong lean to "the first three weeks" (it now
+shows only those before 25 November), and the game-line record counted a bet
+again at each new price (75-80, +27.2; counted once: 49-50, +16.3).
+
 ## Kickers in the cold, 23 December 2026
 
 **Shipped in both leagues.** A kicker outdoors loses 0.4 points for each 10F

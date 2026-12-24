@@ -128,3 +128,19 @@ def test_the_wind_trial_section_renders():
                        "record": {"settled": 3, "wins": 2, "losses": 1, "profit": 0.8, "toward": 0.67},
                        "low": 10.0, "high": 20.0}, lambda r: f"{r['away']} @ {r['home']}")
     assert "Wind unders: on trial" in html and "Under 44.5" in html and "2-1" in html and "67%" in html
+
+
+def test_a_game_bet_found_again_at_another_price_counts_once():
+    import pandas as pd
+
+    from streamer.data import game_lines
+
+    rows = pd.DataFrame([dict(event_id="e", market="total", side="a", price=-110.0, ev=0.03, result="win",
+                              logged_at="2026-12-01T12:00"),
+                         dict(event_id="e", market="total", side="a", price=120.0, ev=0.05, result="win",
+                              logged_at="2026-12-02T12:00"),
+                         dict(event_id="e", market="total", side="b", price=-110.0, ev=0.02, result="loss",
+                              logged_at="2026-12-01T12:00")])
+    got = game_lines.summary(rows.iloc[::-1])
+    assert (got["flagged"], got["wins"], got["losses"]) == (2, 1, 1)
+    assert abs(got["profit"] - (100 / 110 - 1.0)) < 1e-9                        # the first price, not the later one

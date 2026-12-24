@@ -468,8 +468,13 @@ def settle(cfg: Config, p=None) -> pd.DataFrame:
 
 
 def summary(bets: pd.DataFrame) -> dict:
+    """One bet per game, market and side, at the first price flagged: the log keeps
+    every price it was found at, and counting each inflates the record."""
     if bets is None or bets.empty:
         return {"flagged": 0}
+    if "logged_at" in bets:
+        bets = bets.sort_values("logged_at")
+    bets = bets.drop_duplicates(["event_id", "market", "side"], keep="first")
     done = bets[bets["result"].isin(["win", "loss"])]
     profit = sum((_decimal(float(r.price)) - 1.0) if r.result == "win" else -1.0 for r in done.itertuples())
     return {"flagged": int(len(bets)), "settled": int(len(done)), "wins": int((done["result"] == "win").sum()),

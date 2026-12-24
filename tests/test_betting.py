@@ -221,7 +221,12 @@ def test_the_page_shows_a_lean_on_the_books_read_and_strong_leans_on_trial(tmp_c
     (tmp_path / "betting_board.json").write_text(json.dumps(data))
     html = betting_page.render(cfg)
     assert "on 80% the books' read" in html and "+8.0%" in html             # 0.5 + 0.2 * 0.2 = 0.54 chance at 2.0 -> +8%
-    assert "Strong leans: on trial" in html and "2 of 150 settled so far" in html and "Big Gap" in html
+    assert "Strong leans: on trial" in html and "2 settled (150 needed), 1-1" in html and "Big Gap" in html
+    assert "they were 2-0, +1.5 units" in html and "Not a recommendation until" in html           # the earlier bets alone
+    data["by_kind"]["strong_forward"] = {"settled": 156, "wins": 87, "losses": 69, "profit": 14.8, "move_toward": 0.49,
+                                         "move_away": 0.27}
+    (tmp_path / "betting_board.json").write_text(json.dumps(data))
+    assert "is met. They stay on trial anyway" in betting_page.render(cfg)
 
 
 
