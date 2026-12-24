@@ -2272,7 +2272,7 @@
           "name": "Antonio Williams",
           "position": "WR",
           "team": "WAS",
-          "status": "QUESTIONABLE",
+          "status": "",
           "slot": "IR",
           "eligible_slots": [
             "FLEX",
@@ -3860,7 +3860,7 @@
           "name": "Chris Rodriguez Jr.",
           "position": "RB",
           "team": "JAX",
-          "status": "QUESTIONABLE",
+          "status": "",
           "slot": "BN",
           "eligible_slots": [
             "FLEX",
@@ -39405,7 +39405,7 @@
       "name": "Stefon Diggs",
       "position": "WR",
       "team": "WAS",
-      "status": "QUESTIONABLE",
+      "status": "",
       "slot": "FA",
       "eligible_slots": [
         "FLEX",
@@ -39993,7 +39993,7 @@
       "name": "DeMario Douglas",
       "position": "WR",
       "team": "NE",
-      "status": "QUESTIONABLE",
+      "status": "",
       "slot": "FA",
       "eligible_slots": [
         "FLEX",
@@ -77266,7 +77266,7 @@
     "my_points": 0.0,
     "opp_points": 0.0
   },
-  "synced_at": "2026-12-24T21:08:40.866034+00:00",
+  "synced_at": "2026-12-24T21:23:25.678692+00:00",
   "extra": {
     "nfl_week": 16,
     "current_week": 16,
