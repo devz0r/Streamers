@@ -1,12 +1,4 @@
 {
-  "00375a216ef0072735684c2c": {
-    "at": "2026-12-22T10:28:48.581166+00:00",
-    "body": "Woody Marks locks before expected news on Josh Jacobs. Decide whether to wait.",
-    "check": null,
-    "lock": "2026-12-25T01:15:00+00:00",
-    "title": "Earlier backup \u00b7 Woody Marks",
-    "urgent": false
-  },
   "247e54a87730de77db8ddc6f": {
     "at": "2026-12-24T14:14:01.593923+00:00",
     "body": "Check inactives around Sun 2:55 PM ET. If ruled out \u2014 Move Mike Evans to IR if eligible. Check availability and add Xavier Restrepo. Start Xavier Restrepo at FLEX.",
@@ -29,14 +21,6 @@
     "check": null,
     "lock": "2026-12-27T18:00:00+00:00",
     "title": "Earlier backup \u00b7 Breece Hall",
-    "urgent": false
-  },
-  "c3c69780726d716872a398f1": {
-    "at": "2026-12-23T23:45:29.692873+00:00",
-    "body": "Check inactives around Fri 11:30 AM ET. If ruled out \u2014 Start Breece Hall at RB.",
-    "check": "2026-12-25T16:30:00+00:00",
-    "lock": "2026-12-25T18:00:00+00:00",
-    "title": "Watch \u00b7 Josh Jacobs \u00b7 backup Breece Hall",
     "urgent": false
   }
 }
