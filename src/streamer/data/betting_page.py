@@ -116,29 +116,19 @@ def _wind_html(w: dict, game) -> str:
 
 
 def _strong_block(data: dict, strong: list[dict], table) -> str:
-    """Strong leans (our chance 15+ points above the books') on trial: graded only on bets flagged
-    from betting.FORWARD_FROM, since the 15-point cut was found on the first three weeks."""
+    """Strong leans (our chance 15+ points above the books') as recommendations, with their record:
+    graded on bets flagged from betting.FORWARD_FROM, since the 15-point cut was found before it."""
     k = (data.get("by_kind") or {}).get("strong_forward") or {}
-    all_ = (data.get("by_kind") or {}).get("strong") or {}
     done = int(k.get("settled", 0))
-    rec = (f"{done} settled ({betting.STRONG_NEEDED} needed), {k.get('wins', 0)}-{k.get('losses', 0)}, "
-           f"{k.get('profit', 0):+.1f} units" if done else f"none settled yet (need {betting.STRONG_NEEDED})")
+    rec = (f"{k.get('wins', 0)}-{k.get('losses', 0)}, {k.get('profit', 0):+.1f} units on {done} settled"
+           if done else "none settled yet")
     toward, away = k.get("move_toward"), k.get("move_away")
     moved = f"; the market moved toward {toward:.0%} and away from {away:.0%}" if toward is not None else ""
-    before = {n: int(all_.get(n, 0)) - int(k.get(n, 0)) for n in ("wins", "losses")}
-    early = (f" Before that date, where the 15-point cut was found, they were {before['wins']}-{before['losses']}, "
-             f"{all_.get('profit', 0) - k.get('profit', 0):+.1f} units: picked after looking, so not evidence."
-             if before["wins"] + before["losses"] > 0 else "")
-    met = (done >= betting.STRONG_NEEDED and k.get("profit", 0) > 0 and toward is not None and toward > away)
-    status = ("The test set for making these a recommendation (150 settled, profitable, the market moving toward "
-              "more than away) is met. They stay on trial anyway: the profit could still be luck, and most were at "
-              "a worse price than the close." if met else
-              "Not a recommendation until the bets settle profitable with the market moving toward them.")
-    return ("<h3>Strong leans: on trial</h3><p class='sub'>Where our chance is 15 or more points above the books'. "
-            "Across the first three weeks our numbers were overconfident everywhere else (the books' read with a "
-            f"fifth of ours fitted best), but these big disagreements did better than the books. Since "
-            f"{betting.FORWARD_FROM}: {rec}{moved}. {status}{early} "
-            "Rushing-yard leans are not shown: 41% on 128.</p>"
+    return ("<h3>Recommended: strong leans</h3><p class='sub'>Where our chance is 15 or more points above the books'. "
+            f"Since {betting.FORWARD_FROM}: {rec}{moved}. That met the test set for them, but it could still be luck "
+            "and most were at a worse price than the close, so keep stakes small, and take only the price shown or "
+            "better. Each also shows its expected profit on a cautious estimate, four parts the books' chance to "
+            "one of ours. Rushing-yard leans are left out: 41% on 128.</p>"
             + table(strong, "None right now.", verb="Strong lean"))
 
 
@@ -180,11 +170,12 @@ def render(cfg: Config) -> str:
     market = [r for r in rows if r.get("kind") in ("way off", "market") and r["ev_market"] > 0 and r["ev"] > 0]
     model = [r for r in rows if r.get("kind") == "model" and not r.get("strong")]
     strong = [r for r in rows if r.get("strong")]
+    lean_recs = _strong_block(data, strong, table)
     fwd = (data.get("by_kind") or {}).get("market_forward") or {}
     trial = (f"{fwd.get('settled', 0)} settled since {betting.MARKET_FORWARD_FROM}, {fwd.get('wins', 0)}-"
              f"{fwd.get('losses', 0)}, {fwd.get('profit', 0):+.1f} units" if fwd.get("settled") else
              f"none settled since {betting.MARKET_FORWARD_FROM} yet")
-    tables = ("<h3>Prices the other books say are wrong: on trial</h3><p class='sub'>Each one pays more than "
+    tables = (lean_recs + "<h3>Prices the other books say are wrong: on trial</h3><p class='sub'>Each one pays more than "
               "the other books' read says it should, and more than the combined read does: positive expected "
               "profit <i>if</i> the other books are right and the price is still there. Until Dec 1 they lost "
               "(94-99, -3.3%): the price was judged against quotes read up to 90 minutes earlier, so a book that "
@@ -199,8 +190,7 @@ def render(cfg: Config) -> str:
                 "other here and our per-stat projection does not; on the books' read these lose money, so they are leans, "
                 "not bets. Unproven: our edge over the market has three weeks behind it, so "
                 "these are graded separately below before they mean anything.</p>"
-              + table(model, "None.", verb="Lean")
-              + _strong_block(data, strong, table))
+              + table(model, "None.", verb="Lean"))
     def close(k: dict) -> str:
         bits = []
         if k.get("clv_hit") is not None:
@@ -222,7 +212,7 @@ def render(cfg: Config) -> str:
     by_kind = ""
     for kind, label in (("way off", "Way off"), ("market", "Books' read"), ("market_forward", "Books' read, read together (from Dec 2)"),
                         ("model", "Our projection only"),
-                        ("strong", "Strong leans, every week"), ("strong_forward", "Strong leans, trial (from Nov 25)")):
+                        ("strong", "Strong leans, every week"), ("strong_forward", "Strong leans, recommended (from Nov 25)")):
         k = (data.get("by_kind") or {}).get(kind)
         if k and k.get("flagged"):
             by_kind += (f"<li><b>{label}</b>: {k['flagged']} flagged, {k.get('wins', 0)}-{k.get('losses', 0)}, "
@@ -236,7 +226,7 @@ def render(cfg: Config) -> str:
         + f"</td><td>{_e(BOOK.get(r['book'], r['book']))}</td><td>{r['win']:.0%}</td><td>{r['payout']:.1f}x</td>"
         f"<td><b>{r['ev']:+.1%}</b></td><td>{r['ev_legs']:+.1%}</td></tr>" for r in par)
     parlay = (
-        "<h3>Parlays</h3><p class='sub'>Two or three of the recommended bets above, at the same book and from "
+        "<h3>Parlays</h3><p class='sub'>Two or three of the bets above that the books' own read recommends, at the same book and from "
         "different games (so they don't move together). A parlay pays the legs' odds multiplied and wins only if "
         "all do, so a parlay of good prices multiplies the edge &mdash; <i>and the error in the chances</i>, and the "
         "book's margin on any leg that isn't an edge. It wins far less often, so keep the stake smaller than a "

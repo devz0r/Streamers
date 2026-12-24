@@ -3,6 +3,16 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Strong leans are recommendations, 24 December 2026
+
+The owner's call after the entry below: they met the written rule. The tab
+lists as recommended a strong lean worth 2%+ on the combined read (as the
+bets in its record were) that is still a profit on the books' chance with a
+fifth of ours (153 of the 156 settled ones were; +9.2% on those). They join
+the phone alert, after the books'-read prices, and stay out of parlays.
+Expected profit on the books' own read is negative for these: the case for
+them is the record. Look again after week 17.
+
 ## Strong leans reach their test, 24 December 2026
 
 The rule (week 12): promote after 150 settled, profitable, with the market

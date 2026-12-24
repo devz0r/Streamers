@@ -221,13 +221,16 @@ def test_the_page_shows_a_lean_on_the_books_read_and_strong_leans_on_trial(tmp_c
     (tmp_path / "betting_board.json").write_text(json.dumps(data))
     html = betting_page.render(cfg)
     assert "on 80% the books' read" in html and "+8.0%" in html             # 0.5 + 0.2 * 0.2 = 0.54 chance at 2.0 -> +8%
-    assert "Strong leans: on trial" in html and "2 settled (150 needed), 1-1" in html and "Big Gap" in html
-    assert "they were 2-0, +1.5 units" in html and "Not a recommendation until" in html           # the earlier bets alone
-    data["by_kind"]["strong_forward"] = {"settled": 156, "wins": 87, "losses": 69, "profit": 14.8, "move_toward": 0.49,
-                                         "move_away": 0.27}
-    (tmp_path / "betting_board.json").write_text(json.dumps(data))
-    assert "is met. They stay on trial anyway" in betting_page.render(cfg)
+    assert "Recommended: strong leans" in html and "1-1, +0.0 units on 2 settled" in html and "Big Gap" in html
+    assert html.index("Recommended: strong leans") < html.index("not recommended")
 
+
+def test_a_strong_lean_is_recommended_only_while_the_cautious_estimate_pays():
+    rows = pd.DataFrame([dict(kind="model", stat="receptions", p_ours=0.70, p_market=0.50, ev=0.40, price=100.0),
+                         dict(kind="model", stat="receptions", p_ours=0.70, p_market=0.50, ev=0.40, price=-150.0),
+                         dict(kind="model", stat="receptions", p_ours=0.70, p_market=0.50, ev=0.01, price=100.0),
+                         dict(kind="model", stat="receptions", p_ours=0.55, p_market=0.50, ev=0.10, price=100.0)])
+    assert list(betting.is_recommended_lean(rows)) == [True, False, False, False]
 
 
 def test_a_price_is_judged_only_against_quotes_read_with_it():

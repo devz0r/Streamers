@@ -356,7 +356,7 @@ def path(cfg: Config):
 
 def new_recommended(board_: pd.DataFrame, cfg: Config, stamp: str) -> dict:
     """The recommended prices (the books' read and the combined one both
-    positive) this pull would log for the first time, as ``results/betting_alert.json``
+    positive, or a recommended lean: :func:`is_recommended_lean`) this pull would log for the first time, as ``results/betting_alert.json``
     -- what the workflow turns into a phone alert. Rewritten every build (empty when
     there is nothing new), with the build's time so a stale file is never alerted twice.
     One line per bet: no secrets, only what the Betting tab already shows."""
@@ -364,17 +364,22 @@ def new_recommended(board_: pd.DataFrame, cfg: Config, stamp: str) -> dict:
 
     new = []
     if board_ is not None and len(board_):
-        rec = board_[board_["kind"].isin(["way off", "market"]) & (board_["ev_market"] > 0) & (board_["ev"] > 0)]
+        lean = is_recommended_lean(board_) & ~board_["stat"].isin(NO_LEANS)
+        rec = board_[(board_["kind"].isin(["way off", "market"]) & (board_["ev_market"] > 0) & (board_["ev"] > 0)) | lean]
         k = KEY + ["side", "line", "book"]
         p = path(cfg)
         if len(rec) and p.exists():
             old = pd.read_parquet(p)
             seen = set(map(tuple, old[k].to_numpy().tolist())) if len(old) else set()
             rec = rec[[tuple(r) not in seen for r in rec[k].to_numpy().tolist()]]
-        for r in rec.sort_values("ev_market", ascending=False).head(8).itertuples():
+        rec = rec.assign(mix=mixed_ev(rec) if "p_ours" in rec else np.nan)
+        rec["why"] = [f"{m:+.0%} on the other books' read" if k != "model" else f"strong lean, {x:+.0%} cautious estimate"
+                      for k, m, x in zip(rec["kind"], rec["ev_market"], rec["mix"])]
+        rec = rec.assign(_first=rec["kind"] == "model").sort_values(["_first", "ev_market"], ascending=[True, False])
+        for r in rec.head(8).itertuples():
             new.append({"player": r.player, "stat": r.stat, "side": r.side, "line": float(r.line), "book": r.book,
                         "price": float(r.price), "ev_market": round(float(r.ev_market), 3), "kind": r.kind,
-                        "read_at": str(r.logged_at)})
+                        "why": r.why, "read_at": str(r.logged_at)})
     out = {"built_at": stamp, "new": new}
     f = cfg.path("results") / "betting_alert.json"
     f.parent.mkdir(parents=True, exist_ok=True)
@@ -499,6 +504,23 @@ def is_strong(df: pd.DataFrame) -> pd.Series:
     return (df["kind"] == "model") & (gap >= STRONG_GAP) & ~df["stat"].isin(NO_LEANS)
 
 
+def mixed_ev(df: pd.DataFrame) -> pd.Series:
+    """Expected profit per unit at the price, on the books' chance with :data:`OURS_SHARE` of ours."""
+    p = pd.to_numeric(df["p_market"], errors="coerce")
+    p = p + OURS_SHARE * (pd.to_numeric(df["p_ours"], errors="coerce") - p)
+    dec = np.array([_decimal(float(x)) for x in df["price"]])
+    return p * dec - 1.0
+
+
+def is_recommended_lean(df: pd.DataFrame) -> pd.Series:
+    """A strong lean that is a recommendation (DECISIONS.md, "Strong leans are
+    recommendations"): worth :data:`MIN_EV` on the combined read, as the bets
+    in its record were, and still a profit on the cautious one (:func:`mixed_ev`)."""
+    if df.empty or "p_ours" not in df:
+        return pd.Series(False, index=df.index)
+    return is_strong(df) & (df["ev"] >= MIN_EV) & (mixed_ev(df) > 0)
+
+
 def summary_by_kind(bets: pd.DataFrame) -> dict:
     if bets is None or bets.empty or "kind" not in bets:
         return {}
@@ -556,7 +578,7 @@ def build(cfg: Config, lines: pd.DataFrame, started: set[str] | None = None, now
     par = parlays(flagged)
     leans = flagged[(flagged["kind"] == "model") & (flagged["ev"] > 0) & ~flagged["stat"].isin(NO_LEANS)] \
         if len(flagged) else flagged
-    strong = leans[is_strong(leans)].sort_values("p_ours", ascending=False).head(15) if len(flagged) else flagged
+    strong = leans[is_recommended_lean(leans)].sort_values("p_ours", ascending=False).head(15) if len(flagged) else flagged
     rows = pd.concat([flagged[flagged["kind"] != "model"].head(30),
                       leans[~leans.index.isin(strong.index)].head(20),
                       strong.assign(strong=True)]) if len(flagged) else flagged
