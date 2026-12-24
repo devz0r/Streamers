@@ -124,7 +124,7 @@
             "WR/TE"
           ],
           "on_bye": false,
-          "platform_projection": 15.78,
+          "platform_projection": 15.09,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -704,7 +704,7 @@
             "WR/RB"
           ],
           "on_bye": false,
-          "platform_projection": 9.82,
+          "platform_projection": 9.83,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -784,7 +784,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": 10.59,
+          "platform_projection": 10.6,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -2282,7 +2282,7 @@
             "WR/TE"
           ],
           "on_bye": false,
-          "platform_projection": 8.75,
+          "platform_projection": 9.28,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -3621,7 +3621,7 @@
             "WR/RB"
           ],
           "on_bye": false,
-          "platform_projection": 10.17,
+          "platform_projection": 10.21,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -4296,7 +4296,7 @@
             "WR/RB"
           ],
           "on_bye": false,
-          "platform_projection": 16.28,
+          "platform_projection": 16.39,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -5373,7 +5373,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": 9.5,
+          "platform_projection": 9.44,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -5802,7 +5802,7 @@
             "WR/TE"
           ],
           "on_bye": false,
-          "platform_projection": 13.06,
+          "platform_projection": 12.45,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -6301,7 +6301,7 @@
             "SUPERFLEX"
           ],
           "on_bye": false,
-          "platform_projection": 17.96,
+          "platform_projection": 18.0,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -6465,7 +6465,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": 10.0,
+          "platform_projection": 9.94,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -6711,7 +6711,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": 10.78,
+          "platform_projection": 10.7,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -7712,7 +7712,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": 10.8,
+          "platform_projection": 10.74,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -10547,7 +10547,7 @@
             "K"
           ],
           "on_bye": false,
-          "platform_projection": 10.17,
+          "platform_projection": 9.39,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -10881,7 +10881,7 @@
             "WR/TE"
           ],
           "on_bye": false,
-          "platform_projection": 9.2,
+          "platform_projection": 8.77,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -11129,7 +11129,7 @@
             "DST"
           ],
           "on_bye": false,
-          "platform_projection": 11.14,
+          "platform_projection": 11.08,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -11978,7 +11978,7 @@
             "SUPERFLEX"
           ],
           "on_bye": false,
-          "platform_projection": 18.21,
+          "platform_projection": 17.32,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -12226,7 +12226,7 @@
             "WR/TE"
           ],
           "on_bye": true,
-          "platform_projection": 3.75,
+          "platform_projection": 0.0,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -12472,7 +12472,7 @@
             "WR/TE"
           ],
           "on_bye": false,
-          "platform_projection": 6.78,
+          "platform_projection": 6.8,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -13650,7 +13650,7 @@
             "WR/TE"
           ],
           "on_bye": false,
-          "platform_projection": 7.97,
+          "platform_projection": 7.49,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -13899,7 +13899,7 @@
             "WR/RB"
           ],
           "on_bye": false,
-          "platform_projection": 17.95,
+          "platform_projection": 17.94,
           "season_avg": 0.0,
           "percent_owned": null,
           "projection": null,
@@ -16012,7 +16012,7 @@
         "SUPERFLEX"
       ],
       "on_bye": false,
-      "platform_projection": 11.65,
+      "platform_projection": 10.91,
       "season_avg": 6.55,
       "percent_owned": 0.78,
       "projection": null,
@@ -23229,7 +23229,7 @@
         "WR/RB"
       ],
       "on_bye": false,
-      "platform_projection": 2.74,
+      "platform_projection": 2.75,
       "season_avg": 6.72,
       "percent_owned": 38.08,
       "projection": null,
@@ -24225,7 +24225,7 @@
         "WR/RB"
       ],
       "on_bye": false,
-      "platform_projection": 11.66,
+      "platform_projection": 11.62,
       "season_avg": 3.15,
       "percent_owned": 15.14,
       "projection": null,
@@ -24308,7 +24308,7 @@
         "WR/RB"
       ],
       "on_bye": false,
-      "platform_projection": 6.22,
+      "platform_projection": 6.24,
       "season_avg": 5.46,
       "percent_owned": 14.45,
       "projection": null,
@@ -25470,7 +25470,7 @@
         "WR/RB"
       ],
       "on_bye": false,
-      "platform_projection": 8.24,
+      "platform_projection": 8.39,
       "season_avg": 6.87,
       "percent_owned": 2.26,
       "projection": null,
@@ -27545,7 +27545,7 @@
         "WR/RB"
       ],
       "on_bye": false,
-      "platform_projection": 0.0,
+      "platform_projection": 2.35,
       "season_avg": 3.23,
       "percent_owned": 0.27,
       "projection": null,
@@ -28043,7 +28043,7 @@
         "WR/RB"
       ],
       "on_bye": false,
-      "platform_projection": 6.97,
+      "platform_projection": 6.89,
       "season_avg": 1.84,
       "percent_owned": 0.18,
       "projection": null,
@@ -28209,7 +28209,7 @@
         "WR/RB"
       ],
       "on_bye": false,
-      "platform_projection": 2.65,
+      "platform_projection": 0.0,
       "season_avg": 2.27,
       "percent_owned": 0.17,
       "projection": null,
@@ -39415,7 +39415,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 10.37,
+      "platform_projection": 10.42,
       "season_avg": 12.3,
       "percent_owned": 86.3,
       "projection": null,
@@ -39835,7 +39835,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 8.83,
+      "platform_projection": 8.43,
       "season_avg": 8.94,
       "percent_owned": 38.07,
       "projection": null,
@@ -40087,7 +40087,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 4.92,
+      "platform_projection": 4.91,
       "season_avg": 5.88,
       "percent_owned": 32.35,
       "projection": null,
@@ -40675,7 +40675,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 9.54,
+      "platform_projection": 9.08,
       "season_avg": 8.78,
       "percent_owned": 24.83,
       "projection": null,
@@ -44287,7 +44287,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 3.19,
+      "platform_projection": 3.23,
       "season_avg": 3.87,
       "percent_owned": 1.27,
       "projection": null,
@@ -47899,7 +47899,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 2.22,
+      "platform_projection": 2.14,
       "season_avg": 0.47,
       "percent_owned": 0.12,
       "projection": null,
@@ -49411,7 +49411,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 1.67,
+      "platform_projection": 3.41,
       "season_avg": 2.43,
       "percent_owned": 0.08,
       "projection": null,
@@ -50755,7 +50755,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 4.65,
+      "platform_projection": 4.38,
       "season_avg": 1.52,
       "percent_owned": 0.05,
       "projection": null,
@@ -56214,7 +56214,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 7.57,
+      "platform_projection": 7.19,
       "season_avg": 8.97,
       "percent_owned": 53.9,
       "projection": null,
@@ -56961,7 +56961,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 8.11,
+      "platform_projection": 7.74,
       "season_avg": 7.81,
       "percent_owned": 25.65,
       "projection": null,
@@ -58870,7 +58870,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 1.42,
+      "platform_projection": 1.37,
       "season_avg": 2.05,
       "percent_owned": 0.26,
       "projection": null,
@@ -58953,7 +58953,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 1.35,
+      "platform_projection": 1.29,
       "season_avg": 2.6,
       "percent_owned": 0.23,
       "projection": null,
@@ -60779,7 +60779,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 1.45,
+      "platform_projection": 1.46,
       "season_avg": 1.48,
       "percent_owned": 0.06,
       "projection": null,
@@ -61526,7 +61526,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 0.72,
+      "platform_projection": 2.09,
       "season_avg": 2.71,
       "percent_owned": 0.05,
       "projection": null,
@@ -61692,7 +61692,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 3.8,
+      "platform_projection": 0.0,
       "season_avg": 3.38,
       "percent_owned": 0.05,
       "projection": null,
@@ -62605,7 +62605,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 0.98,
+      "platform_projection": 0.99,
       "season_avg": 1.09,
       "percent_owned": 0.03,
       "projection": null,
@@ -64763,7 +64763,7 @@
         "WR/TE"
       ],
       "on_bye": false,
-      "platform_projection": 0.0,
+      "platform_projection": 2.3,
       "season_avg": 0.46,
       "percent_owned": 0.01,
       "projection": null,
@@ -73587,7 +73587,7 @@
         "K"
       ],
       "on_bye": false,
-      "platform_projection": 5.58,
+      "platform_projection": 4.77,
       "season_avg": 6.21,
       "percent_owned": 4.81,
       "projection": null,
@@ -76067,7 +76067,7 @@
         "DST"
       ],
       "on_bye": false,
-      "platform_projection": 8.77,
+      "platform_projection": 8.71,
       "season_avg": 10.68,
       "percent_owned": 50.96,
       "projection": null,
@@ -76387,7 +76387,7 @@
         "DST"
       ],
       "on_bye": false,
-      "platform_projection": 7.43,
+      "platform_projection": 7.67,
       "season_avg": 6.46,
       "percent_owned": 34.28,
       "projection": null,
@@ -76467,7 +76467,7 @@
         "DST"
       ],
       "on_bye": false,
-      "platform_projection": 8.11,
+      "platform_projection": 8.05,
       "season_avg": 8.86,
       "percent_owned": 30.1,
       "projection": null,
@@ -77027,7 +77027,7 @@
         "DST"
       ],
       "on_bye": false,
-      "platform_projection": 10.95,
+      "platform_projection": 10.89,
       "season_avg": 5.64,
       "percent_owned": 1.92,
       "projection": null,
@@ -77262,11 +77262,11 @@
     "my_team_id": "3",
     "opponent_team_id": "5",
     "my_platform_projection": 121.33,
-    "opp_platform_projection": 124.9,
+    "opp_platform_projection": 124.87,
     "my_points": 0.0,
     "opp_points": 0.0
   },
-  "synced_at": "2026-12-24T14:12:06.929510+00:00",
+  "synced_at": "2026-12-24T14:26:50.692647+00:00",
   "extra": {
     "nfl_week": 16,
     "current_week": 16,
