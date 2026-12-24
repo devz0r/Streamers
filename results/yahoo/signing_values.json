@@ -1,5 +1,30 @@
 {
   "week": 16,
-  "synced_at": "2026-12-24T19:14:50.904600+00:00",
-  "values": []
+  "synced_at": "2026-12-24T21:09:23.731061+00:00",
+  "values": [
+    {
+      "name": "Brandon Aiyuk",
+      "team": "WAS",
+      "seen": "2026-11-25T19:38:41.524902+00:00",
+      "roster": null,
+      "listed_now": "DEV",
+      "missed": 4,
+      "odds": 0.09147206544814374,
+      "share": 0.042162905167503754,
+      "playing": 10.28,
+      "expected": 0.43343466512193857
+    },
+    {
+      "name": "Joe Mixon",
+      "team": "SEA",
+      "seen": "2026-12-09T15:14:29.137807+00:00",
+      "roster": "DEV",
+      "listed_now": "DEV",
+      "missed": 2,
+      "odds": 0.13527159350292764,
+      "share": 0.050945752117983155,
+      "playing": 12.33,
+      "expected": 0.6281611236147323
+    }
+  ]
 }

@@ -1,7 +1,7 @@
 {
   "247e54a87730de77db8ddc6f": {
-    "at": "2026-12-24T14:14:01.593923+00:00",
-    "body": "Check inactives around Sun 2:55 PM ET. If ruled out \u2014 Move Mike Evans to IR if eligible. Check availability and add Xavier Restrepo. Start Xavier Restrepo at FLEX.",
+    "at": "2026-12-24T21:11:14.616700+00:00",
+    "body": "Check inactives around Sun 2:55 PM ET. If ruled out \u2014 Move Mike Evans to IR if eligible. Check availability and add Xavier Restrepo. Start Xavier Restrepo at WR.",
     "check": "2026-12-27T19:55:00+00:00",
     "lock": "2026-12-27T21:05:00+00:00",
     "title": "Watch \u00b7 Mike Evans \u00b7 backup Xavier Restrepo",
@@ -15,12 +15,20 @@
     "title": "Watch \u00b7 Drake London \u00b7 backup Harrison Wallace III",
     "urgent": false
   },
-  "8805103c1f526e6e6ec9ceac": {
-    "at": "2026-12-23T23:45:29.692873+00:00",
-    "body": "Breece Hall locks before expected news on Mike Evans. Decide whether to wait.",
+  "790afaab9d150228e26c83a6": {
+    "at": "2026-12-24T21:11:14.616700+00:00",
+    "body": "Jalen Coker is questionable. Start Breece Hall at FLEX. Match all slots to the recommended lineup in Streamers.",
     "check": null,
     "lock": "2026-12-27T18:00:00+00:00",
-    "title": "Earlier backup \u00b7 Breece Hall",
+    "title": "Change starters \u00b7 Jalen Coker \u2192 Breece Hall",
+    "urgent": false
+  },
+  "8805103c1f526e6e6ec9ceac": {
+    "at": "2026-12-24T21:11:14.616700+00:00",
+    "body": "Jalen Coker locks before expected news on Mike Evans. Decide whether to wait.",
+    "check": null,
+    "lock": "2026-12-27T18:00:00+00:00",
+    "title": "Earlier backup \u00b7 Jalen Coker",
     "urgent": false
   }
 }
