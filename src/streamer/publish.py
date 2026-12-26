@@ -1344,7 +1344,7 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
     log = logging.getLogger(__name__)
     name = bound.profile
     cfg = _light_cfg(bound) if light else bound
-    report = build_report(snap, cfg)
+    report = build_report(snap, cfg, every=primary)
     report.light = light
     if primary:
         try:
@@ -1554,6 +1554,13 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
                                                 for t in getattr(snap, "_league_trades", None) or []]
                 except Exception as exc:  # noqa: BLE001 - a bonus section
                     log.warning("trade evaluator for %s skipped: %s", name, exc)
+    if primary:
+        try:
+            from .roster import would_start
+
+            report.would_start = would_start.build(report, engine.worth_mean() if engine is not None else None)
+        except Exception as exc:  # noqa: BLE001 - a bonus answer never blocks the page
+            log.warning("would-start answers for %s skipped: %s", name, exc)
     try:
         from .roster import sanity
 

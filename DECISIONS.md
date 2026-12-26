@@ -12495,3 +12495,25 @@ change a call.
 Waivers. On a phone it takes Trades' place in the bottom bar (Trades is under
 More). The Players and free-agent lists mark a final score as final: A.J.
 Dillon's 7.8 read as a projection after his game was over.
+
+## Would he start? (week 16, 2026)
+
+**Question.** Could a free agent carry a button that runs the simulation and
+says whether he would start?
+
+**Decision.** Yes, with the answers worked out at each refresh (`roster/would_start.py`)
+and only looked up on the page. Run in the browser it would need every
+player's draws and a second copy of the lineup rules, and could disagree with
+the lineup. Every free agent at a skill position who can still play (the best
+150 by projection) is drawn in the lineup's simulation and put through
+`WeekSim.move`, the check a flagged pickup passes, with up to six drops tried,
+cheapest first. D/ST and K read off the streaming table. The answer is yes,
+too close to call, cover for a questionable starter, no (with what starting
+him anyway would cost), or why he cannot play.
+
+**Agreement.** For your own team the flagged pickups are now chosen from the
+same players, not only those projected within three points of a starter, so a
+yes on the button is a yes on the Streamers tab (which lists the best six).
+
+**Cost.** About 15 to 25 seconds a league at each refresh. Other teams' views
+do not carry the button.

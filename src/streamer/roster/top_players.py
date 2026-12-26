@@ -54,7 +54,7 @@ def build(snapshot: LeagueSnapshot, model, seen: dict | None = None) -> dict | N
         per_week = scores.mean(axis=1)
         s = (seen or {}).get(pid)
         rows.append({
-            "name": p.name, "pos": p.position, "team": p.team or "", "status": p.status or "",
+            "id": p.player_id, "name": p.name, "pos": p.position, "team": p.team or "", "status": p.status or "",
             "owner": team.name if team else "FA", "mine": bool(team and team.team_id == mine),
             "vor": round(float(vor.mean()), 1),
             "up": round(float(np.quantile(vor, 0.9)), 1),
