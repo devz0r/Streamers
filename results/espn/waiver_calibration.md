@@ -4,7 +4,7 @@ Shadow evaluation only. The target is next week's rival ownership. Unobserved or
 
 The transaction log contains 10 executed rival waiver additions. These may predate the forecasts. Only roster observations enter the weekly scores.
 
-Through 2026-12-25 14:00 ET. 14283 forecast rows across all refreshes. 763 eligible weekly player decisions.
+Through 2026-12-26 07:32 ET. 14421 forecast rows across all refreshes. 763 eligible weekly player decisions.
 
 The last pre-clear forecast before 2 a.m. Wednesday ET is graded a week later. Missing listings and our own holdings stay ungraded. Changes are adjusted minus original. Lower loss is better.
 

@@ -1,8 +1,8 @@
 {
   "week": 16,
   "season": 2026,
-  "roster_sync": "2026-12-26T06:38:41.091129+00:00",
-  "enabled": false,
-  "reason": "Final scores are still awaiting player statistics.",
+  "roster_sync": "2026-12-26T12:30:40.114694+00:00",
+  "enabled": true,
+  "reason": "",
   "team_views": 0
 }
