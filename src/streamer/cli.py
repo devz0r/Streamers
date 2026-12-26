@@ -154,6 +154,7 @@ def _print_rankings(rankings, cfg: Config, limit: int) -> None:
 def cmd_rank(args: argparse.Namespace, cfg: Config) -> int:
     from .publish import publish_profiles
 
+    _refresh_lagging(args, cfg)
     ranked = {}
     for bound in _selected(args, cfg):
         ranked[bound.profile] = _rank_one(args, bound)
@@ -166,6 +167,15 @@ def cmd_rank(args: argparse.Namespace, cfg: Config) -> int:
         for name, panel in panels.items():
             print(f"  {name} team advice: {panel.get('_issue') or 'enabled'}")
     return 0
+
+
+def _refresh_lagging(args: argparse.Namespace, cfg: Config) -> None:
+    """Before a run reads its stats: fetch again any that miss a finished game."""
+    if args.offline:
+        return
+    from .data.nflverse import expire_lagging_stats
+
+    expire_lagging_stats(args.season or cfg.current_season, args.week, cfg)
 
 
 def _rank_one(args: argparse.Namespace, cfg: Config):
@@ -379,6 +389,7 @@ def cmd_publish(args: argparse.Namespace, cfg: Config) -> int:
     from .publish import publish_profiles
     from .rankings import rank_week
 
+    _refresh_lagging(args, cfg)
     ranked = {}
     for bound in _selected(args, cfg):
         print(f"  ranking {bound.profile_description}...")

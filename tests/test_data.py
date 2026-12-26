@@ -270,3 +270,58 @@ def test_only_the_current_season_expires(cfg):
     season = cfg.current_season
     assert live_max_age(season, cfg) == LIVE_MAX_AGE_HOURS
     assert live_max_age(season - 1, cfg) is None
+
+
+def _lagging_cache(tmp_cfg, monkeypatch, stats_teams, pbp_homes):
+    """A week with KC at DEN final and BUF at NYJ still to come, cached just now."""
+    from streamer.data import nflverse
+
+    season = tmp_cfg.current_season
+    games = pd.DataFrame({
+        "season": season, "week": 16, "team": ["KC", "DEN", "BUF", "NYJ"],
+        "is_home": [0, 1, 0, 1], "team_score": [20.0, 0.0, None, None],
+    })
+    monkeypatch.setattr(nflverse, "games_frame", lambda cfg: games)
+    raw = tmp_cfg.raw_dir
+    # Last week's rows are there for everyone; only this week's can be missing.
+    stats = [(15, t) for t in games.team] + [(16, t) for t in stats_teams]
+    pd.DataFrame(stats, columns=["week", "team"]).to_parquet(raw / f"player_stats_{season}.parquet")
+    pd.DataFrame({"week": [16]}).to_parquet(raw / f"ff_opportunity_{season}.parquet")
+    plays = [(15, "KC"), (15, "DEN")] + [(16, t) for t in pbp_homes]
+    pd.DataFrame(plays, columns=["week", "home_team"]).to_parquet(raw / f"pbp_{season}.parquet")
+    return season, lambda name: nflverse.is_stale(raw / f"{name}_{season}.parquet", 6)
+
+
+def test_stats_missing_a_finished_game_are_fetched_again(tmp_cfg, monkeypatch):
+    from streamer.data.nflverse import expire_lagging_stats
+
+    season, due = _lagging_cache(tmp_cfg, monkeypatch, ["DEN"], [])
+    assert not due("player_stats")
+    assert len(expire_lagging_stats(season, 16, tmp_cfg)) == 3
+    assert due("player_stats") and due("ff_opportunity") and due("pbp")
+
+
+def test_stats_holding_every_finished_game_stay_cached(tmp_cfg, monkeypatch):
+    from streamer.data.nflverse import expire_lagging_stats
+
+    season, due = _lagging_cache(tmp_cfg, monkeypatch, ["KC", "DEN"], ["DEN"])
+    assert expire_lagging_stats(season, 16, tmp_cfg) == []
+    assert not (due("player_stats") or due("ff_opportunity") or due("pbp"))
+
+
+def test_only_the_lagging_feed_is_fetched_again(tmp_cfg, monkeypatch):
+    from streamer.data.nflverse import expire_lagging_stats
+
+    season, due = _lagging_cache(tmp_cfg, monkeypatch, ["KC", "DEN"], [])
+    assert expire_lagging_stats(season, 16, tmp_cfg) == [f"pbp_{season}.parquet"]
+    assert due("pbp") and not due("player_stats")
+
+
+def test_an_unreadable_cache_does_not_stop_the_run(tmp_cfg, monkeypatch):
+    from streamer.data import nflverse
+
+    def down(cfg):
+        raise RuntimeError("nflverse unreachable")
+
+    monkeypatch.setattr(nflverse, "games_frame", down)
+    assert nflverse.expire_lagging_stats(tmp_cfg.current_season, 16, tmp_cfg) == []

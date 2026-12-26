@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 
 import numpy as np
 import pandas as pd
@@ -267,6 +268,46 @@ def load_injuries(season: int, cfg: Config | None = None, refresh: bool = False)
     except Exception as exc:  # noqa: BLE001 - practice reports refine a tag; never block a projection
         log.warning("could not load injury reports for %s: %s", season, exc)
         return pd.DataFrame()
+
+
+def expire_lagging_stats(season: int, week: int, cfg: Config | None = None) -> list[str]:
+    """Mark this season's cached stats as due when they miss a finished game.
+
+    nflverse posts a final score hours before that game's play-by-play and
+    player stats, so a run in between caches files without them, and team
+    advice stays paused until they are read. Waiting out the usual cache age
+    would prolong that after the stats are published. Only the files' age
+    changes: if the next fetch fails, the cached copy is still used. Never
+    raises. Returns the files marked.
+    """
+    cfg = cfg or get_config()
+    marked: list[str] = []
+    try:
+        games = games_frame(cfg)
+        slate = games[(games["season"] == season) & (games["week"] == week)]
+        final = set(slate.loc[slate["team_score"].notna(), "team"])
+        if not final:
+            return marked
+        for name, column, group in (("pbp", "home_team", ("pbp",)),
+                                    ("player_stats", "team", ("player_stats", "ff_opportunity"))):
+            path = cfg.raw_dir / f"{name}_{season}.parquet"
+            if not path.exists():
+                continue
+            held = pd.read_parquet(path, columns=["week", column])
+            have = set(normalize_team_series(held.loc[held["week"] == week, column]))
+            # Play-by-play names both teams on every row, so its home teams suffice.
+            want = final & set(slate.loc[slate["is_home"] == 1, "team"]) if name == "pbp" else final
+            if want <= have:
+                continue
+            for each in group:
+                stale = cfg.raw_dir / f"{each}_{season}.parquet"
+                if stale.exists():
+                    os.utime(stale, (0, 0))
+                    marked.append(stale.name)
+            log.info("%s lacks finished games of %s; fetching it again", path.name, ", ".join(sorted(want - have)))
+    except Exception as exc:  # noqa: BLE001 - the ordinary cache age still applies
+        log.warning("could not check the cached stats for finished games: %s", exc)
+    return marked
 
 
 def games_frame(cfg: Config | None = None, refresh: bool = False) -> pd.DataFrame:
