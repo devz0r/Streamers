@@ -62,6 +62,8 @@ ul.sub, ol.steps { padding-left: 1.2rem; }
 .profile-panel { display: none; }
 
 /* -- summary tiles ------------------------------------------------------ */
+.beat-table td.unit { white-space: normal; }
+.beat-table .why { margin: 4px 0 0; padding: 0; }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
 .kpi { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 13px 15px 12px; box-shadow: var(--shadow); cursor: pointer; color: inherit;

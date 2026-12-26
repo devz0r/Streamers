@@ -70,7 +70,7 @@ ICONS = {
     "more": "M5 12h.01M12 12h.01M19 12h.01",
 }
 #: The tabs a phone's bottom bar shows; the rest sit behind "More".
-PHONE_TABS = ("hub", "lineup", "waivers", "trades")
+PHONE_TABS = ("hub", "lineup", "streams", "waivers")
 
 
 def _icon(key: str) -> str:
@@ -255,8 +255,8 @@ def render_page(
         sections = {k: v for k, v in team.items() if not k.startswith("_")}
         sections["betting"] = _betting_tab(bound)
         sections["streams"] = "".join([
-            _badges(rankings, bound), _notices(rankings),
             f'<div class="team-streams">{team.get("streams", "")}</div>',
+            _badges(rankings, bound), _notices(rankings),
             _two_week_section(rankings, avail),
             _ranking_section("Defense / Special Teams", rankings.dst, "DST", int(conf["top_n"]), bound, avail,
                              pwin.get("DST")),
@@ -1479,8 +1479,9 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
             except Exception as exc:  # noqa: BLE001 - a bonus card
                 log.warning("playoff path for %s skipped: %s", name, exc)
             try:
-                from .roster.matchup import price_pickups
+                from .roster.matchup import check_title_moves, price_pickups
 
+                check_title_moves(report)
                 price_pickups(report, engine)
             except Exception as exc:  # noqa: BLE001 - pickups keep their P(win) without it
                 log.warning("pricing this week's pickups for %s skipped: %s", name, exc)

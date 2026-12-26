@@ -86,7 +86,7 @@
       $$(".card.taken", root).forEach(function (el) { el.classList.remove("taken"); });
       $$(".sec-pane", root).forEach(function (pane) {
         if (pane.dataset.tab === "players" || VIEW_TABS.indexOf(pane.dataset.tab) !== -1) {
-          pane.innerHTML = '<p class="sub">This roster has expired. <a href="">Reload the page</a> or see D/ST &amp; K for general rankings.</p>';
+          pane.innerHTML = '<p class="sub">This roster has expired. <a href="">Reload the page</a> or see Streamers for general D/ST and K rankings.</p>';
         }
       });
       delete original[root.dataset.league];
@@ -203,7 +203,7 @@
 
   // -- viewing as another team -------------------------------------------------
   // The team tabs are swapped for that team's, loaded from views/<league>/<id>.json;
-  // the league-wide tabs (D/ST & K rankings, Model) stay. Your own view is kept
+  // the league-wide tabs (the D/ST and K rankings, Model) stay. Your own view is kept
   // in memory and put back when you pick your team again.
   var VIEW_TABS = ["hub", "lineup", "roster", "waivers", "trades", "season"];
   var original = {};

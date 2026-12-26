@@ -34,7 +34,9 @@ def stream_edge(option, current) -> tuple[bool, bool]:
     """The streaming table and playoff Hub use the same swap thresholds."""
     gap = float(option.player.projection or 0) - float(current.player.projection or 0)
     delta = option.win_probability - current.win_probability
-    return gap >= MOVE_POINTS, delta >= max(0.005, 2 * option.noise)
+    clear = max(0.005, 2 * option.noise)
+    # More projected points is no reason to swap when the win chance is clearly lower.
+    return gap >= MOVE_POINTS and delta > -clear, delta >= clear
 
 
 def _path(cfg: Config):

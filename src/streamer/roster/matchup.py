@@ -11,9 +11,11 @@ from .lineup import (
     PickupOption,
     StreamOption,
     Wire,
+    best_by_key,
     optimise,
     pickup_options,
     stream_options,
+    week_sim,
 )
 
 
@@ -142,10 +144,19 @@ def build_report(snapshot: LeagueSnapshot, cfg: Config | None = None) -> Matchup
     if opp is None and me.team_id not in getattr(snapshot, "_playoff_byes", set()):
         notes.append("no matchup found in the snapshot; optimising for expected points only")
     wire = late_wire(snapshot, cfg)
+    units = {}
+    for pos in ("DST", "K"):
+        pool = [p for p in snapshot.free_agents if p.position == pos and p.projection is not None]
+        pool += [p for p in me.roster if p.position == pos and not p.in_ir_slot]
+        # Every unit you could start (the full K and D/ST lists show each one's P(win)).
+        units[pos] = sorted(pool, key=lambda p: -(p.projection or 0.0))[:40]
+    # The free agents worth trying are drawn in the lineup's own simulation, so
+    # P(win) with one of them and P(win) as you stand are the same games.
+    extras = [*pickup_pool(snapshot), *season_pool(snapshot), *units["DST"], *units["K"]] if opp else None
     result = optimise(
         me.roster, snapshot.starting_slots,
         opp.roster if opp else None,
-        n_sims=int(cfg.raw["roster"]["sims"]), wire=wire,
+        n_sims=int(cfg.raw["roster"]["sims"]), wire=wire, extras=extras,
     )
     if result.current is None:
         notes.append("no lineup is currently set on the platform")
@@ -160,13 +171,9 @@ def build_report(snapshot: LeagueSnapshot, cfg: Config | None = None) -> Matchup
 
     notes.extend(ir_notes(snapshot))
     streams: dict[str, list[StreamOption]] = {}
-    for pos in ("DST", "K"):
-        pool = [p for p in snapshot.free_agents if p.position == pos and p.projection is not None]
-        pool += [p for p in me.roster if p.position == pos and not p.in_ir_slot]
-        # Every unit you could start (the full K and D/ST lists show each one's P(win)).
-        pool = sorted(pool, key=lambda p: -(p.projection or 0.0))[:40]
+    for pos, pool in units.items():
         try:
-            streams[pos] = stream_options(result, pos, pool, n_sims=int(cfg.raw["roster"]["sims"]))
+            streams[pos] = stream_options(result, pos, pool, n_sims=int(cfg.raw["roster"]["sims"]), sim=result.sim)
         except Exception:  # noqa: BLE001 - a bonus table never blocks the report
             streams[pos] = []
     near: list[PickupOption] = []
@@ -190,10 +197,68 @@ PICKUPS_SHOWN = 6
 PICKUPS_NEAR = 3
 
 
+#: Free agents per position, by season value and room to grow, drawn in the
+#: week's simulation as well: the ones the title engine may recommend.
+SEASON_POOL = {"QB": 4, "RB": 12, "WR": 16, "TE": 10}
+
+
+def pickup_pool(snapshot: LeagueSnapshot, starters: list[tuple[str, PlayerRow]] | None = None) -> list[PlayerRow]:
+    """The free agents who could start for you this week: the best
+    projections at each position that come near the weakest starter they
+    could replace (``starters``; default: your best projected lineup)."""
+    from ..league.model import SLOT_ELIGIBILITY
+
+    if starters is None:
+        roster = [p for p in snapshot.my_team.roster if not p.in_ir_slot]
+        starters = best_by_key(roster, snapshot.starting_slots, lambda p: p.week_value).flat()
+    pool = []
+    for pos in ("QB", "RB", "WR", "TE"):
+        # The weakest starter he could replace sets the bar he has to come near.
+        bar = [p.week_value for slot, p in starters if pos in SLOT_ELIGIBILITY.get(slot, (slot,))]
+        floor = min(bar) - PICKUP_REACH if bar else 0.0
+        at = sorted((p for p in snapshot.free_agents
+                     if p.position == pos and p.team and not p.on_bye and not p.is_out and not p.locked
+                     and p.projection is not None and p.week_value >= floor),
+                    key=lambda p: -p.week_value)
+        pool.extend(at[:PICKUPS_PER_POSITION])
+    return pool
+
+
+def season_pool(snapshot: LeagueSnapshot) -> list[PlayerRow]:
+    """The free agents a waiver move for the season is likely to name."""
+    out = []
+    for pos, n in SEASON_POOL.items():
+        at = sorted((p for p in snapshot.free_agents
+                     if p.position == pos and p.team and not p.is_long_term_out and p.ros_value is not None
+                     and p.projection is not None),
+                    key=lambda p: -(float(p.ros_value or 0.0) + float(p.ros_sd or 0.0)))
+        out.extend(at[:n])
+    return out
+
+
+def _roster_open(snapshot: LeagueSnapshot) -> bool:
+    """An empty spot: a free agent can be added with nobody dropped."""
+    size = sum(snapshot.starting_slots.values()) + int(snapshot.bench_size or 0)
+    return bool(snapshot.bench_size) and sum(1 for p in snapshot.my_team.roster if not p.in_ir_slot) < size
+
+
+def _spare(o: PickupOption, drops: list[PlayerRow]) -> list[PlayerRow]:
+    """Of ``drops``, the ones who would not start with him on the roster."""
+    starting = {p.player_id for _s, p in o.lineup.flat()}
+    return [p for p in drops if p.player_id not in starting and not p.locked]
+
+
 def this_week_pickups(snapshot: LeagueSnapshot, opt: Optimisation, n_sims: int = 20000,
                       near: list | None = None, wire: Wire | None = None) -> list[PickupOption]:
     """Free agents who would raise your P(win) this week, each with the
     player he would start over and the cheapest one to drop.
+
+    Each is screened, then the move is made in the simulation your own
+    lineup was scored on: the drop gone, him on the roster, the lineup
+    chosen again by the optimiser's own rule (:meth:`lineup.WeekSim.move`).
+    Only one who still starts (or covers a questionable starter) and still
+    raises P(win) is returned, with that run's numbers -- what the page will
+    say once he is yours, unless the projections move.
 
     The drop is the bench player with the least rest-of-season value (as the
     waiver engine ranks them) who would not start this week, never one whose
@@ -201,32 +266,34 @@ def this_week_pickups(snapshot: LeagueSnapshot, opt: Optimisation, n_sims: int =
     engine re-prices the move with its own pick of drops
     (:func:`price_pickups`). ``near``, if given, receives the closest few
     that would not help."""
-    from ..league.model import SLOT_ELIGIBILITY
     from .title_moves import _droppable, drop_limits
 
+    if opt.opponent is None:
+        return []
     me = snapshot.my_team
-    pool = []
-    for pos in ("QB", "RB", "WR", "TE"):
-        # The weakest starter he could replace sets the bar he has to come near.
-        bar = [p.week_value for slot, p in opt.best_win.flat() if pos in SLOT_ELIGIBILITY.get(slot, (slot,))]
-        floor = min(bar) - PICKUP_REACH if bar else 0.0
-        at = sorted((p for p in snapshot.free_agents
-                     if p.position == pos and p.team and not p.on_bye and not p.is_out and not p.locked
-                     and p.projection is not None and p.week_value >= floor),
-                    key=lambda p: -p.week_value)
-        pool.extend(at[:PICKUPS_PER_POSITION])
-    options = pickup_options(opt, me.roster, snapshot.starting_slots, pool, n_sims=n_sims, wire=wire)
-    if near is not None:
-        near.extend([o for o in options if o.gain <= 0][:PICKUPS_NEAR])
-    out = []
+    pool = pickup_pool(snapshot, opt.best_win.flat())
+    roster = [p for p in me.roster if not p.in_ir_slot]
+    sim = opt.sim or week_sim(opt, roster, snapshot.starting_slots, pool, n_sims, wire=wire)
+    options = pickup_options(opt, roster, snapshot.starting_slots, pool, wire=wire, sim=sim)
+    out, missed = [], []
     for o in options:
         if o.gain <= 0:
+            missed.append(o)
             continue
-        starting = {p.player_id for _s, p in o.lineup.flat()}
-        drops = [p for p in _droppable(me.roster, o.player, limits=drop_limits(snapshot))
-                 if p.player_id not in starting and not p.locked]
-        o.drop = drops[0] if drops else None
+        drops = _spare(o, _droppable(me.roster, o.player, limits=drop_limits(snapshot)))
+        if not drops and not _roster_open(snapshot):
+            continue                                      # no way to fit him on the roster
+        drop = drops[0] if drops else None
+        got = sim.move(o.player, drop)
+        if got is None or not got.holds:
+            o.holds, o.drop = False, drop
+            missed.append(o)
+            continue
+        o.settle(got, opt.best_win.starters, drop)
         out.append(o)
+    out.sort(key=lambda o: -o.gain)
+    if near is not None:
+        near.extend(missed[:PICKUPS_NEAR])
     return out[:PICKUPS_SHOWN]
 
 
@@ -235,7 +302,8 @@ def price_pickups(report: MatchupReport, engine) -> None:
     the season, the drop included -- on the season engine (which must have
     simulated the pickups: ``TitleEngine(..., extra=...)``). Of the few
     drops cheapest to your title who would not start this week, the one that
-    keeps the most title odds is taken."""
+    keeps the most title odds is taken, among those with which he still
+    starts and helps this week."""
     import numpy as np
 
     from .title_moves import _droppable, drop_limits
@@ -247,22 +315,39 @@ def price_pickups(report: MatchupReport, engine) -> None:
     worth = engine.worth_mean() if report.pickups else {}
     stakes = getattr(report, "stakes", None)
     game = next((g for g in (stakes.games if stakes else []) if int(g.week) == int(report.snapshot.week)), None)
+    sim = report.optimisation.sim
     for o in report.pickups:
         if o.player.player_id not in engine.model.pid:
             continue
-        starting = {p.player_id for _s, p in o.lineup.flat()}
-        drops = [p for p in _droppable(me.roster, o.player, worth, drop_limits(report.snapshot))
-                 if p.player_id not in starting and not p.locked][: engine.n_drops]
+        drops = _spare(o, _droppable(me.roster, o.player, worth, drop_limits(report.snapshot)))[: engine.n_drops]
         best = None
         for d in drops:
+            week = sim.move(o.player, d) if sim is not None else None
+            if week is not None and not week.holds:
+                continue
             won = engine.value_now(o.player, d, per_sim=True)
             if best is None or won.mean() > best[1].mean():
-                best = (d, won)
+                best = (d, won, week)
         if best is None:
             continue
+        if best[2] is not None:
+            o.settle(best[2], report.optimisation.best_win.starters, best[0])
         o.drop = best[0]
         o.title_gain = float(best[1].mean()) - engine.base
         o.title_noise = float(np.std(best[1] - engine.base_won) / np.sqrt(len(best[1])))
         if game is not None:
             o.week_title = o.gain * max(game.title_win - game.title_loss, 0.0)
         o.claim_cost = 0.0 if o.player.on_waivers is False else float(engine.priority_cost(o.player.player_id))
+    report.pickups.sort(key=lambda o: -o.gain)
+
+
+def check_title_moves(report: MatchupReport) -> None:
+    """What each waiver move priced on the season does to *this* week, made in
+    the simulation your lineup was scored on: ``TitleMove.week``."""
+    sim = report.optimisation.sim
+    if sim is None:
+        return
+    for m in report.title_moves or []:
+        # A stash goes to an IR slot: nothing changes this week.
+        if not getattr(m, "how", "") and not m.add.locked and not m.add.is_out:
+            m.week = sim.move(m.add, m.drop)

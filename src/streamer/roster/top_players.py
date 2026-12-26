@@ -59,7 +59,7 @@ def build(snapshot: LeagueSnapshot, model, seen: dict | None = None) -> dict | N
             "vor": round(float(vor.mean()), 1),
             "up": round(float(np.quantile(vor, 0.9)), 1),
             "ros": round(float(p.ros_value if p.ros_value is not None else (p.projection or 0.0)), 1),
-            "proj": round(float(p.week_value), 1),
+            "proj": round(float(p.week_value), 1), "fin": p.actual_points is not None,
             "games": round(float(played.sum(axis=1).mean()), 1),
             "lo": round(float(np.quantile(per_week, 0.1)), 1), "hi": round(float(np.quantile(per_week, 0.9)), 1),
             "mkt": round(float(s.value), 1) if s is not None else None,

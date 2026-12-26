@@ -12451,3 +12451,47 @@ At the owner's request the largest reader moved to its new version and the middl
 
 ### Finished games missing from the cached stats (week 16)
 Both leagues' advice paused after the Christmas games: nflverse had the final scores at 1:38 AM ET, but published the player stats around 5:00 AM. The pause is right and stays (see "League freshness and recommendation safety"). But that run had also cached the incomplete stats for six hours, so a refresh before about 7:39 AM would have paused again with the stats already public. A run now checks its cached play-by-play and player stats for every team whose game this week is final, and fetches them again if any is missing (`nflverse.expire_lagging_stats`, called by `rank` and `publish`; tests in `tests/test_data.py`). A failed fetch still falls back to the cached copy, and the pause still holds until the stats are in.
+
+## Pickups made in the lineup's own simulation, and the Streamers tab, 26 December 2026
+
+**Question.** A free agent was flagged as better than a starter, and once he
+was picked up and the page refreshed, it started the player he was meant to
+replace. Can the advice be checked first?
+
+**What differed.** Pickups were priced by a second simulation with its own
+rules. It left out the opponent's late swaps, so P(win) "now" was not the
+page's (Yahoo week 16: up to 3.3 points off, 0.4 on average over 14 teams). It
+priced him before anyone was dropped. It took the lineup that won most often,
+while the optimiser treats edges under half a point as ties and starts the
+higher projection. Waiver moves, priced on the season, never looked at this
+week's lineup at all: the one reversal in the log (Yahoo, 24 December) was
+J.K. Dobbins, a claim at 21:11 UTC and benched for Mike Washington Jr. at 21:25.
+
+**Check.** Yahoo week 16, each of the 14 teams in turn: every pickup made on
+the roster and the lineup optimised again on three seeds.
+
+| pickups shown by the old code | checks | did not start | P(win) not higher |
+|---|---|---|---|
+| clear of the noise | 39 | 0 | 0 |
+| marked as within the noise | 21 | 3 | 6 |
+
+With the new code, 42 checks of clear pickups gave 0 and 0. So clear pickups
+were already sound; the reversals came from the marked ones, from waiver
+moves, and from projections moving between refreshes.
+
+**Decision.** `optimise(extras=...)` draws the free agents beside both rosters
+and keeps the draws (`WeekSim`). A pickup is shown only if, with the drop gone
+and him on the roster, the optimiser's own rule (`choose`) still starts him or
+uses him as cover and P(win) still rises, on both samples. D/ST and K use the
+same draws. Each waiver move says whether he would start this week. A unit
+with a point more in projection is no longer "worth it" when its win chance is
+clearly lower. Title odds were already paired: the move and your roster as it
+stands on the same simulated seasons.
+
+**Not covered.** A refresh with new projections, injuries or lines can still
+change a call.
+
+**Page.** The D/ST & K tab is now Streamers, and the pickups moved there from
+Waivers. On a phone it takes Trades' place in the bottom bar (Trades is under
+More). The Players and free-agent lists mark a final score as final: A.J.
+Dillon's 7.8 read as a projection after his game was over.

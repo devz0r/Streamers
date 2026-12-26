@@ -173,6 +173,9 @@ class TitleMove:
     #: "ir-swap" (``drop``'s IR slot; ``drop`` goes now, ``later`` when he returns).
     how: str = ""
     later: PlayerRow | None = None
+    #: The move made in this week's lineup simulation (``lineup.Checked``;
+    #: ``matchup.check_title_moves``); None: not simulated this week.
+    week: object | None = None
 
     @property
     def block_value(self) -> float:
@@ -768,7 +771,7 @@ class TitleEngine:
 
     def unit_table(self, snapshot: LeagueSnapshot, per: int = 5, positions: tuple[str, ...] | None = None) -> dict | None:
         """Defences and kickers (or ``positions``) by playoff week, yours
-        beside the best on the wire, for the D/ST & K tab (quarterbacks: the
+        beside the best on the wire, for the Streamers tab (quarterbacks: the
         Waivers tab); None when there is nothing to show."""
         weeks = [k for k in self._playoff_weeks(snapshot) if k >= int(snapshot.week)]
         # A week you do not play (a bye, or after you are out) is left off,
