@@ -56,3 +56,12 @@ def test_a_final_score_shows_to_the_hundredth():
     pending = PlayerRow(player_id="r", name="r", position="QB", team="KC", projection=18.46)
     assert _proj_cell(done) == "18.46"
     assert _proj_cell(pending) == "18.5"
+
+
+def test_the_players_tab_marks_a_final_score(cfg):
+    """A.J. Dillon's 7.8 in the Wk column read as a projection: his game was over."""
+    snap = _league([1.0, 1.2, 0.9, 1.0])
+    snap.free_agents = [_fa("done", "RB", 4.2, actual_points=7.8, locked=True), _fa("to-play", "RB", 5.0)]
+    rows = {r["name"]: r for r in top_players.build(snap, SeasonModel(snap, cfg, n_sims=50,
+                                                                      extra_players=snap.free_agents))["rows"]}
+    assert rows["done"]["proj"] == 7.8 and rows["done"]["fin"] and not rows["to-play"]["fin"]

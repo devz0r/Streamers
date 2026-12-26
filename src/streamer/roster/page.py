@@ -154,8 +154,8 @@ def range_bar(lo: float | None, hi: float | None) -> str:
 
 
 #: The tabs a league's page is split into, in order: (key, label).
-TABS = (("hub", "Hub"), ("lineup", "Lineup"), ("roster", "Roster"), ("waivers", "Waivers"),
-        ("trades", "Trades"), ("players", "Players"), ("streams", "D/ST & K"), ("betting", "Betting"),
+TABS = (("hub", "Hub"), ("lineup", "Lineup"), ("streams", "Streamers"), ("roster", "Roster"),
+        ("waivers", "Waivers"), ("trades", "Trades"), ("players", "Players"), ("betting", "Betting"),
         ("season", "Season"), ("model", "Model"))
 #: Which tab explains each kind of hub move.
 _TAB_OF = {"lineup": "lineup", "streams": "streams", "waivers": "waivers", "trades": "trades"}
@@ -238,7 +238,6 @@ def team_sections(
     else:
         stream_moves = moves
         waivers.append(_move_cards(report, moves, "Waiver moves"))
-    waivers.append(_pickups(report))
     tickets = stashes(snapshot, moves, n=3)
     if tickets:
         cards = []
@@ -288,11 +287,11 @@ def team_sections(
     if trades:
         out["trades"] = trades
 
-    # -- D/ST and K --------------------------------------------------------
+    # -- streamers: anyone available who beats who you have -----------------
     streams = _streams(report)
     if report.title_moves is not None:
         streams = _move_cards(report, stream_moves, "D/ST and K streams") + streams
-    streams = _unit_table(report) + streams
+    streams = _streamers(report) + _pickups(report) + streams + _unit_table(report)
     out["streams"] = streams
 
     # -- season ------------------------------------------------------------
@@ -467,7 +466,7 @@ def _pickup_pointer(report: MatchupReport, uid: str) -> str:
     """One line on the lineup tab: can a free agent raise this week's P(win)?"""
     if report.optimisation.opponent is None:
         return ""
-    link = tab_link(uid, "waivers", "pickups")
+    link = tab_link(uid, "streams", "Streamers")
     clear = [o for o in report.pickups if o.clear]
     if clear:
         o = clear[0]
@@ -857,8 +856,25 @@ def _title_moves(report: MatchupReport) -> str:
             f"<span>title {m.p_base:.1%} &rarr; {m.p_now:.1%}"
             + (f" &plusmn;{2 * m.noise * 100:.1f}" if getattr(m, "noise", 0) else "") + "</span>"
             + (f"<span>playoffs {m.po_base:.0%} &rarr; {m.po_now:.0%}</span>" if getattr(m, "po_base", 0) else "") + "</div>"
-            f'<div class="why">{_e("; ".join(m.reasons))}</div></div>')
+            f'<div class="why">{_e("; ".join([*m.reasons, *_this_week(m, report)]))}</div></div>')
     return head + "".join(cards) + _passed(report)
+
+
+def _this_week(m, report: MatchupReport) -> list[str]:
+    """What a waiver move does to this week's lineup, made in its simulation."""
+    got = getattr(m, "week", None)
+    if got is None:
+        return []
+    if not got.starts:
+        return ["this week he would sit on your bench"
+                + (f", as cover for {got.cover.name}" if got.cover is not None else "")]
+    if not got.holds:
+        return ["this week he is a toss-up to start for you"]
+    was = report.optimisation.best_win.player_ids
+    now = got.lineup.player_ids
+    out = [p.name for _s, p in report.optimisation.best_win.flat() if p.player_id not in now]
+    over = f" over {' and '.join(out)}" if out and m.add.player_id not in was else ""
+    return [f"this week he starts for you{over}: P(win) {got.gain * 100:+.1f}"]
 
 
 def _tonight(report: MatchupReport) -> str:
@@ -1138,7 +1154,7 @@ _TOP_JS = """
     body.innerHTML=list.slice(0,limit).map(function(r,i){
       return '<tr'+(hl[r.owner]?' class="tp-hl" style="--hl:'+col[r.owner]+'"':'')+'><td>'+(i+1)+'</td><td class="fa-name">'+chip(r.pos)+' '+esc(r.name)+
         ' <span class="opp">'+esc(r.team)+(r.status?' '+esc(r.status):'')+' &middot; '+esc(r.owner)+'</span></td>'+
-        '<td><b>'+num(r.vor)+'</b></td><td>'+num(r.up)+'</td><td>'+num(r.ros)+'</td><td class="tr-c">'+(trb(r.tr)||'<span class="opp">--</span>')+'</td><td>'+num(r.proj)+'</td><td class="tp-x">'+num(r.games)+'</td>'+
+        '<td><b>'+num(r.vor)+'</b></td><td>'+num(r.up)+'</td><td>'+num(r.ros)+'</td><td class="tr-c">'+(trb(r.tr)||'<span class="opp">--</span>')+'</td><td>'+num(r.proj)+(r.fin?' <span class="opp">final</span>':'')+'</td><td class="tp-x">'+num(r.games)+'</td>'+
         '<td class="opp tp-x">'+num(r.lo)+'&ndash;'+num(r.hi)+'</td><td class="tp-x">'+num(r.mkt)+'</td></tr>';
     }).join('')||'<tr><td colspan="10" class="opp">No player matches.</td></tr>';
     more.hidden=list.length<=limit;
@@ -1180,7 +1196,7 @@ def _top_players(report: MatchupReport) -> str:
         "up": "That same value in his best tenth of simulated seasons: a breakout, a bigger role, a clean bill of health.",
         "ros": "His season value a game: what he is simulated to score each week he plays.",
         "chg": "How his rest-of-season value a game moved since last week. Green up, red down, yellow flat; deeper colour is a bigger move. Tap for risers, again for fallers.",
-        "proj": "This week's projection.",
+        "proj": "This week's projection, or his final score once his game is over.",
         "games": "Games he is expected to play from here to the end of the season, after byes and injury risk.",
         "hi": "His points a week, 10th to 90th percentile of the simulation.",
         "mkt": "What the rest of the league sees him worth a game.",
@@ -1195,7 +1211,7 @@ def _top_players(report: MatchupReport) -> str:
         "<strong>Upside</strong> is that value in his best tenth of simulated seasons: a breakout, a bigger "
         "role, a clean bill of health."
         + (f" Pickup level a game: {_e(repl)}." if repl else "") + " RoS/g is his season value a game and &Delta;wk its move since last week (green up, red down, "
-        "yellow flat; deeper is bigger -- tap &Delta;wk for the risers, again for the fallers), Wk this week's projection, G games "
+        "yellow flat; deeper is bigger -- tap &Delta;wk for the risers, again for the fallers), Wk this week's projection (or his final score, marked final), G games "
         "expected, Range his points a week (10th-90th percentile) and Mkt what the rest of the league sees "
         "him worth a game (those three on wider screens). Tap a column to sort; your players are highlighted. "
         "<b>Tap a player's name for his game log</b>: points, snap share and stat line, week by week.</p>"
@@ -1287,7 +1303,7 @@ _PICKUP_JS = """
       var a=r.p, isOpen=open===r.i;
       return '<tr class="fa-row'+(isOpen?' open':'')+'" data-i="'+r.i+'" tabindex="0"><td class="fa-name">'+chip(a.pos)+' '+
         esc(a.name)+' <span class="opp">'+esc(a.team)+(a.status?' '+esc(a.status):'')+(r.priced?'':' &middot; not priced')+
-        '</span></td><td>'+a.ros.toFixed(1)+'</td><td class="tr-c">'+(trb(a.tr)||'<span class="opp">--</span>')+'</td><td>'+a.proj.toFixed(1)+'</td></tr>'+
+        '</span></td><td>'+a.ros.toFixed(1)+'</td><td class="tr-c">'+(trb(a.tr)||'<span class="opp">--</span>')+'</td><td>'+a.proj.toFixed(1)+(a.fin?' <span class="opp">final</span>':'')+'</td></tr>'+
         (isOpen?'<tr class="fa-detail"><td colspan="4">'+detail(r)+'</td></tr>':'');
     }).join('')||'<tr><td colspan="4" class="opp">No free agent matches.</td></tr>';
     more.hidden=list.length<=limit;
@@ -1769,15 +1785,18 @@ def _pickups(report: MatchupReport) -> str:
     if report.optimisation.opponent is None:
         return ""
     head = ("<h3>Pickups for this matchup</h3>"
+            '<details><summary>How these are scored</summary>'
             '<p class="sub">Every free agent who could start for you this week, added to your roster with '
             "your best lineup rebuilt around him and scored against your opponent on the same simulated "
             "games as your lineup as it stands -- the chance you win this week with him, against without. "
+            "Anyone listed was then added for real in that simulation, his drop gone and the lineup chosen again "
+            "by the rule that sets yours, and still started. "
             "The title columns are the whole move in points of P(title), on the season simulation: "
             "<b>Wk</b> is this week's win -- the P(win) gain times what this game swings your title odds; "
             "<b>Rest</b> is every week after, his value less that of the player you drop; <b>Net</b> is "
             "the two together, less the waiver priority a claim spends. The verdict goes on Net: a pickup "
             "that wins this week can still cost more later than it gains now. If he is on waivers, the "
-            "claim has to clear before his game.</p>")
+            "claim has to clear before his game.</p></details>")
     head += _weak_starters(report)
     if not report.pickups:
         near = getattr(report, "pickup_near", None) or []
@@ -1786,12 +1805,12 @@ def _pickups(report: MatchupReport) -> str:
             closest = " Closest: " + "; ".join(
                 f"{_e(o.player.name)} ({_e(o.player.position)}, {(o.player.projection or 0):.1f} this week"
                 + (f", {_e(o.moves_text)}" if o.changes or getattr(o, "cover", None) is not None else "") + f"): {o.gain * 100:+.1f}"
+                + ("" if getattr(o, "holds", True) else ", but he loses the spot once the move is made")
                 for o in near) + " points of P(win)."
         locked = sum(1 for p in report.snapshot.free_agents if p.locked and p.position in ("QB", "RB", "WR", "TE"))
         played = (f" Free agents whose games have kicked off ({locked}) can no longer help this week."
                   if locked else "")
-        return head + ('<p class="sub"><b>No free agent raises your chance of winning this week:</b> none '
-                       f"projects above the starter he would replace.{closest}{played}</p>")
+        return head + (f'<p class="sub"><b>No free agent raises your chance of winning this week.</b>{closest}{played}</p>')
     rows = []
     for o in report.pickups:
         p = o.player
@@ -1816,6 +1835,59 @@ def _pickups(report: MatchupReport) -> str:
             f"<tbody>{''.join(rows)}</tbody></table></div>"
             f'<p class="sub">Your best lineup as it stands: {base:.1%} on the same games. '
             "* within the simulation's noise. Title columns in points of P(title).</p>")
+
+
+def _streamers(report: MatchupReport) -> str:
+    """Who is available and better than who you have right now, at every
+    position: free agents who would start, defences and kickers, each beside
+    the player he replaces, best for this week first."""
+    from .unit_drift import stream_edge
+
+    opt = report.optimisation
+    if opt.opponent is None:
+        return ""
+    rows = []
+    for o in report.pickups:
+        if not o.clear:
+            continue
+        over = [b.name for _slot, b, _s in o.changes if b is not None]
+        gone = f"drop {_e(o.drop.name)}" if o.drop is not None else "open roster spot"
+        who = (f"over {_e(' and '.join(over))}" if over else f"cover for {_e(o.cover.name)}"
+               if o.cover is not None else "in an open slot")
+        rows.append((o.gain, o.player, who, gone, o.win_probability, o.title_net))
+    for pos in ("DST", "K"):
+        opts = report.streams.get(pos) or []
+        mine = next((o for o in opts if o.current), None)
+        if mine is None or mine.player.actual_points is not None:
+            continue
+        better = [o for o in opts if not o.current and not o.player.is_out and any(stream_edge(o, mine))]
+        if not better:
+            continue
+        best = max(better, key=lambda o: o.win_probability)
+        empty = mine.player.player_id.startswith("__empty_")
+        rows.append((best.win_probability - mine.win_probability, best.player,
+                     "in an empty slot" if empty else f"over {_e(mine.player.name)}",
+                     "needs a roster spot" if empty else f"drop {_e(mine.player.name)}", best.win_probability, None))
+    now = opt.best_win.win_probability
+    head = ("<h2>Better than who you have</h2>"
+            f'<p class="sub">Your best lineup as it stands wins this week <b>{now:.1%}</b> of the time. ')
+    if not rows:
+        return (head + "Nobody available clearly beats a player you would start: no free agent, defence or "
+                "kicker. The closest are below.</p>")
+    rows.sort(key=lambda r: -r[0])
+    body = "".join(
+        f"<tr><td class='unit'>{face(p)}{pos_chip(p.position)} <b>{_e(p.name)}</b>{trend(p)}"
+        f"<div class='why'>{who}; {gone} &middot; projected {(p.projection or 0):.1f} &middot; P(win) {win:.1%}</div></td>"
+        f"<td><span class='delta'>{gain * 100:+.1f}</span></td>"
+        + (f"<td>{net * 100:+.2f}</td>" if net is not None else "<td class='opp'>--</td>") + "</tr>"
+        for gain, p, who, gone, win, net in rows)
+    return (head + "Each player here was put on your roster in that same simulation, in place of the one named, "
+            "and wins you more of the same games. Make one move, then refresh: they do not add up.</p>"
+            '<div class="scroll"><table class="beat-table"><thead><tr><th class="unit">Player</th><th>P(win)</th>'
+            f"<th>Title</th></tr></thead><tbody>{body}</tbody></table></div>"
+            '<p class="sub">P(win) is the change this week, in points. Title is the whole move in points of P(title), the drop and later weeks included; '
+            "a minus means he helps this week and costs more later. Defences and kickers are for this week only. "
+            "A refresh can still change the call when projections, injuries or betting lines move.</p>")
 
 
 def _pickup_verdict(o) -> str:

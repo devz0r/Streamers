@@ -203,6 +203,9 @@ class Optimisation:
     #: flex slot: (flex slot, player moved in, the slot the other one takes,
     #: player moved out of the flex).
     flex_moves: list[tuple[str, PlayerRow, str, PlayerRow]] = field(default_factory=list)
+    #: The draws this lineup was chosen and scored on, free agents included
+    #: (``optimise(extras=...)``): what a pickup is priced and checked on.
+    sim: WeekSim | None = None
 
     @property
     def win_gain(self) -> float:
@@ -329,11 +332,11 @@ class Wire:
     open_spots: int = 0
     ir_open: int = 0
 
-    def without(self, p: PlayerRow) -> Wire:
+    def without(self, p: PlayerRow, dropped: bool = False) -> Wire:
         """The wire after ``p`` is added to your roster now (he takes an open
-        spot if there is one)."""
+        spot if there is one, or the one of the player ``dropped`` for him)."""
         return Wire([w for w in self.players if w.player_id != p.player_id],
-                    max(self.open_spots - 1, 0), self.ir_open)
+                    self.open_spots if dropped else max(self.open_spots - 1, 0), self.ir_open)
 
 
 #: How a ruled-out starter is replaced: from the bench, or by adding a free
@@ -677,6 +680,147 @@ def best_known(lineups: Lineups, samples: np.ndarray, index: dict[str, int], opp
     return int(np.argmax([known[key] for key in lineups.keys]))
 
 
+@dataclass
+class Draws:
+    """One simulated sample of the week: every player's score, who sat, and
+    the opponent's total (late swaps counted)."""
+
+    points: np.ndarray
+    sits: np.ndarray
+    opp: np.ndarray
+
+
+@dataclass
+class Choice:
+    """The lineup the optimiser settles on for one roster (:func:`choose`)."""
+
+    cand: list[dict[str, list[PlayerRow]]]      # the lineups re-scored on the second sample
+    projected: list[float]
+    totals: np.ndarray                          # (cand, sims), late swaps counted
+    win_ind: np.ndarray                         # (cand, sims): 1 a win, 0.5 a tie
+    pick: int                                   # the recommended one
+    ev: int                                     # the one with the most projected points
+
+    @property
+    def starters(self) -> dict[str, list[PlayerRow]]:
+        return self.cand[self.pick]
+
+
+def _win_ind(total: np.ndarray, opp: np.ndarray) -> np.ndarray:
+    return (total > opp) + 0.5 * (total == opp)
+
+
+def choose(mine: Lineups, roster: list[PlayerRow], index: dict[str, int], select: Draws, confirm: Draws,
+           wire: Wire | None = None, min_edge: float = MIN_WIN_EDGE) -> Choice:
+    """The recommended lineup among ``mine``: the best few on ``select``,
+    re-scored on ``confirm`` (picking the best of thousands of lineups on the
+    draws that score them flatters whichever got lucky). The one place the
+    rule lives, so a roster with a pickup on it is judged as yours is."""
+    wins_sel = _win_rates(mine, select.points, index, select.opp, sits=select.sits, roster=roster, wire=wire)
+    projected = np.array([_projected(lu) for lu in mine])
+    ev_best = int(np.argmax(projected))
+    top = list(np.argsort(-wins_sel)[:CONFIRM_TOP])
+    if ev_best not in top:
+        top.append(ev_best)
+    cand = [mine[i] for i in top]
+    totals = (_totals(cand, confirm.points, index)
+              + _swap_totals(cand, confirm.points, confirm.sits, index, roster, wire))
+    win_ind = _win_ind(totals, confirm.opp)
+    wins = win_ind.mean(axis=1)
+    leader = int(np.argmax(wins))
+    # Anything the simulation cannot tell apart from the leader is a tie, and
+    # ties go to projected points: never give up points for noise.
+    tied = []
+    for k in range(len(cand)):
+        se = float(np.std(win_ind[leader] - win_ind[k]) / np.sqrt(win_ind.shape[1]))
+        if wins[k] >= wins[leader] - max(min_edge, 2.0 * se):
+            tied.append(k)
+    pick = max(tied, key=lambda k: (round(projected[top[k]], 6), wins[k]))
+    return Choice(cand, [float(projected[i]) for i in top], totals, win_ind, pick, top.index(ev_best))
+
+
+@dataclass
+class Checked:
+    """One pickup made in the simulation: your roster with him on it and the
+    drop off it, its lineup chosen as yours is, against yours as it stands."""
+
+    lineup: LineupResult
+    base: float                      # your lineup as it stands, on the same draws
+    noise: float                     # standard error of the difference, on the P(win) scale
+    starts: bool                     # the optimiser starts him
+    cover: PlayerRow | None          # or: the questionable starter he would replace
+    holds: bool                      # he starts (or covers) and helps on both samples
+
+    @property
+    def gain(self) -> float:
+        return self.lineup.win_probability - self.base
+
+
+@dataclass
+class WeekSim:
+    """The week's draws, kept so a free agent can be tried on them."""
+
+    roster: list[PlayerRow]
+    slots: dict[str, int]
+    index: dict[str, int]
+    select: Draws
+    confirm: Draws
+    base: dict[str, list[PlayerRow]]         # your recommended lineup as it stands
+    wire: Wire | None = None
+    min_edge: float = MIN_WIN_EDGE
+    _cache: dict = field(default_factory=dict, repr=False)
+
+    def total(self, lineup, draws: Draws, roster=None, wire=None) -> np.ndarray:
+        """A lineup's score in every draw, late swaps counted (from your
+        roster and wire as they stand unless given)."""
+        roster, wire = (self.roster, self.wire) if roster is None else (roster, wire)
+        return (_totals([lineup], draws.points, self.index)[0]
+                + _swap_totals([lineup], draws.points, draws.sits, self.index, roster, wire)[0])
+
+    def wins(self, lineup, draws: Draws, roster=None, wire=None) -> np.ndarray:
+        return _win_ind(self.total(lineup, draws, roster, wire), draws.opp)
+
+    def base_wins(self, draws: Draws) -> np.ndarray:
+        key = ("base", draws is self.select)
+        if key not in self._cache:
+            self._cache[key] = self.wins(self.base, draws)
+        return self._cache[key]
+
+    def move(self, add: PlayerRow, drop: PlayerRow | None) -> Checked | None:
+        """The move as the page will see it once made: ``drop`` gone (None: an
+        open spot), ``add`` on the roster, the lineup chosen again by
+        :func:`choose`. ``holds`` asks for the same answer with the two
+        samples' jobs swapped, so a start that one set of draws gave him by
+        luck is not promised. None when he was not simulated."""
+        if add.player_id not in self.index:
+            return None
+        key = (add.player_id, drop.player_id if drop is not None else None)
+        if key in self._cache:
+            return self._cache[key]
+        roster = [p for p in self.roster if drop is None or p.player_id != drop.player_id] + [add]
+        wire = self.wire.without(add, dropped=drop is not None) if self.wire else None
+        lineups = _with_locks(roster, self.slots)
+        got = self._once(add, roster, wire, lineups, self.select, self.confirm) if lineups else None
+        if got is not None and got.holds:
+            again = self._once(add, roster, wire, lineups, self.confirm, self.select)
+            got.holds = again.holds
+        self._cache[key] = got
+        return got
+
+    def _once(self, add, roster, wire, lineups, select: Draws, confirm: Draws) -> Checked:
+        c = choose(lineups, roster, self.index, select, confirm, wire, self.min_edge)
+        ind, base = c.win_ind[c.pick], self.base_wins(confirm)
+        starts = any(p.player_id == add.player_id for ps in c.starters.values() for p in ps)
+        cover = None if starts else next((x for x, b in swap_pairs(c.starters, roster, wire)
+                                          if b.player_id == add.player_id), None)
+        won, was = calibrated(ind.mean()), calibrated(base.mean())
+        return Checked(
+            lineup=LineupResult(starters=c.starters, expected=c.projected[c.pick],
+                                sd=float(c.totals[c.pick].std()), win_probability=won),
+            base=was, noise=float((ind - base).std() / np.sqrt(len(ind))), starts=starts, cover=cover,
+            holds=(starts or cover is not None) and won > was)
+
+
 def opponent_fixes(lineup: dict[str, list[PlayerRow]], roster: list[PlayerRow]
                    ) -> tuple[dict[str, list[PlayerRow]], list[str]]:
     """The opponent's set lineup with every starter already out (ruled out,
@@ -752,6 +896,7 @@ def optimise(
     min_edge: float = MIN_WIN_EDGE,
     opponent_mode: str = "current",
     wire: Wire | None = None,
+    extras: list[PlayerRow] | None = None,
 ) -> Optimisation:
     """Find the lineup that maximises P(win) against the opponent.
 
@@ -759,7 +904,9 @@ def optimise(
     best expected one when none is set); "ideal" always faces their best
     expected lineup, late swaps counted (:func:`best_expected`). ``wire``:
     free agents who could replace a starter ruled out at the last minute,
-    and the room to add one (:class:`Wire`)."""
+    and the room to add one (:class:`Wire`). ``extras``: free agents to draw
+    in the same simulation, which is then kept (``Optimisation.sim``) so each
+    can be tried on your roster."""
     rng = np.random.default_rng(seed)
     # A player parked in an IR slot cannot be started without a roster move
     # (activation needs a free spot), so the lineup is chosen from the rest.
@@ -794,6 +941,9 @@ def optimise(
         seen = {p.player_id for p in everyone}
         wire = Wire([w for w in wire.players if w.player_id not in seen], wire.open_spots, wire.ir_open)
         everyone += wire.players
+    for p in extras or []:
+        if all(p.player_id != q.player_id for q in everyone):
+            everyone.append(p)
     index = {p.player_id: i for i, p in enumerate(everyone)}
 
     # Select on one sample, confirm on a fresh one: picking the best of
@@ -807,39 +957,21 @@ def optimise(
     opp_sel = (_totals([opp_lineup], select, index)[0]
                + _swap_totals([opp_lineup], select, sits_sel, index, opponent_roster)[0]
                if opp_lineup is not None else np.zeros(n_sims))
-    wins_sel = _win_rates(mine, select, index, opp_sel, sits=sits_sel, roster=roster, wire=wire)
-    projected = np.array([_projected(lu) for lu in mine])
-    ev_best = int(np.argmax(projected))
-    top = list(np.argsort(-wins_sel)[:CONFIRM_TOP])
-    if ev_best not in top:
-        top.append(ev_best)
-
     sits = np.zeros((n_sims, len(everyone)), dtype=bool)
     confirm = sample_points(everyone, n_sims, rng, sits=sits)
     opp_total = (_totals([opp_lineup], confirm, index)[0]
                  + _swap_totals([opp_lineup], confirm, sits, index, opponent_roster)[0]
                  if opp_lineup is not None else np.zeros(n_sims))
-    cand = [mine[i] for i in top]
-    totals = _totals(cand, confirm, index) + _swap_totals(cand, confirm, sits, index, roster, wire)
-    win_ind = (totals > opp_total) + 0.5 * (totals == opp_total)
-    wins = win_ind.mean(axis=1)
-    leader = int(np.argmax(wins))
-    # Anything the simulation cannot tell apart from the leader is a tie, and
-    # ties go to projected points: never give up points for noise.
-    tied = []
-    for k in range(len(cand)):
-        se = float(np.std(win_ind[leader] - win_ind[k]) / np.sqrt(n_sims))
-        if wins[k] >= wins[leader] - max(min_edge, 2.0 * se):
-            tied.append(k)
-    pick = max(tied, key=lambda k: (round(projected[top[k]], 6), wins[k]))
-    ev_k = top.index(ev_best)
+    first, second = Draws(select, sits_sel, opp_sel), Draws(confirm, sits, opp_total)
+    choice = choose(mine, roster, index, first, second, wire, min_edge)
+    cand, totals, pick = choice.cand, choice.totals, choice.pick
 
     def result(k: int) -> LineupResult:
-        return LineupResult(starters=cand[k], expected=float(projected[top[k]]),
-                            sd=float(totals[k].std()), win_probability=float(calibrated(wins[k])))
+        return LineupResult(starters=cand[k], expected=choice.projected[k], sd=float(totals[k].std()),
+                            win_probability=float(calibrated(choice.win_ind[k].mean())))
 
     best_win = result(pick)
-    best_ev = result(ev_k)
+    best_ev = result(choice.ev)
     # Same starters, same totals: only which slot each one sits in.
     arranged, flex_moves = flex_last(best_win.starters)
     best_win = LineupResult(starters=arranged, expected=best_win.expected, sd=best_win.sd,
@@ -889,6 +1021,8 @@ def optimise(
         win_totals=totals[pick], opp_totals=opp_total,
         sample_sits=sits[:keep, [index[i] for i in ids]],
         opp_player_sits=sits[:keep, [index[i] for i in opp_ids]] if opp_ids else None,
+        sim=None if extras is None else WeekSim(roster, slots, index, first, second, choice.starters, wire,
+                                                min_edge),
     )
 
 
@@ -1058,6 +1192,7 @@ def stream_options(
     candidates: list[PlayerRow],
     n_sims: int = 20000,
     seed: int = 11,
+    sim: WeekSim | None = None,
 ) -> list[StreamOption]:
     """P(win) with each candidate D/ST or kicker in place of the current one.
 
@@ -1067,6 +1202,9 @@ def stream_options(
     hedge -- it damps your total's swings, which an underdog does not want
     and a favourite does; one facing theirs works the other way round. A
     kicker tied to your stack adds variance.
+
+    ``sim``: the draws the lineup itself was scored on, so the current unit's
+    P(win) is the page's own; without it a sample is drawn here.
     """
     if opt.opponent is None:
         return []
@@ -1091,23 +1229,31 @@ def stream_options(
                         and c.position == position and c.projection is not None
                         # A unit projected nothing (a team's backup kicker) is no option.
                         and float(c.projection) > 0]
-    everyone = mine + theirs + [c for c in pool if c.player_id != current.player_id]
-    index = {p.player_id: i for i, p in enumerate(everyone)}
-    rng = np.random.default_rng(seed)
-    samples = sample_points(everyone, n_sims, rng)
-    base = sum(samples[:, index[p.player_id]] for p in mine) - samples[:, index[current.player_id]]
-    opp = sum(samples[:, index[p.player_id]] for p in theirs)
+    if sim is not None:
+        empty = current.player_id not in sim.index            # nobody in the slot: he scores nothing
+        pool = [current] + [c for c in pool[1:] if c.player_id in sim.index]
+        score = {c.player_id: sim.confirm.points[:, sim.index[c.player_id]] for c in pool[1 if empty else 0:]}
+        if empty:
+            score[current.player_id] = np.zeros(len(sim.confirm.opp))
+        base = sim.total(sim.base, sim.confirm) - score[current.player_id]
+        opp = sim.confirm.opp
+    else:
+        everyone = mine + theirs + [c for c in pool if c.player_id != current.player_id]
+        samples = sample_points(everyone, n_sims, np.random.default_rng(seed))
+        score = {p.player_id: samples[:, i] for i, p in enumerate(everyone)}
+        base = sum(score[p.player_id] for p in mine) - score[current.player_id]
+        opp = sum(score[p.player_id] for p in theirs)
     out = []
-    t0 = base + samples[:, index[current.player_id]]
+    t0 = base + score[current.player_id]
     w0 = (t0 > opp) + 0.5 * (t0 == opp)
     m0 = float(min(max(w0.mean(), 0.01), 0.99))
     slope = (calibrated(m0 + 0.005) - calibrated(m0 - 0.005)) / 0.01    # noise on the calibrated scale
     for c in pool:
-        t = base + samples[:, index[c.player_id]]
+        t = base + score[c.player_id]
         w = (t > opp) + 0.5 * (t == opp)
         pw = calibrated(w.mean())
         others = [m for m in mine if m.player_id != current.player_id]
-        col = samples[:, index[c.player_id]]
+        col = score[c.player_id]
         out.append(StreamOption(player=c, win_probability=pw, current=c.player_id == current.player_id,
                                 links=_links(c, others, theirs),
                                 low=float(np.percentile(col, 15)), high=float(np.percentile(col, 85)),
@@ -1143,6 +1289,16 @@ class PickupOption:
     #: Title odds lost on later claims by spending waiver priority on him
     #: (0 for a free agent, who needs no claim).
     claim_cost: float = 0.0
+    #: Made in the simulation, drop and all, he still starts (or covers) and
+    #: still raises P(win), on both samples (:meth:`WeekSim.move`).
+    holds: bool = True
+
+    def settle(self, got: Checked, was: dict[str, list[PlayerRow]], drop: PlayerRow | None) -> None:
+        """Take the move's numbers from the move as made."""
+        self.drop, self.lineup, self.holds = drop, got.lineup, got.holds
+        self.win_probability, self.base, self.noise = got.lineup.win_probability, got.base, got.noise
+        self.cover = got.cover
+        self.changes = diff_lineups(was, got.lineup.starters)
 
     @property
     def rest_title(self) -> float | None:
@@ -1170,8 +1326,27 @@ class PickupOption:
 
     @property
     def clear(self) -> bool:
-        """Better by more than the simulation can blur."""
-        return self.gain >= max(MIN_WIN_EDGE, 2.0 * self.noise)
+        """Better by more than the simulation can blur, and still so once the move is made."""
+        return self.holds and self.gain >= max(MIN_WIN_EDGE, 2.0 * self.noise)
+
+
+def week_sim(opt: Optimisation, roster: list[PlayerRow], slots: dict[str, int], pool: list[PlayerRow],
+             n_sims: int = 20000, seed: int = 13, wire: Wire | None = None) -> WeekSim:
+    """Draws for trying ``pool`` against ``opt``'s opponent, for a lineup
+    that did not keep its own (``optimise`` without ``extras``)."""
+    theirs = [p for _s, p in opt.opponent.flat()]
+    bench = theirs + list(opt.opp_bench)
+    everyone = list({p.player_id: p for p in roster + bench + pool + (wire.players if wire else [])}.values())
+    index = {p.player_id: i for i, p in enumerate(everyone)}
+    rng = np.random.default_rng(seed)
+
+    def draw() -> Draws:
+        sits = np.zeros((n_sims, len(everyone)), dtype=bool)
+        x = sample_points(everyone, n_sims, rng, sits=sits)
+        them = [opt.opponent.starters]
+        return Draws(x, sits, _totals(them, x, index)[0] + _swap_totals(them, x, sits, index, bench)[0])
+
+    return WeekSim(roster, slots, index, draw(), draw(), opt.best_win.starters, wire)
 
 
 def pickup_options(
@@ -1182,8 +1357,9 @@ def pickup_options(
     n_sims: int = 20000,
     seed: int = 13,
     wire: Wire | None = None,
+    sim: WeekSim | None = None,
 ) -> list[PickupOption]:
-    """P(win) this week with each free agent on the roster.
+    """P(win) this week with each free agent on the roster: the screen.
 
     Your best lineup is rebuilt around each candidate, or kept as it is with
     him on the bench as cover for a questionable starter (a late game, so he
@@ -1192,34 +1368,21 @@ def pickup_options(
     as it stands -- late swaps counted on both sides, from the bench and the
     wire (``wire``) -- so the differences are the players, not the luck of
     the draw. The lineup is chosen on one sample and scored on a fresh one,
-    as :func:`optimise` does. Who to drop is left to the caller: this week it
-    is anyone who would not start.
+    as :func:`optimise` does. Here he is made to start; who to drop, and
+    whether he would keep his place once the move is made, is left to the
+    caller (:meth:`WeekSim.move`). ``sim``: the draws to use
+    (:attr:`Optimisation.sim`), else :func:`week_sim`'s.
     """
     if opt.opponent is None:
         return []
     roster = [p for p in roster if not p.in_ir_slot]
     have = {p.player_id for p in roster}
     pool = [c for c in candidates if c.player_id not in have and not c.locked and not c.is_out
-            and not c.in_ir_slot and c.projection is not None]
+            and not c.in_ir_slot and c.projection is not None and (sim is None or c.player_id in sim.index)]
     if not pool:
         return []
-    theirs = [p for _s, p in opt.opponent.flat()]
-    everyone, seen = [], set()
-    for p in roster + theirs + pool + (wire.players if wire else []):
-        if p.player_id not in seen:
-            seen.add(p.player_id)
-            everyone.append(p)
-    index = {p.player_id: i for i, p in enumerate(everyone)}
-    rng = np.random.default_rng(seed)
-    sits_sel = np.zeros((n_sims, len(everyone)), dtype=bool)
-    sits = np.zeros((n_sims, len(everyone)), dtype=bool)
-    select = sample_points(everyone, n_sims, rng, sits=sits_sel)
-    confirm = sample_points(everyone, n_sims, rng, sits=sits)
-    opp_sel = _totals([opt.opponent.starters], select, index)[0]
-    opp_conf = _totals([opt.opponent.starters], confirm, index)[0]
-    base = [opt.best_win.starters]
-    base_tot = _totals(base, confirm, index)[0] + _swap_totals(base, confirm, sits, index, roster, wire)[0]
-    base_ind = (base_tot > opp_conf) + 0.5 * (base_tot == opp_conf)
+    sim = sim or week_sim(opt, roster, slots, pool, n_sims, seed, wire)
+    base_ind = sim.base_wins(sim.confirm)
     out = []
     for c in pool:
         mine, rest = roster + [c], (wire.without(c) if wire else None)
@@ -1232,15 +1395,14 @@ def pickup_options(
             lineups.append(opt.best_win.starters)
         if not lineups:
             continue
-        best = lineups[int(np.argmax(_win_rates(lineups, select, index, opp_sel, sits=sits_sel,
-                                                roster=mine, wire=rest)))]
-        tot = _totals([best], confirm, index)[0] + _swap_totals([best], confirm, sits, index, mine, rest)[0]
-        ind = (tot > opp_conf) + 0.5 * (tot == opp_conf)
-        diff = ind - base_ind
+        best = lineups[int(np.argmax(_win_rates(lineups, sim.select.points, sim.index, sim.select.opp,
+                                                sits=sim.select.sits, roster=mine, wire=rest)))]
+        tot = sim.total(best, sim.confirm, mine, rest)
+        ind = _win_ind(tot, sim.confirm.opp)
         held = best is opt.best_win.starters
         out.append(PickupOption(
             player=c, win_probability=calibrated(ind.mean()), base=calibrated(base_ind.mean()),
-            noise=float(diff.std() / np.sqrt(n_sims)),
+            noise=float((ind - base_ind).std() / np.sqrt(len(ind))),
             lineup=LineupResult(starters=best, expected=_projected(best), sd=float(tot.std()),
                                 win_probability=calibrated(ind.mean())),
             changes=[] if held else diff_lineups(opt.best_win.starters, best),

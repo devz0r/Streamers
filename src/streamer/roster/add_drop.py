@@ -109,6 +109,8 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
         week = (index, select, confirm, opp_sel, opp_conf, base_ind)
     # Shared by every pair: each player's bit, and what each lineup won on
     # the select draws and (the ones picked) on the confirm draws.
+    flagged = {p.player_id for p in [o.player for o in getattr(report, "pickups", None) or []]
+               + [m.add for m in getattr(report, "title_moves", None) or []]}
     bits: dict[str, int] = {}
     chosen_by: dict[int, float] = {}
     confirmed: dict[int, float] = {}
@@ -116,6 +118,10 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
     def win_change(add: PlayerRow, drop: PlayerRow | None) -> float | None:
         if week is None:
             return None
+        # A recommended pickup reads the same here as on his card.
+        made = opt.sim.move(add, drop) if opt.sim is not None and add.player_id in flagged else None
+        if made is not None:
+            return made.gain
         index, select, confirm, opp_sel, opp_conf, base_ind = week
         team = [p for p in roster if drop is None or p.player_id != drop.player_id] + [add]
         lineups = lu._with_locks(team, snap.starting_slots, of=bits)
@@ -130,7 +136,8 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
 
     def row(p: PlayerRow) -> dict:
         return {"id": p.player_id, "name": p.name, "pos": p.position, "team": p.team or "",
-                "ros": round(float(p.ros_value or 0.0), 1), "proj": round(float(p.projection or 0.0), 1),
+                "ros": round(float(p.ros_value or 0.0), 1), "proj": round(float(p.week_value), 1),
+               "fin": p.actual_points is not None,
                 "status": p.status or "", "tr": payload(p), "chg": payload(p)[0] if payload(p) else None}
 
     # An open roster spot: he can be added with nobody dropped.
@@ -166,7 +173,8 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
     base_win = None if week is None else float(week[5].mean())
     priced = {a["id"] for a in out}
     others = [{"id": p.player_id, "name": p.name, "pos": p.position, "team": p.team or "", "status": p.status or "",
-               "ros": round(float(p.ros_value or 0.0), 1), "proj": round(float(p.projection or 0.0), 1),
+               "ros": round(float(p.ros_value or 0.0), 1), "proj": round(float(p.week_value), 1),
+               "fin": p.actual_points is not None,
                "why": _why_not(p), "tr": payload(p), "chg": payload(p)[0] if payload(p) else None}
               for p in snap.free_agents if p.player_id not in priced and p.position in POSITIONS]
     others.sort(key=lambda r: -r["ros"])

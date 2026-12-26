@@ -68,7 +68,7 @@ def roster_values(engine, report=None, seen: dict | None = None) -> list[RosterV
 def cheapest(values: list[RosterValue], roster: list[PlayerRow], n: int = 3) -> list[RosterValue]:
     """The ``n`` players cheapest to let go, as waiver drops are chosen: by
     title worth, never one in an IR slot, a D/ST or kicker (streamed, and
-    priced on the D/ST & K tab), or one that would leave a position short."""
+    priced on the Streamers tab), or one that would leave a position short."""
     counts: dict[str, int] = {}
     for p in roster:
         counts[p.position] = counts.get(p.position, 0) + 1

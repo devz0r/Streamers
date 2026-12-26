@@ -83,9 +83,10 @@ def test_when_no_pickup_helps_the_closest_are_still_shown(cfg):
     assert report.pickups == [] and report.pickup_near
     assert all(o.gain <= 0 for o in report.pickup_near)
     parts = team_sections(snap, report, [], cfg)
-    assert "Closest:" in parts["waivers"] and "WR Player 306" in parts["waivers"]
+    assert "Closest:" in parts["streams"] and "WR Player 306" in parts["streams"]
+    assert "Nobody available clearly beats a player you would start" in parts["streams"]
     assert "No free agent clearly raises P(win) this week (closest: WR Player 306" in parts["lineup"]
-    assert 'for="sec-espn-waivers"' in parts["lineup"]
+    assert 'for="sec-espn-streams"' in parts["lineup"]
 
 
 def test_a_pickup_held_as_cover_says_whom_he_covers():
@@ -163,3 +164,122 @@ def test_the_waivers_tab_puts_real_moves_before_watch_only_ones(cfg):
     html = _title_moves(NS(title_moves=[mk("Wicks", 0.101, 0.105, "wait"), mk("Good", 0.12, 0.11, "claim")], passed=None,
                            snapshot=NS(profile="yahoo", teams=[]), plans=None))
     assert html.index("Good") < html.index("Wicks") and "Watch: not worth a move yet" in html
+
+
+def _made(snap, o):
+    """The snapshot after a refresh that finds the move made."""
+    import copy
+
+    after = copy.deepcopy(snap)
+    me = after.my_team
+    new = next(p for p in after.free_agents if p.player_id == o.player.player_id)
+    new.slot = "BN"
+    me.roster = [p for p in me.roster if o.drop is None or p.player_id != o.drop.player_id] + [new]
+    after.free_agents = [p for p in after.free_agents if p is not new]
+    return after
+
+
+def test_a_flagged_pickup_still_starts_once_the_move_is_made(cfg):
+    """The page said to pick him up, and after the refresh said to start the
+    player he was meant to replace. Close calls on purpose: a sweep of
+    projections and spreads around the starter he would replace."""
+    from streamer.roster.matchup import build_report
+
+    flagged = 0
+    for proj in (10.6, 11.2, 12.0):
+        for sd in (3.0, 7.0, 12.0):
+            snap = snapshot(week=3)
+            snap.free_agents = [_player(320, "WR", proj, sd, "SEA", slot="FA")]
+            for o in build_report(snap, cfg).pickups:
+                if o.clear and o.changes:
+                    flagged += 1
+                    after = build_report(_made(snap, o), cfg)
+                    assert "320" in after.optimisation.best_win.player_ids, (proj, sd)
+    assert flagged >= 3
+
+
+def test_pickups_and_streams_are_measured_from_the_lineups_own_p_win(cfg):
+    """One simulation: "now" is the page's P(win), and the opponent's bench
+    covers his questionable starter there as it does in the lineup (left
+    out, every pickup's P(win) read about three points high)."""
+    from streamer.roster.matchup import build_report
+
+    sunday, late = "2026-09-27T17:00:00+00:00", "2026-09-27T20:25:00+00:00"
+    snap = snapshot(week=3)
+    q = next(p for p in snap.opponent.roster if p.position == "RB" and p.starting)
+    q.status, q.play_probability, q.outcome_sd, q.kickoff = "Q", 0.5, 7.0, sunday
+    snap.opponent.roster.append(_player(190, "RB", 12.0, 6.0, "LAC"))
+    snap.opponent.roster[-1].kickoff = late
+    snap.free_agents.append(_player(321, "WR", 19.0, 7.0, "SEA", slot="FA"))
+    report = build_report(snap, cfg)
+    assert report.pickups and all(o.base == report.win_probability for o in report.pickups)
+    for opts in report.streams.values():
+        assert all(abs(o.win_probability - report.win_probability) < 1e-9 for o in opts if o.current)
+
+
+def test_a_pickup_who_would_lose_the_spot_again_is_not_flagged(monkeypatch):
+    from dataclasses import replace
+
+    snap = snapshot(week=3)
+    snap.free_agents = [_player(322, "WR", 19.0, 7.0, "SEA", slot="FA")]
+    opt = lineup.optimise(snap.my_team.roster, SLOTS, snap.opponent.roster, n_sims=4000, extras=snap.free_agents)
+    assert [o.player.player_id for o in this_week_pickups(snap, opt)] == ["322"]
+    real = lineup.WeekSim.move
+    monkeypatch.setattr(lineup.WeekSim, "move", lambda self, a, d: replace(real(self, a, d), holds=False))
+    near = []
+    assert this_week_pickups(snap, opt, near=near) == []
+    assert near[0].player.player_id == "322" and not near[0].holds and not near[0].clear
+
+
+def test_the_move_is_priced_without_the_player_it_drops():
+    """The drop was the cover for a questionable starter: gone, he covers nobody."""
+    from streamer.league.model import PlayerRow
+
+    def p(pid, proj, slot="BN", **kw):
+        return PlayerRow(player_id=pid, name=pid, position="WR", team="KC", slot=slot, projection=proj,
+                         projection_sd=3.0, outcome_sd=3.0, kickoff="2026-09-27T17:00:00+00:00", **kw)
+
+    q = p("q", 9.0, "WR", status="Q", play_probability=0.5)
+    cover, spare, new = p("cover", 7.5), p("spare", 0.5), p("new", 1.0, "FA")
+    opt = lineup.optimise([q, cover, spare], {"WR": 1}, [p("them", 8.0, "WR")], n_sims=4000, extras=[new])
+    assert opt.sim.move(new, cover).lineup.win_probability < opt.sim.move(new, spare).lineup.win_probability - 0.05
+
+
+def test_the_streamers_tab_sets_each_player_beside_the_one_he_beats(cfg):
+    from streamer.roster.matchup import build_report
+    from streamer.roster.page import TABS, _streamers, team_sections
+
+    assert dict(TABS)["streams"] == "Streamers"
+    snap = snapshot(week=3)
+    snap.free_agents += [_player(323, "WR", 19.0, 7.0, "SEA", slot="FA"), _player(324, "DST", 13.0, 5.0, "MIN", slot="FA")]
+    report = build_report(snap, cfg)
+    html = _streamers(report)
+    o = next(o for o in report.pickups if o.player.player_id == "323")
+    assert f"{report.win_probability:.1%}" in html
+    assert "WR Player 323" in html and f"drop {o.drop.name}" in html
+    assert "DST Player 324" in html and "over DST Player 13; drop DST Player 13" in html
+    parts = team_sections(snap, report, [], cfg)
+    assert html in parts["streams"] and "Pickups for this matchup" not in parts["waivers"]
+
+
+def test_a_waiver_move_says_what_it_does_to_this_weeks_lineup(cfg):
+    from streamer.roster.matchup import build_report, check_title_moves
+    from streamer.roster.page import _this_week
+
+    snap = snapshot(week=3)
+    star, stash = _player(325, "WR", 19.0, 7.0, "SEA", slot="FA"), _player(326, "RB", 2.0, 2.0, "ATL", slot="FA")
+    snap.free_agents += [star, stash]
+    report = build_report(snap, cfg)
+    drop = next(p for p in snap.my_team.roster if p.player_id == "14")
+    report.title_moves = [NS(add=star, drop=drop, how=""), NS(add=stash, drop=drop, how="")]
+    check_title_moves(report)
+    first, second = (_this_week(m, report) for m in report.title_moves)
+    assert "he starts for you over" in first[0] and "sit on your bench" in second[0]
+
+
+def test_more_points_but_clearly_fewer_wins_is_no_reason_to_swap():
+    from streamer.roster.unit_drift import stream_edge
+
+    unit = lambda proj, win: NS(player=NS(projection=proj), win_probability=win, noise=0.001)  # noqa: E731
+    assert stream_edge(unit(9.5, 0.500), unit(8.0, 0.500)) == (True, False)
+    assert stream_edge(unit(9.5, 0.485), unit(8.0, 0.500)) == (False, False)
