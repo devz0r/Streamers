@@ -500,6 +500,10 @@ def _divisions(snapshot, cfg):
     return divs if league_conf.get("division_byes") and all(divs) and len(set(divs)) > 1 else None
 
 
+#: The level that makes a starter whose game has begun every slot's first pick.
+SET = np.float32(1e6)
+
+
 class SeasonModel:
     """Simulated futures for a league, and the machinery to score rosters."""
 
@@ -624,14 +628,18 @@ class SeasonModel:
                 self._ahead_share = np.array([(int(r) - 1) / (n_t - 1) if r else 0.5 for r in ranks], float)
             for t in self.teams:
                 holes: dict[str, np.ndarray] = {}
-                self.team_scores([p.player_id for p in t.roster], _holes=holes, _compete=False)
+                self.team_scores([p.player_id for p in t.roster], owner=t.team_id, _holes=holes, _compete=False)
                 self._holes.append(holes)
             for slot, _c in self.slots:
                 self._demand[slot] = sum((h.get(slot, 0) for h in self._holes),
                                          np.zeros((n_sims, len(self.weeks)), np.int16))
         self._wire_ready = True
-        self.base_scores = np.stack([self.team_scores([p.player_id for p in t.roster], owner=None,
-                                                      _team=i) for i, t in enumerate(self.teams)])
+        # Scored as whose they are, as every move and rival is (``owner``): with
+        # games under way, a team scored any other way differs from itself in
+        # every season, and a rival who lands a player in 2% of them read as
+        # worth a point of title odds (DECISIONS.md, "Games already under way").
+        self.base_scores = np.stack([self.team_scores([p.player_id for p in t.roster], owner=t.team_id)
+                                     for t in self.teams])
         # Rosters do not stay put: every manager claims, streams and trades,
         # and the weakest claim first, so a team's edge over the league fades
         # the further ahead the week (``roster.strength_fade``: the share kept
@@ -750,6 +758,12 @@ class SeasonModel:
                 masks.setdefault(j, []).append(np.broadcast_to(on_roster, (n, n_w)).reshape(-1))
                 marks[j] = None if per_sim or marks.get(j, ()) is None \
                     else (*marks.get(j, ()), (joins, when.item()))
+        # A starter whose game has kicked off is in the lineup, whatever he
+        # scored: nobody on the bench or the wire can take his place now.
+        set_now = {p.player_id for p in self.teams[self.team_index[owner]].roster
+                   if p.starting and p.player_id in self.pid
+                   and (p.locked or p.actual_points is not None)} if owner is not None else set()
+        week_now = (m % n_w) == self.lag if set_now else None
         now_k = self.lag if no_wire_now and self.lag < n_w else None
         now_flat = (np.tile(np.arange(n_w), n) == now_k) if now_k is not None else None
 
@@ -788,7 +802,8 @@ class SeasonModel:
                 continue
             key = None
             if keep and not any(int(j) in state for j in idx) and all(marks.get(int(j), ()) is not None for j in idx):
-                key = (slot, team, _compete, no_wire_now, tuple((ids[j], marks.get(int(j), ())) for j in idx))
+                key = (slot, team, _compete, no_wire_now,
+                       tuple((ids[j], ids[j] in set_now, marks.get(int(j), ())) for j in idx))
                 hit = self._slot_memo.pop(key, None)
                 if hit is not None:
                     self._slot_memo[key] = hit                 # most recently used last
@@ -808,6 +823,8 @@ class SeasonModel:
                 else:
                     for mask in masks.get(j, ()):
                         sub[at] = np.where(mask, sub[at], -1.0)
+                    if ids[j] in set_now:
+                        sub[at] = np.where(week_now, SET, sub[at])
             parts = []
             for _ in range(count):
                 # Each pick takes the best eligible player not yet used, week
