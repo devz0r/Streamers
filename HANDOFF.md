@@ -2,7 +2,8 @@
 
 ## Keeping the code healthy
 
-The owner asked for this to be done regularly, for good. A weekly scheduled task follows this list; anyone may.
+The owner asked for this to be done regularly, for good. A scheduled task follows this list; anyone may.
+On Tuesdays and Saturdays it does only steps 1, 3 and 5; on Thursdays, all of them.
 
 1. `git fetch`, fast-forward to `origin/main`, and see who pushed what lately. Leave files another agent is
    working on alone.
@@ -12,14 +13,19 @@ The owner asked for this to be done regularly, for good. A weekly scheduled task
    expected, say so in the message.
 4. Check that each `results/` log still grows, that both leagues' `sync_status.json` are ok, and that this file's
    open work is still true.
-5. Fix what is small and certain, each fix with a test. Report the rest in a few lines instead of starting it.
+5. Run `.venv/bin/python scripts/check_advice.py` (the last 7 days; add a number for more): recommendations that
+   contradict each other, on one page or from one refresh to the next. News in between can make a reversal right, so
+   find the cause of each one on the owner's teams. When the code is at fault, the fix goes in a pull request with a
+   test, for the owner to merge, because it changes a recommendation. Read DECISIONS.md and the open pull requests
+   first: it may be decided or in hand already.
+6. Fix what is small and certain, each fix with a test. Report the rest in a few lines instead of starting it.
 
 **Writing DECISIONS.md:** an entry holds the question, the result in a short table, the decision and why. A score
 table over about 25 lines goes in `DECISIONS_TABLES.md` under a heading of its own with an `<a id>`, linked from the
 entry. A test that checks a script's output word for word reads whichever file holds that table. Tables tests
 already check in DECISIONS.md stay there.
 
-Out of bounds without the owner's say: anything that changes a projection, a recommendation or the page; deleting
+Out of bounds without the owner's say (a pull request asks for it): anything that changes a projection, a recommendation or the page; deleting
 logs, data, branches or DECISIONS entries; rewriting history; dependency upgrades; changes to workflow schedules or
 secrets. Section 2's rules hold. If nothing needs doing, change nothing and say so in one line.
 
@@ -753,7 +759,7 @@ These were set by the owner over many sessions. Most are not written anywhere el
      the signing stage odds).
 
    Every decision, adopted or not, gets a DECISIONS.md entry with the numbers.
-5. **Betting.** Recommend only +EV bets. "Strong leans" stay a trial until the forward sample (section 5) is in.
+5. **Betting.** Recommend only +EV bets. "Strong leans" are recommendations since 24 December, the owner's call.
 6. **Before every push**, run the full suite and confirm exit 0:
    `timeout 900 .venv/bin/python -m pytest -q -p no:warnings -n 4` (`-n 2` when the machine is busy).
 7. **Pushing.** The owner wants verified work on `main`, because GitHub Pages builds from main. The session branch
@@ -1111,7 +1117,7 @@ Cards show `p.signals[0]` (some lists show `[:2]`; `page.py` around lines 525 an
 |---|---|
 | After weeks 15-16 (around 22-29 Dec) | **News reader: which model.** Grade the two models in `roster.news_llm.models` on settled players (`runner-script`, `script=grade_news_llm`). The owner prefers the cheaper model if quality is not significantly lower. The switch is the order of that list: the first model is the one the model would use. Earlier standings were graded wrongly; see DECISIONS "News reader grading corrected (week 15)". Through week 15 the two readers are level, and on ESPN the free injury tag does as well as either. Add week 16 before choosing. |
 | After week 16 | **Consensus weight:** rerun `weekly.yml` with `job=consensus-fit` for the rest-of-season target. Only one week had two later games before. |
-| About week 15-16 | **Betting "strong lean" trial** (`data/betting.py`: `STRONG_GAP = 0.15`, `FORWARD_FROM = "2026-11-25"`, `STRONG_NEEDED = 150`). After week 14: 69-50, +15.0 units, 119 of 150 settled; the market moved toward these bets 56% of the time and away 24%; only 39% beat the closing price. Promotion needs it to be profitable and the market to move toward it more than away. Give the verdict when 150 are settled. Plain model leans are losing (928-894, -38.5 units). |
+| After week 17 | **Betting "strong leans":** [recommendations since 24 December](DECISIONS.md#strong-leans-are-recommendations-24-december-2026), on their record. Look at that record again. |
 | After the season | Out-indefinitely probe (`job=indefinite-probe`). Manager skill and trade-acceptance grading on the Sleeper archive: the head-to-head trade arm assumed a yes at the finder's own estimate. Review the betting board's QB rushing distribution. An ESPN quirk with two quarterbacks (Maye and Cam Ward) only if the owner asks. |
 | Minor | `scripts/grade_sleeper_odds.py` skipped one league on a TypeError; ignored. |
 
