@@ -3,6 +3,35 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Games already under way, 26 December 2026
+
+The Waivers tab said to add Corey Kiner and drop Jahan Dotson, picked up that
+day to start: +1.1 points of title odds. Two faults in the season simulation,
+both only once a week's games have begun:
+
+- **Two ways of scoring one team.** Each team's own scores (`base_scores`)
+  let a bench player whose game was over into the lineup; a rival scored for
+  landing a free agent did not. So he gained or lost points in every season,
+  not just the 2% he landed him in (one gained 11.3 this week), and passing
+  on anyone read as costing about a point.
+- **A slot that could be refilled.** A starter whose game had begun could be
+  replaced by the bench or the wire. The Yahoo opponent's ruled-out back was:
+  107 points against the lineup page's 99.
+
+Now every team is scored as its owner's, and a starter whose game has begun
+keeps his slot. On the saved Yahoo league (24,000 seasons):
+
+| | Before | After |
+|---|---:|---:|
+| Kiner for Dotson | +0.8 | 0.0 |
+| Kiner, best drop (Washington Jr. or Dobbins) | not offered | +0.2 |
+| This week's opponent, points | 107.3 | 102.1 |
+| Your title odds | 21.8% | 23.7% |
+
+A waiver move that drops one of this week's starters now shows the P(win) it
+gives up beside its title odds. The two simulations still differ a little:
+the season's opponent may start his best bench player and stream an empty slot.
+
 ## Strong leans are recommendations, 24 December 2026
 
 The owner's call after the entry below: they met the written rule. The tab

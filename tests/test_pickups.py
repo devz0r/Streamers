@@ -277,6 +277,26 @@ def test_a_waiver_move_says_what_it_does_to_this_weeks_lineup(cfg):
     assert "he starts for you over" in first[0] and "sit on your bench" in second[0]
 
 
+def test_a_title_move_that_drops_a_starter_says_what_this_week_loses(cfg):
+    from streamer.roster.matchup import build_report, check_title_moves
+    from streamer.roster.page import _costs_this_week, _this_week
+
+    snap = snapshot(week=3)
+    stash = _player(326, "RB", 2.0, 2.0, "ATL", slot="FA")
+    snap.free_agents.append(stash)
+    report = build_report(snap, cfg)
+    starter = max((p for _s, p in report.optimisation.best_win.flat() if p.position == "WR"),
+                  key=lambda p: p.week_value)
+    bench = next(p for p in snap.my_team.roster if not p.locked
+                 and p.player_id not in report.optimisation.best_win.player_ids)
+    report.title_moves = [NS(add=stash, drop=starter, how=""), NS(add=stash, drop=bench, how="")]
+    check_title_moves(report)
+    costly, free = report.title_moves
+    assert "P(win) -" in _costs_this_week(costly, report)
+    assert f"{starter.name} is in your best lineup" in _this_week(costly, report)[0]
+    assert _costs_this_week(free, report) == "" and "sit on your bench" in _this_week(free, report)[0]
+
+
 def test_more_points_but_clearly_fewer_wins_is_no_reason_to_swap():
     from streamer.roster.unit_drift import stream_edge
 

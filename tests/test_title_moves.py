@@ -753,6 +753,20 @@ def test_dropping_a_starter_who_has_not_played_costs_his_week(cfg):
     assert engine.value_now(add, my_d) < engine.base
 
 
+def test_passing_costs_nothing_in_seasons_no_rival_lands_him(cfg):
+    snap = _sunday_afternoon(cfg)
+    for t in snap.teams[1:]:                       # each rival's bench back has already had a big day
+        back = min((p for p in t.roster if p.position == "RB"), key=lambda p: p.ros_value)
+        back.slot, back.locked, back.actual_points = "BN", True, 45.0
+    engine = TitleEngine(snap, cfg, n_sims=2000, candidates=4, confirm=False)
+    add = next(p for p in snap.free_agents if p.player_id == "addRB")
+    drop = min((p for p in snap.my_team.roster if p.position == "RB"), key=lambda p: p.ros_value)
+    k = engine._breakout_week(add, drop)
+    lands = (k <= len(engine.model.weeks)) & (engine._claimant(add, k) >= 0)
+    assert lands.any() and not lands.all()
+    assert np.array_equal(engine.stand_pat(add, drop)[~lands], engine.base_won[~lands])
+
+
 def test_a_signing_needs_a_point_of_title_odds_to_be_a_claim():
     """Joe Mixon on Seattle's practice squad was a "claim now" at +0.3."""
     from streamer.roster.title_moves import MIN_GAIN, SIGNING_MIN_GAIN, claim_bar

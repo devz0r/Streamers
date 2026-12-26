@@ -855,9 +855,19 @@ def _title_moves(report: MatchupReport) -> str:
             f'<div class="meta"><span class="{css}">{label}</span>'
             f"<span>title {m.p_base:.1%} &rarr; {m.p_now:.1%}"
             + (f" &plusmn;{2 * m.noise * 100:.1f}" if getattr(m, "noise", 0) else "") + "</span>"
-            + (f"<span>playoffs {m.po_base:.0%} &rarr; {m.po_now:.0%}</span>" if getattr(m, "po_base", 0) else "") + "</div>"
+            + (f"<span>playoffs {m.po_base:.0%} &rarr; {m.po_now:.0%}</span>" if getattr(m, "po_base", 0) else "")
+            + _costs_this_week(m, report) + "</div>"
             f'<div class="why">{_e("; ".join([*m.reasons, *_this_week(m, report)]))}</div></div>')
     return head + "".join(cards) + _passed(report)
+
+
+def _costs_this_week(m, report: MatchupReport) -> str:
+    """A waiver move that gives up one of this week's starters says so beside
+    its title odds; "" for any other."""
+    got = getattr(m, "week", None)
+    if got is None or m.drop is None or got.gain >= 0 or m.drop.player_id not in report.optimisation.best_win.player_ids:
+        return ""
+    return f"<span>this week P(win) {got.gain * 100:+.1f}</span>"
 
 
 def _this_week(m, report: MatchupReport) -> list[str]:
@@ -865,6 +875,9 @@ def _this_week(m, report: MatchupReport) -> list[str]:
     got = getattr(m, "week", None)
     if got is None:
         return []
+    if _costs_this_week(m, report):
+        return [f"this week it costs you: {m.drop.name} is in your best lineup, and losing that start moves P(win) "
+                f"{got.gain * 100:+.1f} (counted in the title odds)"]
     if not got.starts:
         return ["this week he would sit on your bench"
                 + (f", as cover for {got.cover.name}" if got.cover is not None else "")]

@@ -124,6 +124,38 @@ def test_a_mid_week_pickup_cannot_use_points_already_scored(cfg):
     assert np.allclose(settled[:, 1:], naive[:, 1:])
 
 
+def _games_under_way():
+    """A rival's starting back is ruled out mid-game with a better back on
+    his bench; another rival's bench back has already had his big day."""
+    snap = _league([1.0, 1.1, 1.0, 1.0])
+    out, done = snap.teams[1].roster[1], snap.teams[2].roster[3]
+    out.slot, out.locked, out.actual_points = "RB", True, 0.0
+    done.slot, done.locked, done.actual_points = "BN", True, 50.0
+    return snap
+
+
+def test_every_team_is_scored_the_same_way_before_and_after_a_move(cfg):
+    snap = _games_under_way()
+    model = SeasonModel(snap, cfg, n_sims=300)
+    for i, t in enumerate(snap.teams):
+        assert np.array_equal(model.base_scores[i],
+                              model.team_scores([p.player_id for p in t.roster], owner=t.team_id))
+
+
+def test_a_starter_whose_game_has_begun_keeps_his_slot_whatever_he_scored(cfg):
+    snap = _games_under_way()
+    model = SeasonModel(snap, cfg, n_sims=300)
+    rival, k = snap.teams[1], model.lag
+    out, ids = rival.roster[1], [p.player_id for p in rival.roster]
+    model._lv_p[model.pid[out.player_id]] = 0.0    # ruled out: anyone healthy looks better
+    model._slot_memo.clear()
+    stuck = model.team_scores(ids, owner=rival.team_id)
+    out.locked, out.actual_points = False, None    # not begun: the bench or the wire takes his place
+    free = model.team_scores(ids, owner=rival.team_id)
+    assert free[:, k].mean() > stuck[:, k].mean() + 5
+    assert np.array_equal(free[:, k + 1:], stuck[:, k + 1:])
+
+
 def test_a_week_the_standings_have_not_counted_is_played_out(cfg):
     snap = _league([1.0, 1.1, 1.0, 1.0])
     snap.week = 4                                  # records show 2 games: week 3 not counted yet
