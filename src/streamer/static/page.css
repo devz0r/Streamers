@@ -64,6 +64,13 @@ ul.sub, ol.steps { padding-left: 1.2rem; }
 /* -- summary tiles ------------------------------------------------------ */
 .beat-table td.unit { white-space: normal; }
 .beat-table .why { margin: 4px 0 0; padding: 0; }
+.ws-btn { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--accent);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ws { margin: 4px 0; padding: 9px 12px; border-left: 3px solid var(--line-2); border-radius: 8px; background: var(--panel-2); text-align: left;
+  white-space: normal; font-size: 13.5px; line-height: 1.45; }
+.ws-yes { border-left-color: var(--good); }
+.ws-close, .ws-cover { border-left-color: var(--warn); }
+.fa-table tr.ws-row > td { padding: 0 6px 8px; }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
 .kpi { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 13px 15px 12px; box-shadow: var(--shadow); cursor: pointer; color: inherit;

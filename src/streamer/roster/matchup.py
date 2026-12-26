@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 
 from ..config import Config, get_config
@@ -75,6 +76,10 @@ class MatchupReport:
     roster_values: list | None = None
     #: The league's most valuable players (:mod:`streamer.roster.top_players`).
     top_players: dict | None = None
+    #: Free agent's id -> would he start this week (:mod:`streamer.roster.would_start`).
+    would_start: dict | None = None
+    #: Every free agent tried, made to start (id -> option), for the same answers.
+    screen: dict[str, PickupOption] = field(default_factory=dict)
 
     @property
     def win_probability(self) -> float:
@@ -132,8 +137,9 @@ def late_wire(snapshot: LeagueSnapshot, cfg: Config | None = None) -> Wire | Non
     return Wire(players=players, open_spots=open_spots, ir_open=ir_open)
 
 
-def build_report(snapshot: LeagueSnapshot, cfg: Config | None = None) -> MatchupReport:
-    """Optimise the user's lineup against this week's opponent."""
+def build_report(snapshot: LeagueSnapshot, cfg: Config | None = None, every: bool = False) -> MatchupReport:
+    """Optimise the user's lineup against this week's opponent. ``every``: draw
+    every free agent who can still play, for :mod:`would_start`."""
     cfg = cfg or get_config()
     from .lineup import use_profile
 
@@ -153,6 +159,12 @@ def build_report(snapshot: LeagueSnapshot, cfg: Config | None = None) -> Matchup
     # The free agents worth trying are drawn in the lineup's own simulation, so
     # P(win) with one of them and P(win) as you stand are the same games.
     extras = [*pickup_pool(snapshot), *season_pool(snapshot), *units["DST"], *units["K"]] if opp else None
+    playable = None
+    if opp and every:
+        from .would_start import pool as can_play
+
+        playable = can_play(snapshot)
+        extras += playable
     result = optimise(
         me.roster, snapshot.starting_slots,
         opp.roster if opp else None,
@@ -177,15 +189,16 @@ def build_report(snapshot: LeagueSnapshot, cfg: Config | None = None) -> Matchup
         except Exception:  # noqa: BLE001 - a bonus table never blocks the report
             streams[pos] = []
     near: list[PickupOption] = []
+    screen: dict[str, PickupOption] = {}
     try:
         pickups = this_week_pickups(snapshot, result, n_sims=int(cfg.raw["roster"]["sims"]), near=near,
-                                    wire=wire)
+                                    wire=wire, pool=playable, screen=screen)
     except Exception:  # noqa: BLE001 - a bonus table never blocks the report
         pickups = []
     return MatchupReport(
         snapshot=snapshot, optimisation=result,
         opponent_name=opp.name if opp else "", notes=notes, streams=streams, pickups=pickups,
-        pickup_near=near, optimisation_ideal=ideal,
+        pickup_near=near, optimisation_ideal=ideal, screen=screen,
     )
 
 
@@ -249,7 +262,8 @@ def _spare(o: PickupOption, drops: list[PlayerRow]) -> list[PlayerRow]:
 
 
 def this_week_pickups(snapshot: LeagueSnapshot, opt: Optimisation, n_sims: int = 20000,
-                      near: list | None = None, wire: Wire | None = None) -> list[PickupOption]:
+                      near: list | None = None, wire: Wire | None = None, pool: list[PlayerRow] | None = None,
+                      screen: dict[str, PickupOption] | None = None) -> list[PickupOption]:
     """Free agents who would raise your P(win) this week, each with the
     player he would start over and the cheapest one to drop.
 
@@ -265,16 +279,19 @@ def this_week_pickups(snapshot: LeagueSnapshot, opt: Optimisation, n_sims: int =
     game has kicked off, never one that leaves a position short; the season
     engine re-prices the move with its own pick of drops
     (:func:`price_pickups`). ``near``, if given, receives the closest few
-    that would not help."""
+    that would not help. ``pool``: who to try (default :func:`pickup_pool`);
+    ``screen``, if given, receives each one's screening result by id."""
     from .title_moves import _droppable, drop_limits
 
     if opt.opponent is None:
         return []
     me = snapshot.my_team
-    pool = pickup_pool(snapshot, opt.best_win.flat())
+    pool = pickup_pool(snapshot, opt.best_win.flat()) if pool is None else pool
     roster = [p for p in me.roster if not p.in_ir_slot]
     sim = opt.sim or week_sim(opt, roster, snapshot.starting_slots, pool, n_sims, wire=wire)
     options = pickup_options(opt, roster, snapshot.starting_slots, pool, wire=wire, sim=sim)
+    if screen is not None:
+        screen.update({o.player.player_id: copy.copy(o) for o in options})
     out, missed = [], []
     for o in options:
         if o.gain <= 0:

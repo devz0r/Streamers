@@ -1121,6 +1121,8 @@ _TOP_JS = """
   var data=JSON.parse(root.querySelector('.tp-data').textContent);
   var body=root.querySelector('.tp-rows'), more=root.querySelector('.tp-more'), box=root.querySelector('.tp-search');
   var pos='All', sort='vor', limit=40, flex={RB:1,WR:1,TE:1};
+  // "Would he start?": worked out at each refresh in the lineup's own simulation (would_start.py).
+  var WS=data.ws||{}, asked=null;
   function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function norm(t){return String(t).normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,'');}
   function chip(p){return '<span class="pc pc-'+esc(p)+'">'+esc(p==='DST'?'D/ST':p)+'</span>';}
@@ -1152,10 +1154,12 @@ _TOP_JS = """
     list.sort(function(x,y){var a=x[sort],b=y[sort],na=a===null||a===undefined,nb=b===null||b===undefined;
       if(na||nb)return (na-nb)||(y.vor-x.vor); return (dir<0?b-a:a-b)||(y.vor-x.vor);});
     body.innerHTML=list.slice(0,limit).map(function(r,i){
+      var ws=r.owner==='FA'&&WS[r.id];
       return '<tr'+(hl[r.owner]?' class="tp-hl" style="--hl:'+col[r.owner]+'"':'')+'><td>'+(i+1)+'</td><td class="fa-name">'+chip(r.pos)+' '+esc(r.name)+
-        ' <span class="opp">'+esc(r.team)+(r.status?' '+esc(r.status):'')+' &middot; '+esc(r.owner)+'</span></td>'+
+        ' <span class="opp">'+esc(r.team)+(r.status?' '+esc(r.status):'')+' &middot; '+esc(r.owner)+'</span>'+(ws?' <button type="button" class="ws-btn" data-id="'+esc(r.id)+'" aria-expanded="'+(asked===r.id)+'">Would he start?</button>':'')+'</td>'+
         '<td><b>'+num(r.vor)+'</b></td><td>'+num(r.up)+'</td><td>'+num(r.ros)+'</td><td class="tr-c">'+(trb(r.tr)||'<span class="opp">--</span>')+'</td><td>'+num(r.proj)+(r.fin?' <span class="opp">final</span>':'')+'</td><td class="tp-x">'+num(r.games)+'</td>'+
-        '<td class="opp tp-x">'+num(r.lo)+'&ndash;'+num(r.hi)+'</td><td class="tp-x">'+num(r.mkt)+'</td></tr>';
+        '<td class="opp tp-x">'+num(r.lo)+'&ndash;'+num(r.hi)+'</td><td class="tp-x">'+num(r.mkt)+'</td></tr>'+
+        (ws&&asked===r.id?'<tr class="ws-row"><td colspan="10"><p class="ws ws-'+esc(ws.v)+'" role="status">'+esc(ws.t)+'</p></td></tr>':'');
     }).join('')||'<tr><td colspan="10" class="opp">No player matches.</td></tr>';
     more.hidden=list.length<=limit;
     more.textContent='Show more ('+(list.length-limit)+' left)';
@@ -1168,11 +1172,21 @@ _TOP_JS = """
     var k=th.getAttribute('data-k'); dir=(k===sort)?-dir:-1; sort=k;   // tap again: the other way (fallers first)
     root.querySelectorAll('.tp-sort').forEach(function(x){x.setAttribute('aria-sort',x===th?(dir<0?'descending':'ascending'):'none');});
     render();});});
+  body.addEventListener('click',function(ev){var b=ev.target.closest('.ws-btn'); if(!b)return; ev.stopPropagation();
+    var k=b.getAttribute('data-id'); asked=asked===k?null:k; render();
+    var again=[].filter.call(body.querySelectorAll('.ws-btn'),function(x){return x.getAttribute('data-id')===k;})[0]; if(again)again.focus();});
   box.addEventListener('input',function(){limit=40;render();});
   more.addEventListener('click',function(){limit+=40;render();});
   render();
 })
 """
+
+
+def _with_answers(report: MatchupReport, data: dict) -> dict:
+    """A player table's data with the "Would he start?" answers for the free agents in it."""
+    ws = getattr(report, "would_start", None) or {}
+    ids = {r.get("id") for key in ("rows", "adds", "others") for r in data.get(key) or []}
+    return {**data, "ws": {i: a for i, a in ws.items() if i in ids}} if ws else data
 
 
 def _top_players(report: MatchupReport) -> str:
@@ -1183,7 +1197,7 @@ def _top_players(report: MatchupReport) -> str:
     if not data or not data.get("rows"):
         return ""
     uid = f"tp-{_e(report.snapshot.profile)}"
-    payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    payload = json.dumps(_with_answers(report, data), separators=(",", ":")).replace("</", "<\\/")
     repl = ", ".join(f"{'D/ST' if k == 'DST' else k} {v:.1f}" for k, v in data["repl"].items())
     lo, hi = data["weeks"]
     chips = "".join(f'<button type="button" data-pos="{p}" aria-pressed="{"true" if p == "All" else "false"}">'
@@ -1214,7 +1228,9 @@ def _top_players(report: MatchupReport) -> str:
         "yellow flat; deeper is bigger -- tap &Delta;wk for the risers, again for the fallers), Wk this week's projection (or his final score, marked final), G games "
         "expected, Range his points a week (10th-90th percentile) and Mkt what the rest of the league sees "
         "him worth a game (those three on wider screens). Tap a column to sort; your players are highlighted. "
-        "<b>Tap a player's name for his game log</b>: points, snap share and stat line, week by week.</p>"
+        "<b>Tap a player's name for his game log</b>: points, snap share and stat line, week by week."
+        + (" <b>Would he start?</b> on a free agent puts him on your roster in the simulation that sets your lineup, "
+           "as of the last refresh." if getattr(report, "would_start", None) else "") + "</p>"
         f'<div class="chips fa-pos tp-pos">{chips}</div>'
         '<label><input type="checkbox" class="tp-available"> My team + free agents</label>'
         '<div class="chips tp-owners" aria-label="Highlight teams and free agents"></div>'
@@ -1280,7 +1296,13 @@ _PICKUP_JS = """
         '. <span class="opp">1,000 seasons drawn in your browser: rougher than the lines above.</span></p>';}
     return '<p class="sub"><b>Or try him for any of your players</b> (least valuable first):</p><div class="chips ad-tries">'+btns+'</div>'+res;
   }
-  function detail(r){
+  // Worked out at each refresh in the lineup's own simulation (would_start.py).
+  var WS=data.ws||{}, asked={};
+  function would(a){var w=WS[a.id]; if(!w) return '';
+    return asked[a.id]?'<p class="ws ws-'+esc(w.v)+'" role="status">'+esc(w.t)+'</p>':
+      '<p><button type="button" class="ws-btn" data-id="'+esc(a.id)+'">Would he start?</button></p>';}
+  function detail(r){return would(r.p)+moves(r);}
+  function moves(r){
     var a=r.p;
     if(!r.priced) return '<p class="sub">Not priced ahead: '+esc(a.why)+'.</p>'+tryAny(a);
     var rows=a.drops.map(function(d){
@@ -1321,6 +1343,7 @@ _PICKUP_JS = """
   more.addEventListener('click',function(){limit+=30;render();});
   function toggle(tr){var i=+tr.getAttribute('data-i'); open=(open===i)?null:i; render();}
   body.addEventListener('click',function(e){
+    var w=e.target.closest('button.ws-btn'); if(w){asked[w.getAttribute('data-id')]=true;render();return;}
     var b=e.target.closest('button.ad-try');
     if(b){var add=b.getAttribute('data-add'),drop=b.getAttribute('data-drop');
       if(engine()){tried[add]={drop:drop,r:StreamerTrade.evaluatePickup(engine.D,add,drop,engine.sim)};render();}
@@ -1341,7 +1364,7 @@ def _try_pickup(report: MatchupReport) -> str:
     if not data or not data.get("adds"):
         return ""
     uid = f"ad-{_e(report.snapshot.profile)}"
-    payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    payload = json.dumps(_with_answers(report, data), separators=(",", ":")).replace("</", "<\\/")
     base = data.get("base") or {}
     win = f", this week's win {base['win']:.0f}%" if base.get("win") is not None else ""
     spot = (" You have an open roster spot, so each player's first line is adding him with nobody dropped."
