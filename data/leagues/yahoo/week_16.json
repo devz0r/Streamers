@@ -1500,7 +1500,7 @@
           "name": "Mike Washington Jr.",
           "position": "RB",
           "team": "LV",
-          "status": "",
+          "status": "O",
           "slot": "RB",
           "eligible_slots": [
             "RB",
@@ -33437,7 +33437,7 @@
     "my_points": 0.0,
     "opp_points": 0.0
   },
-  "synced_at": "2026-12-27T22:39:44.101433+00:00",
+  "synced_at": "2026-12-27T22:52:18.314655+00:00",
   "extra": {
     "source": "yahoo-web",
     "playing": [
