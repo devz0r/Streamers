@@ -3,6 +3,34 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Points-per-game forecasts before the draft, 29 December 2026
+
+[Frozen design](DRAFT.md#points-per-game-forecast-design-29-december-2026) ·
+[Scores](reports/long_replay/rate_forecasts.csv)
+
+**No gain from public statistics, so no draft replay.** Last season's luck,
+trends, role changes, teammates and youth together remove 0.3% of the
+remaining points-per-game error for players drafted in the top 175. The bar
+was a reliable gain of at least 5%.
+
+| Signals | Points per game | Interval | Season points | Interval |
+|---|---:|---:|---:|---:|
+| **All five (primary)** | +0.3% | −1.6 to +2.2 | +1.2% | +0.2 to +2.2 |
+| Teammates | +0.7% | −0.2 to +1.6 | +0.9% | +0.4 to +1.4 |
+| Trend | +0.6% | −0.9 to +2.1 | +1.1% | +0.1 to +2.0 |
+| Role | +0.1% | −0.7 to +0.9 | −0.2% | −0.8 to +0.3 |
+| Youth | −0.5% | −1.1 to 0.0 | −0.1% | −0.4 to +0.2 |
+| Luck | −0.6% | −1.9 to +0.7 | −0.4% | −1.0 to +0.2 |
+| Boosted trees on all | −2.6% | −5.5 to +0.3 | +0.4% | −1.6 to +2.3 |
+
+- **The price already holds this.** With price and last season, the base model
+  explains 36% of the differences between players at a position.
+- Teammates and training on listed players only help season points by about 1%.
+  That is real but far below the 10% that still gave no reliable title gain.
+- With injury history also at zero, more box-score features are not the way
+  past ADP. What is left is information the price lacks: news after the price
+  was set, and how the actual leaguemates draft.
+
 ## Thirteen-season draft replay, 29 December 2026
 
 [Frozen design](DRAFT.md#longer-season-replay-design-29-december-2026) ·
@@ -42,7 +70,7 @@ t intervals over seasons. An average team wins 8.3%.
   adds 1.0 (−3.3 to +5.3). The nearby-player gain falls to 0.4. This treats
   their departures as noise. In the three drafts, players taken earlier than
   ADP did not reliably outscore it (partial correlation 0.08, about 1.5
-  standard errors), so some information there is possible.
+  standard errors, the owner's own picks included), so some information there is possible.
 - **Injury history explains nothing.** Adding it removed −1.8% of the
   remaining error in season points (−4.5% to +0.8%), better in 4 of 13
   seasons. Boosted trees agree. A Week 1 reserve list explains 0.1%.

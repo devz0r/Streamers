@@ -1324,3 +1324,7 @@ together, on points per game. They help if the 13-season interval is above
 zero and matter if they remove at least 5%.** Then, and only then, replay
 drafts with them. Groups alone, training on listed players only, and boosted
 trees are secondary. Eight are compared, so one pass by luck is plausible.
+
+Run `scripts/rate_forecast.py "$ffc" data/raw rate.csv` with the longer
+replay's inputs, plus opportunity and player stats files from 2008. It takes
+about 30 seconds. [Results](DECISIONS.md#points-per-game-forecasts-before-the-draft-29-december-2026).

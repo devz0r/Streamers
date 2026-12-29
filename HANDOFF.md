@@ -34,9 +34,11 @@ secrets. Section 2's rules hold. If nothing needs doing, change nothing and say 
 [Design](DRAFT.md#longer-season-replay-design-29-december-2026) ·
 [Results](DECISIONS.md#thirteen-season-draft-replay-29-december-2026).
 ADP holds on 2013–2025 and is stronger against leaguemates as loose as the
-owner's. Injury history does not improve forecasts. Next: forecast points per
-game, the part worth most, and model each leaguemate from real drafts (the
-owner is supplying recaps; keep them outside Git). Save ESPN and Yahoo ADP
+owner's. Neither injury history nor
+[five groups of box-score signals](DECISIONS.md#points-per-game-forecasts-before-the-draft-29-december-2026)
+improve forecasts enough to matter. Next: model each leaguemate from real
+drafts (the owner is supplying recaps; keep them outside Git) and test whether
+late-summer price moves carry news. Save ESPN and Yahoo ADP
 daily from July.
 
 Rosters before 2016 list each player's final status all year. Use
