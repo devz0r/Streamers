@@ -536,9 +536,11 @@ roster:
   # The news read by a language model beside the phrase parser, in shadow mode:
   # logged and graded (scripts/grade_news_llm.py), read by nothing in the model.
   # Every model listed reads the same news, so they can be graded against each other.
+  # The smallest alone since week 17: level with the larger two at about 1/50 of
+  # the cost of all three. DECISIONS.md "News reader: the smallest alone (week 17)".
   # Needs the ANTHROPIC_API_KEY secret; off without it. Answers are cached by the
   # news they read, so only new stories are asked. max_players caps new asks a run.
-  news_llm: {enabled: true, models: [claude-opus-5-6, claude-sonnet-5-6, claude-haiku-5-5], max_players: 40, parallel: 8}
+  news_llm: {enabled: true, models: [claude-haiku-5-5], max_players: 40, parallel: 8}
   # Rain and wind at kickoff on our model's weekly number (roster/weather_skill.py),
   # for outdoor games starting within max_days. Fitted on the 2022-2025 replay;
   # DECISIONS.md "Weather in the weekly projection".

@@ -1145,7 +1145,7 @@ Cards show `p.signals[0]` (some lists show `[:2]`; `page.py` around lines 525 an
 
 | When | What |
 |---|---|
-| After weeks 15-16 (around 22-29 Dec) | **News reader: which model.** Grade the two models in `roster.news_llm.models` on settled players (`runner-script`, `script=grade_news_llm`). The owner prefers the cheaper model if quality is not significantly lower. The switch is the order of that list: the first model is the one the model would use. Earlier standings were graded wrongly; see DECISIONS "News reader grading corrected (week 15)". Through week 15 the two readers are level, and on ESPN the free injury tag does as well as either. Add week 16 before choosing. |
+| Before the news reader feeds the model | **News reader: season-over calls.** The smallest reader runs alone since week 17 (level with the larger two in week 16 at about 1/50 of the cost of all three). It misses some seasons that are over but not said in those words; grade that again first. DECISIONS "News reader: the smallest alone (week 17)". |
 | After week 16 | **Consensus weight:** rerun `weekly.yml` with `job=consensus-fit` for the rest-of-season target. Only one week had two later games before. |
 | After week 17 | **Betting "strong leans":** [recommendations since 24 December](DECISIONS.md#strong-leans-are-recommendations-24-december-2026), on their record. Look at that record again. |
 | After the season | Out-indefinitely probe (`job=indefinite-probe`). Manager skill and trade-acceptance grading on the Sleeper archive: the head-to-head trade arm assumed a yes at the finder's own estimate. Review the betting board's QB rushing distribution. An ESPN quirk with two quarterbacks (Maye and Cam Ward) only if the owner asks. |

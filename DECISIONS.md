@@ -12763,6 +12763,23 @@ When the NFL week turned to 16 every cached reading expired (the week is part of
 ### News reader: new versions of the two larger readers (week 16)
 At the owner's request the largest reader moved to its new version and the middle one, dropped after week 13 on a grade later found wrong, is back at its new version; the smallest is unchanged, as it has no newer version (`roster.news_llm.models`). Prices per token are the same as the versions replaced. The new versions can end an answer that never matched the requested form; it is skipped like a refusal. Grades through week 15 belong to the old versions and do not carry over: the comparison restarts with week 16, graded on the models of the week's last run that two or more shared, since the change came mid-week. Still shadow mode.
 
+### News reader: the smallest alone (week 17)
+The owner prefers the cheaper reader if it is not significantly worse. Week 16, every game final, all three on the same words (`scripts/grade_news_llm.py`); right on "plays this week":
+
+| league | n | injury tag | largest | middle | smallest |
+|---|---|---|---|---|---|
+| ESPN 16 | 140 | 138 (99%) | 132 (94%) | 134 (96%) | 130 (93%) |
+| Yahoo 16 | 85 | 73 (86%) | 77 (91%) | 80 (94%) | 78 (92%) |
+| both, each player once | 147 | | 138 (94%) | 140 (95%) | 136 (93%) |
+
+Each player once, the smallest alone was right on 2 and the largest alone on 4 (a split that uneven comes up 69% of the time between equal readers); against the middle one, 1 and 5 (22%). So no difference is shown, on one week; a small one could be missed. Return ranges by the two larger readers are too few to compare (7 to 9 settled each a league).
+
+Where the smallest is weaker: a season that is over but not said in those words ("required to miss the final four games of the regular season"). Of 385 readings of the same words before kickoff in week 16, the largest called the season over in 32 and the smallest in 24, all of which the largest called too. The other eight are seven players, six on injured reserve and one listed out; the smallest still said each was not playing that week.
+
+Cost at list prices, answers saved 23-28 December, a day: largest $1.33, middle $0.75, smallest $0.04, so $2.12 becomes about $0.04. Failed or refused calls are not counted.
+
+Decision: `roster.news_llm.models` lists the smallest only. Still shadow mode: no projection, lineup or price reads it. The signing cards do quote a reported role or reason from the log, by any reader, only where the quoted sentence itself says it; from now on that sentence comes from the smallest. Before any reader feeds the model, grade season-over calls again. To compare again, add models back to the list.
+
 ### Finished games missing from the cached stats (week 16)
 Both leagues' advice paused after the Christmas games: nflverse had the final scores at 1:38 AM ET, but published the player stats around 5:00 AM. The pause is right and stays (see "League freshness and recommendation safety"). But that run had also cached the incomplete stats for six hours, so a refresh before about 7:39 AM would have paused again with the stats already public. A run now checks its cached play-by-play and player stats for every team whose game this week is final, and fetches them again if any is missing (`nflverse.expire_lagging_stats`, called by `rank` and `publish`; tests in `tests/test_data.py`). A failed fetch still falls back to the cached copy, and the pause still holds until the stats are in.
 
