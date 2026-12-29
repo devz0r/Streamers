@@ -1212,6 +1212,13 @@ July free-agent files start in 2020, so no year uses that feature. Players
 keep their drafted position. Weekly lineup projections use today's settings,
 which were fitted on 2021–25. All strategies share them.
 
+**Corrected before any season before 2022 was scored.** The 2013–2015 roster
+files carry each player's final status all year, so Adrian Peterson was on
+reserve in Week 1 of 2014, a game he played. That zeroed the projections of
+players with 8–12% of real five-point games. Those years now treat a player
+as active through the last game he appeared in. Zeroed games fell to about
+2%, as in 2016–2025.
+
 Before 2021 the NFL season ended in Week 17, when some starters rest. The
 fantasy final still falls there, for every strategy alike.
 
@@ -1257,3 +1264,8 @@ least 5%.** Boosted trees with and without them check for interactions.
 **Ceiling.** Draft with perfect knowledge of weeks played alone, then of
 scoring rate alone, first seed, 13 seasons. This is what a perfect injury
 forecast would be worth. It needs the future and is not a policy.
+
+**Changed after a first look at the forecast table.** The Week 1 reserve
+group had read final statuses in 2013–2015 (see above) and looked useful.
+It now needs a clean file and a missed first game, and is scored on
+2018–2025 only. The three history groups are unchanged.

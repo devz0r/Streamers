@@ -22,11 +22,32 @@ from streamer.roster import ros_backtest as rb
 from streamer.roster.projections import _read_history
 
 
+def dated(roster, root, year):
+    """Undo hindsight in the rosters before 2016, which carry each player's final status all year.
+
+    A player who later went on injured reserve is listed there from Week 1, even in weeks they
+    played. Keep everyone active through their last game, then use the listed status.
+    """
+    if year >= 2016:
+        return roster
+    stats = pd.read_parquet(root / f"player_stats_{year}.parquet")
+    seen = stats[stats.season_type.eq("REG")][["player_id", "week"]]
+    snaps = pd.read_parquet(root / f"snap_counts_{year}.parquet")
+    ids = roster.dropna(subset=["pfr_id", "gsis_id"]).drop_duplicates("pfr_id")
+    snaps = snaps[snaps.game_type.eq("REG")]
+    snaps = snaps.assign(player_id=snaps.pfr_player_id.map(ids.set_index("pfr_id").gsis_id))
+    last = pd.concat([seen, snaps[["player_id", "week"]]]).groupby("player_id").week.max()
+    return roster.assign(
+        status=roster.status.where(~roster.week.le(roster.gsis_id.map(last)), "ACT")
+    )
+
+
 def week_rows(job):
     profile, year = job
     cfg = get_config(profile)
     history = _read_history(cfg, list(range(year - 2, year + 1)), year)
-    roster, injuries = rb.rosters(cfg, year), rb.injuries(cfg, year)
+    roster = dated(rb.rosters(cfg, year), cfg.raw_dir, year)
+    injuries = rb.injuries(cfg, year)
     return {
         (year, w): rb.project(history, cfg, year, w, rb.statuses(roster, injuries, w), lines=True)
         for w in range(1, 18)

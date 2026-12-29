@@ -28,6 +28,7 @@ GROUPS = {
 }
 SHARED = [c for k in ("missed", "type", "workload") for c in GROUPS[k]]
 DRAFTED = 175
+CLEAN = 2016
 OUT = ("Out", "Doubtful")
 
 
@@ -80,10 +81,17 @@ def season_health(root, y, profile):
 
 
 def opening(root, y):
-    """On a reserve list in the first week. Lists close around, sometimes after, the drafts."""
+    """On a reserve list and out of the first game. Lists can close days after the drafts.
+
+    Rosters before 2016 carry each player's final status all year, so they say nothing here.
+    """
+    if y < CLEAN:
+        return set()
     r = pd.read_parquet(root / f"rosters_weekly_{y}.parquet")
     r = r[r.week.eq(1) & r.gsis_id.notna()]
-    return set(r.loc[r.status.isin(["RES", "PUP", "SUS", "RSR", "RSN"]), "gsis_id"])
+    stats = pd.read_parquet(root / f"player_stats_{y}.parquet", columns=["player_id", "week"])
+    listed = r.loc[r.status.isin(["RES", "PUP", "SUS", "RSR", "RSN"]), "gsis_id"]
+    return set(listed) - set(stats[stats.week == 1].player_id)
 
 
 def add_health(panel, root, profile):
@@ -147,7 +155,8 @@ def explained(d):
         sums = d.groupby(["profile", "year", "model"])["errors_" + target].sum().unstack()
         gain = (1 - sums.div(sums.base, axis=0)).groupby("year").mean()
         for name in gain.columns.drop("base"):
-            v = gain[name]
+            # The Week 1 list needs two clean seasons to learn from.
+            v = gain[name][gain.index >= CLEAN + 2] if name in ("opening", "all") else gain[name]
             half = student.ppf(0.975, len(v) - 1) * v.std(ddof=1) / np.sqrt(len(v))
             rows.append(
                 dict(
