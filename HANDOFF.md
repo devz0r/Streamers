@@ -36,9 +36,10 @@ secrets. Section 2's rules hold. If nothing needs doing, change nothing and say 
 ADP holds on 2013–2025 and is stronger against leaguemates as loose as the
 owner's. Neither injury history nor
 [five groups of box-score signals](DECISIONS.md#points-per-game-forecasts-before-the-draft-29-december-2026)
-improve forecasts enough to matter. Next: model each leaguemate from real
-drafts (the owner is supplying recaps; keep them outside Git) and test whether
-late-summer price moves carry news. Save ESPN and Yahoo ADP
+improve forecasts enough to matter. Leaguemates repeat only
+their quarterback timing (Yahoo), and
+[drafting around it adds nothing](DECISIONS.md#drafting-around-quarterback-habits-29-december-2026).
+Keep their recaps outside Git. Next: test whether late-summer price moves carry news. Save ESPN and Yahoo ADP
 daily from July.
 
 Rosters before 2016 list each player's final status all year. Use
