@@ -31,7 +31,7 @@ def inputs(folder, profile, year):
     slate = games[(games.season == year) & games.week.isin(WEEKS) & games.game_type.eq("REG")]
     if len(slate) != (510 if year == 2022 else 512) or slate.team_score.isna().any():
         raise ValueError("Incomplete NFL schedule")
-    history = _read_history(cfg, list(range(2021, year + 1)), year)
+    history = _read_history(cfg, list(range(min(2021, year), year + 1)), year)
     actual = history[history.season == year]
     if not np.isfinite(actual.fantasy_points_ppr).all():
         raise ValueError("Invalid player scores")

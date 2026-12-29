@@ -1192,3 +1192,42 @@ run "$out/exact.csv" --market ppr --set exact --reps 0
 ```
 
 [Results](DECISIONS.md#full-ppr-market-and-the-exact-draft-29-december-2026).
+
+## Longer season replay design, 29 December 2026
+
+Frozen before scoring any season on this market. Four seasons cannot settle a
+two-point edge, so replay more of them.
+
+### Market and seasons
+
+Prices are Fantasy Football Calculator's 12-team PPR averages from the days
+before kickoff, 2010–2025. They are mock drafts, dated and full PPR, but
+only the average and spread per player are published. Sample 60 rooms per
+year from those, treating players as independent, and rank each room. Names
+beyond the site's list follow last season's points.
+
+Score 2013–2025. 2012 lists only 92 skill players, so it trains later
+forecasts and is not scored. Forecasts train on 2010 up to the year before.
+July free-agent files start in 2020, so no year uses that feature. Players
+keep their drafted position. Weekly lineup projections use today's settings,
+which were fitted on 2021–25. All strategies share them.
+
+Before 2021 the NFL season ended in Week 17, when some starters rest. The
+fantasy final still falls there, for every strategy alike.
+
+### Tests
+
+The outcome, seats, repeats and season-level t interval are those of the
+[full-PPR study](#outcome).
+
+1. **Check the market first.** On 2022–25, each strategy's gain over ADP
+   should be within about three points of its gain on Sleeper full-PPR rooms.
+2. **Primary: does title search beat ADP on 2013–2021?** No draft study here
+   has scored those nine seasons. Title search was the best alternative on
+   2022–25. It passes if the interval's low end is above zero, both formats
+   gain, and each gains in at least seven of nine seasons.
+3. **Secondary:** every other strategy on 2013–2021 under the same rule, and
+   everything on all 13 seasons. Eleven strategies are compared, so a
+   secondary pass earns a prospective trial, not adoption.
+
+Report the smallest gain the nine seasons could have confirmed.
