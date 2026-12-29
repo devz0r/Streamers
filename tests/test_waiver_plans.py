@@ -110,7 +110,7 @@ def test_plans_shown_are_judged_on_the_independent_simulation(engine):
     check = engine.confirmation()
     for plan in plans:
         roster = [p for p in engine.me.roster if p not in plan.drops] + plan.adds
-        assert plan.p_plan == pytest.approx(float(check._won([p.player_id for p in roster]).mean()))
+        assert plan.p_plan == pytest.approx(float(check.won_with(roster).mean()))
         assert any("second, independent simulation" in r for r in plan.reasons)
 
 
@@ -128,7 +128,8 @@ def test_confirmation_keeps_a_legal_single_when_the_cut_pool_changes(engine, mon
     monkeypatch.setattr(PlanFinder, "pools", changed)
     plans = PlanFinder(engine).find()
     assert plans
-    expected = check._won([p.player_id for p in check.me.roster if p is not cut] + ["rb-star"])
+    star = next(p for p in check.snapshot.free_agents if p.player_id == "rb-star")
+    expected = check.won_with([p for p in check.me.roster if p is not cut] + [star])
     assert plans[0].single_gains["rb-star"] == pytest.approx(expected.mean() - check.base)
 
 

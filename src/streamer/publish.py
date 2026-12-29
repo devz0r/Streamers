@@ -1479,8 +1479,10 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
             except Exception as exc:  # noqa: BLE001 - a bonus card
                 log.warning("playoff path for %s skipped: %s", name, exc)
             try:
+                from .roster import dropped
                 from .roster.matchup import check_title_moves, price_pickups
 
+                dropped.attach(report, engine)
                 check_title_moves(report)
                 price_pickups(report, engine)
             except Exception as exc:  # noqa: BLE001 - pickups keep their P(win) without it

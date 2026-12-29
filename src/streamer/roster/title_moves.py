@@ -51,6 +51,7 @@ from ..league.model import (
     PlayerRow,
     position_limits,
 )
+from .dropped import best_free, in_time
 from .season import SeasonModel, replacement_levels
 from .waivers import MIN_KEEP, handcuffs
 
@@ -972,10 +973,12 @@ class TitleEngine:
             from .waivers import lineup_slots
 
             skill = [p for p in team.roster if not p.in_ir_slot and p.position in SKILL]
-            starts = lineup_slots([p for p in team.roster if not p.in_ir_slot], self.snapshot.starting_slots,
-                                  lambda p: float(p.ros_value or 0.0))
+            # In the last week only this week's points are worth keeping.
+            last = self.model.lag + 1 >= len(self.model.weeks)
+            value = lambda p: float((p.week_value if last else p.ros_value) or 0.0)  # noqa: E731
+            starts = lineup_slots([p for p in team.roster if not p.in_ir_slot], self.snapshot.starting_slots, value)
             bench = [p for p in skill if p.player_id not in starts] or [p for p in skill if p.position == add.position]
-            worst = sorted(bench, key=lambda p: float(p.ros_value or 0.0))
+            worst = sorted(bench, key=value)
             gone = {worst[0].player_id: joins} if worst else {}
             # Only the seasons he lands there are scored again: in the rest
             # the rival's roster is the one he has, scored once and kept.
@@ -1100,31 +1103,61 @@ class TitleEngine:
         won = cache.get(key)
         if won is None:
             roster = [p.player_id for p in self.me.roster if p.player_id != drop.player_id] + [add.player_id]
-            rivals = self._dropped_to_rival(drop)
+            rivals = self._dropped_to_rival(drop, [add])
             won = self._won(roster, rivals=rivals) if rivals else self._won(roster)
             won.setflags(write=False)          # shared: a caller must not change it in place
             cache[key] = won
         return won if per_sim else float(won.mean())
 
-    def _dropped_to_rival(self, drop: PlayerRow) -> dict[str, np.ndarray]:
+    def won_with(self, roster: list[PlayerRow]) -> np.ndarray:
+        """Per season: title wins with this roster instead of yours, every
+        player it drops back on the wire (:meth:`_dropped_to_rival`). A rival
+        who lands two of them gains what each adds alone."""
+        now, then = {p.player_id for p in self.me.roster}, {p.player_id for p in roster}
+        adds = [p for p in roster if p.player_id not in now]
+        rivals: dict[str, np.ndarray] = {}
+        for d in self.me.roster:
+            if d.player_id in then:
+                continue
+            for tid, scores in self._dropped_to_rival(d, adds).items():
+                as_is = self._rival_as_is(self.snapshot.team(tid))
+                rivals[tid] = rivals.get(tid, as_is) + (scores - as_is)
+        ids = [p.player_id for p in roster]
+        return self._won(ids, rivals=rivals) if rivals else self._won(ids)
+
+    def opponent_claims(self, drop: PlayerRow) -> float:
+        """Share of seasons this week's opponent is the one who takes him."""
+        m = self.snapshot.matchup
+        if m is None or m.opponent_team_id not in self.model.team_index:
+            return 0.0
+        return float((self._drop_claimant(drop) == self.model.team_index[m.opponent_team_id]).mean())
+
+    def _dropped_to_rival(self, drop: PlayerRow, adds: list[PlayerRow]) -> dict[str, np.ndarray]:
         """A player you drop goes back on the wire. One worth more than the
         free agents already there (above his position's replacement level)
-        is claimed by a rival the next week, in the seasons one claims him --
+        is claimed by a rival, in the seasons one claims him: for this week's
+        game when he clears waivers before it (``adds`` say when he leaves
+        your roster; :func:`dropped.in_time`), else for the next. In time, a
+        better projection this week than the wire's is enough --
         the same claim draw as a breakout; anyone below it changes nothing
         (the wire already holds better)."""
         cache = self.__dict__.setdefault("_dropped_cache", {})
-        if drop.player_id in cache:
-            return cache[drop.player_id]
+        now = in_time(self.snapshot, self.cfg, drop, adds)
+        beats = now and float(drop.projection or 0.0) > best_free(self.snapshot, drop.position,
+                                                                  {a.player_id for a in adds})
+        key = (drop.player_id, now, beats)
+        if key in cache:
+            return cache[key]
         out: dict[str, np.ndarray] = {}
         if self._repl is None:
             self._repl = replacement_levels(self.snapshot)
         level = self._repl.get(drop.position)
-        if (drop.position in DROP_TO_RIVAL and level is not None and drop.player_id in self.model.pid
-                and float(drop.ros_value or 0.0) > level):
+        if (drop.position in DROP_TO_RIVAL and drop.player_id in self.model.pid
+                and (beats or (level is not None and float(drop.ros_value or 0.0) > level))):
             claimant = self._drop_claimant(drop)
-            joins = np.full(self.model.n, self.model.lag + 1)
+            joins = np.full(self.model.n, self.model.lag + (0 if now else 1))
             out = self._rival_scores(drop, joins, claimant >= 0, claimant)
-        cache[drop.player_id] = out
+        cache[key] = out
         return out
 
     def _drop_claimant(self, drop: PlayerRow) -> np.ndarray:
@@ -1181,7 +1214,7 @@ class TitleEngine:
         """What a drop going to a rival costs this move: (title odds lost,
         share of seasons a rival takes him, who most often). Zero when he is
         no better than the wire."""
-        if not self._dropped_to_rival(drop):
+        if not self._dropped_to_rival(drop, [add]):
             return 0.0, 0.0, ""
         roster = [p.player_id for p in self.me.roster if p.player_id != drop.player_id] + [add.player_id]
         cost = float(self._won(roster).mean()) - self.value_now(add, drop)
@@ -1517,6 +1550,10 @@ class TitleEngine:
         if not m.how:
             cost, share, who = self.drop_cost(m.add, m.drop)
             if share >= 0.05 and abs(cost) >= 0.0005:
+                vs = self.opponent_claims(m.drop) if in_time(self.snapshot, self.cfg, m.drop, [m.add]) else 0.0
+                if vs >= 0.005:
+                    bits.append(f"{self.snapshot.opponent.name}, your opponent, takes {m.drop.name} in {vs:.0%} of "
+                                "seasons, in time to play him against you this week")
                 bits.append(f"{m.drop.name} back on the wire: a rival takes him in {share:.0%} of seasons (most "
                             f"often {who}), which costs you {cost * 100:.1f} -- counted in the number above")
         if m.add.on_waivers is False:

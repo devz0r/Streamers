@@ -1858,6 +1858,8 @@ def _pickups(report: MatchupReport) -> str:
             why.append(_e(o.moves_text))
         if o.drop is not None:
             why.append(f"drop {_e(o.drop.name)}")
+        if getattr(o, "rival_note", ""):
+            why.append(_e(o.rival_note))
         if p.signals:
             why.append(_e(p.signals[0]))
         rows.append(
