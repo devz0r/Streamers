@@ -151,7 +151,7 @@ class PlanFinder:
     def _won(self, roster: list[PlayerRow]) -> np.ndarray:
         key = tuple(sorted(p.player_id for p in roster))
         if key not in self._won_cache:
-            self._won_cache[key] = self.engine._won([p.player_id for p in roster])
+            self._won_cache[key] = self.engine.won_with(roster)
         return self._won_cache[key]
 
     # -- screening ----------------------------------------------------------

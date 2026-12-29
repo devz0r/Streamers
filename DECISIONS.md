@@ -12807,3 +12807,46 @@ yes on the button is a yes on the Streamers tab (which lists the best six).
 
 **Cost.** About 15 to 25 seconds a league at each refresh. Other teams' views
 do not carry the button.
+
+## A drop that helps your opponent this week, 29 December 2026
+
+**Question.** The owner, in the final: does the model count dropping someone
+who might help the opponent, the opposite of a block?
+
+**It did not, this week.** The title engine sent a dropped player to a rival
+from the week after, so in week 17 he cost nothing. P(win) kept your opponent's
+lineup as it was. Waiver plans ignored drops altogether, every week.
+
+**When a dropped player is free again**, from each league's own syncs:
+
+| League | Dropped | Still on waivers | Clear by |
+|---|---|---|---|
+| Yahoo | Tue 22 Dec, 8 to 10 AM ET | Thu 24, 9:49 PM | Fri 25, 4:30 AM |
+| Yahoo | Wed 23 Dec, by 4:18 AM | Sat 26, 1:38 AM | Sat 26, 7:30 AM |
+| Yahoo | Wed 23 Dec, evening | Sat 26, 1:38 AM | Sat 26, 7:30 AM |
+| ESPN | Wed 23 Dec, by 4:04 AM | Wed 23, 7:46 PM | Thu 24, 4:18 AM |
+| ESPN | Wed 23 Dec, late morning | Thu 24, 9:49 PM | Fri 25, 4:29 AM |
+
+So Yahoo waits two days, the day of the drop not counted (as its help page
+says), and ESPN one day. A drop made by Thursday clears before Sunday's games.
+One made on Friday or later matters only for a Monday game. A player dropped
+with a claim leaves your roster when the claim is processed.
+
+**Decision** (`roster/dropped.py`). When he clears before his kickoff, a drop
+can go to a rival for this week. The title engine adds him to that rival's
+lineup now. P(win) is scored against your opponent's lineup with him in it, in
+the share of seasons the title engine has your opponent claiming him, so the
+two odds agree. He counts only if he beats a starter there, and only for what
+he adds over the best free agent at his position. This reaches this week's
+pickups, "Would he start?", the free-agent table, defences and kickers, waiver
+moves and plans. A cost of 0.05 points or more is said on the card.
+
+**Check.** The Yahoo page for week 17 built before and after on the same data
+(sync of 29 December): no recommended move or drop changed. Dropping Christian
+McCaffrey now costs 0.6 points of P(win) through the opponent and Travis Kelce
+0.3, on top of losing them. Nobody else on the roster costs more than 0.01.
+
+**Not measured.** The chance your opponent claims him is the existing one ("A
+dropped player's next team"): fitted on a week's claims, with an assumed rate
+for a player who would start. It takes no account of a finalist paying closer
+attention than usual, so the cost of a star may be read low.

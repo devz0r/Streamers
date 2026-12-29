@@ -999,6 +999,10 @@ def parse_settings(html: str, season: int | None = None) -> dict[str, Any]:
         # A continual rolling list sends a successful claimant to the back;
         # the alternative resets the order by standings every week.
         out["waiver_order"] = "rolling" if "rolling" in low else "standings" if "standing" in low else low
+    # "2 days": how long a dropped player waits before a rival can have him.
+    wait = re.match(r"\s*(\d+)\s*day", rows.get("waiver time", ""), re.I)
+    if wait:
+        out["waiver_days"] = int(wait.group(1))
     budget = next((v for k, v in rows.items() if "faab" in k and "budget" in k or k == "waiver budget"), None)
     if budget and _num(budget):
         out["faab_budget"] = float(_num(budget))

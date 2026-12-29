@@ -81,7 +81,7 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
     roster = [p for p in me.roster if not p.in_ir_slot]
 
     # This week's draws, shared by every pair.
-    week = None
+    week = helps = None
     if opt is not None and opt.opponent is not None:
         theirs = [p for _s, p in opt.opponent.flat()]
         everyone, seen = [], set()
@@ -106,6 +106,7 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
         else:
             base_tot = lu._totals([opt.best_win.starters], confirm, index)[0]
         base_ind = (base_tot > opp_conf) + 0.5 * (base_tot == opp_conf)
+        helps = opt.sim.to_opponent if opt.sim is not None else None
         week = (index, select, confirm, opp_sel, opp_conf, base_ind)
     # Shared by every pair: each player's bit, and what each lineup won on
     # the select draws and (the ones picked) on the confirm draws.
@@ -132,7 +133,14 @@ def build(engine, report, n_drops: int = N_DROPS, n_sims: int = SIMS, seed: int 
         if key not in confirmed:
             tot = lu._totals([lineups[best]], confirm, index)[0]
             confirmed[key] = ((tot > opp_conf) + 0.5 * (tot == opp_conf)).mean()
-        return float(confirmed[key] - base_ind.mean())
+        won = confirmed[key]
+        lost = helps.chance(add, drop) if helps is not None else None
+        if lost is not None:                     # he may play against you (dropped.py)
+            p, theirs_with, _claimed = lost
+            tot = lu._totals([lineups[best]], confirm, index)[0]
+            opp = helps.total(theirs_with, confirm, index)
+            won = (1.0 - p) * won + p * ((tot > opp) + 0.5 * (tot == opp)).mean()
+        return float(won - base_ind.mean())
 
     def row(p: PlayerRow) -> dict:
         return {"id": p.player_id, "name": p.name, "pos": p.position, "team": p.team or "",

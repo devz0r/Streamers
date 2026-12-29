@@ -679,9 +679,9 @@ def test_a_defence_better_than_the_streamed_wire_can_go_to_a_rival(cfg):
     snap.slots["DST"] = 1
     snap.week = 4
     engine = TitleEngine(snap, cfg, n_sims=2000, candidates=4, confirm=False)
-    assert engine._dropped_to_rival(mine)                      # 14 against a streamed 6 x 1.14
+    assert engine._dropped_to_rival(mine, [])                  # 14 against a streamed 6 x 1.14
     weak = _fa("weakD", "DST", 5.0)
-    assert not engine._dropped_to_rival(weak)
+    assert not engine._dropped_to_rival(weak, [])
 
 
 def test_dropping_a_healthy_star_is_not_dropping_a_backup(cfg):

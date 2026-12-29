@@ -750,6 +750,10 @@ class Checked:
     starts: bool                     # the optimiser starts him
     cover: PlayerRow | None          # or: the questionable starter he would replace
     holds: bool                      # he starts (or covers) and helps on both samples
+    #: The drop on your opponent's side: (opponent, player, chance he is
+    #: claimed), and the P(win) that costs, already in ``lineup``.
+    rival: tuple[str, str, float] | None = None
+    rival_cost: float = 0.0
 
     @property
     def gain(self) -> float:
@@ -768,7 +772,13 @@ class WeekSim:
     base: dict[str, list[PlayerRow]]         # your recommended lineup as it stands
     wire: Wire | None = None
     min_edge: float = MIN_WIN_EDGE
+    #: What a drop does for your opponent (:class:`dropped.ToOpponent`), once
+    #: the season engine is there to say who claims him.
+    to_opponent: object | None = None
     _cache: dict = field(default_factory=dict, repr=False)
+
+    def forget_moves(self) -> None:
+        self._cache = {k: v for k, v in self._cache.items() if k[0] == "base"}
 
     def total(self, lineup, draws: Draws, roster=None, wire=None) -> np.ndarray:
         """A lineup's score in every draw, late swaps counted (from your
@@ -800,16 +810,24 @@ class WeekSim:
         roster = [p for p in self.roster if drop is None or p.player_id != drop.player_id] + [add]
         wire = self.wire.without(add, dropped=drop is not None) if self.wire else None
         lineups = _with_locks(roster, self.slots)
-        got = self._once(add, roster, wire, lineups, self.select, self.confirm) if lineups else None
+        lost = self.to_opponent.chance(add, drop) if self.to_opponent is not None else None
+        got = self._once(add, roster, wire, lineups, self.select, self.confirm, lost) if lineups else None
         if got is not None and got.holds:
-            again = self._once(add, roster, wire, lineups, self.confirm, self.select)
+            again = self._once(add, roster, wire, lineups, self.confirm, self.select, lost)
             got.holds = again.holds
+        if got is not None and lost is not None:
+            got.rival = (self.to_opponent.name, drop.name, lost[2])
         self._cache[key] = got
         return got
 
-    def _once(self, add, roster, wire, lineups, select: Draws, confirm: Draws) -> Checked:
+    def _once(self, add, roster, wire, lineups, select: Draws, confirm: Draws, lost=None) -> Checked:
         c = choose(lineups, roster, self.index, select, confirm, wire, self.min_edge)
         ind, base = c.win_ind[c.pick], self.base_wins(confirm)
+        kept = calibrated(ind.mean())
+        if lost is not None:                     # the drop, in the seasons he plays against you
+            p, theirs, _claimed = lost
+            opp = self.to_opponent.total(theirs, confirm.points, self.index, confirm.sits)
+            ind = (1.0 - p) * ind + p * _win_ind(c.totals[c.pick], opp)
         starts = any(p.player_id == add.player_id for ps in c.starters.values() for p in ps)
         cover = None if starts else next((x for x, b in swap_pairs(c.starters, roster, wire)
                                           if b.player_id == add.player_id), None)
@@ -818,7 +836,7 @@ class WeekSim:
             lineup=LineupResult(starters=c.starters, expected=c.projected[c.pick],
                                 sd=float(c.totals[c.pick].std()), win_probability=won),
             base=was, noise=float((ind - base).std() / np.sqrt(len(ind))), starts=starts, cover=cover,
-            holds=(starts or cover is not None) and won > was)
+            holds=(starts or cover is not None) and won > was, rival_cost=float(kept - won))
 
 
 def opponent_fixes(lineup: dict[str, list[PlayerRow]], roster: list[PlayerRow]
@@ -1172,6 +1190,9 @@ class StreamOption:
     #: Standard error of his P(win) less the current unit's, on the shared
     #: draws: a gap smaller than about twice this is simulation noise.
     noise: float = 0.0
+    #: What dropping the current unit for him could do for your opponent, in
+    #: words; the cost is already in ``win_probability`` (:func:`dropped.attach`).
+    rival_note: str = ""
 
 
 def _links(p: PlayerRow, mine: list[PlayerRow], theirs: list[PlayerRow]) -> list[str]:
@@ -1292,12 +1313,17 @@ class PickupOption:
     #: Made in the simulation, drop and all, he still starts (or covers) and
     #: still raises P(win), on both samples (:meth:`WeekSim.move`).
     holds: bool = True
+    #: What the drop could do for your opponent, in words (:func:`dropped.note`).
+    rival_note: str = ""
 
     def settle(self, got: Checked, was: dict[str, list[PlayerRow]], drop: PlayerRow | None) -> None:
         """Take the move's numbers from the move as made."""
         self.drop, self.lineup, self.holds = drop, got.lineup, got.holds
         self.win_probability, self.base, self.noise = got.lineup.win_probability, got.base, got.noise
         self.cover = got.cover
+        from .dropped import note
+
+        self.rival_note = note(got)
         self.changes = diff_lineups(was, got.lineup.starters)
 
     @property
