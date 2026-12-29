@@ -41,3 +41,12 @@ def test_night_games_get_a_refresh_after_their_inactives():
     assert "55 22,23 * * 0,1,4" in crons
     mode = next(s for s in wf["jobs"]["weekly"]["steps"] if s.get("name") == "Decide which half to run")["run"]
     assert '"55 22,23 * * 0,1,4") MODE=refresh' in mode
+
+
+def test_draft_prices_are_saved_without_holding_up_the_page():
+    steps = _load()["jobs"]["weekly"]["steps"]
+    names = [s.get("name") for s in steps]
+    step = steps[names.index("Save today's draft prices")]
+    assert step["continue-on-error"] is True and "refresh" in step["if"]
+    assert names.index("Cache raw nflverse pulls") < names.index("Save today's draft prices")
+    assert "data/raw/fantasypros/" in (WORKFLOW.parents[2] / ".gitignore").read_text()
