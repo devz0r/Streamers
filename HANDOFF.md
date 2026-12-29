@@ -29,6 +29,16 @@ Out of bounds without the owner's say (a pull request asks for it): anything tha
 logs, data, branches or DECISIONS entries; rewriting history; dependency upgrades; changes to workflow schedules or
 secrets. Section 2's rules hold. If nothing needs doing, change nothing and say so in one line.
 
+## Full-PPR market and the exact draft, 29 December 2026
+
+[Design and commands](DRAFT.md#full-ppr-market-and-exact-draft-design-29-december-2026) ·
+[Results](DECISIONS.md#full-ppr-market-and-the-exact-draft-29-december-2026).
+ADP holds on full-PPR prices and the exact in-model draft does not beat it.
+Next: add earlier seasons to the replay (full-PPR ADP with late-August windows
+exists from 2016), test forecasts by the share of remaining error they explain,
+and save ESPN and Yahoo ADP daily from July. `scripts/dated_market.py` reads
+timestamped 2022–25 drafts. No live change.
+
 ## News readings, 22 December 2026
 
 [Every reading is now kept](DECISIONS.md#keeping-every-news-reading-22-december-2026).

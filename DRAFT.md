@@ -1165,3 +1165,30 @@ Not a policy. Remove 10%, 25%, 50% and 100% of each player's forecast
 error, then draft by the two-pick rule and by the best nearby player at
 ADP's position. This shows how much better forecasts must be to matter,
 and the ceiling with perfect knowledge of season totals.
+
+**Added after seeing the yardstick.** Shrinking every error by a fixed share
+is noise-free, so it ranks near-ties perfectly and flatters small shares.
+Also draft on a noisy signal that explains 5%, 10%, 25% or 50% of the
+remaining error variance (forecast + share × error + matching noise, drawn
+once per season and seed). This is the yardstick to quote.
+
+### Reproduce the full-PPR and exact draft study
+
+Use the trusted inputs of [the full draft](#reproduce-the-full-draft).
+`units` also needs nflverse play-by-play back to 2015 under data/raw.
+Each command takes about five minutes on four cores.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+out=$(mktemp -d)
+run() { .venv/bin/python scripts/draft_scoring_market.py run "$cache" "$root" "$status_dir" "$work" "$@"; }
+for m in ppr pooled size; do run "$out/$m.csv" --market $m; done
+for s in search hindsight noisy; do run "$out/$s.csv" --market ppr --set $s; done
+run "$out/exact.csv" --market ppr --set exact --reps 0
+.venv/bin/python scripts/draft_scoring_market.py grade "$out"/{ppr,pooled,size,search,hindsight,noisy}.csv --output "$out/summary.csv"
+.venv/bin/python scripts/draft_scoring_market.py grade "$out/exact.csv" --output "$out/exact_replay.csv"
+.venv/bin/python scripts/exact_draft.py "$cache" "$root" "$status_dir" "$work" "$out/certify.csv"
+.venv/bin/python scripts/dated_market.py "$cache" ~/.streamer-research/underdog data/raw "$out/dated_market.csv"
+```
+
+[Results](DECISIONS.md#full-ppr-market-and-the-exact-draft-29-december-2026).

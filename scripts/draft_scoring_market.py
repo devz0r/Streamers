@@ -27,6 +27,7 @@ LOCAL = ma.POLICIES[1:]
 EXACT = ("exact", "exact_price")
 SHARES = (0.1, 0.25, 0.5, 1.0)
 HINDSIGHT = tuple(f"{rule}@{s}" for rule in ("pair", "local") for s in SHARES)
+NOISY = tuple(f"{rule}~{s}" for rule in ("pair", "local") for s in (0.05, 0.1, 0.25, 0.5))
 SCHEDULES = 400
 KEYS = ["profile", "season", "weight", "rep", "seat"]
 METRICS = ("odds", "dated_odds", "title", "made", "points")
@@ -48,6 +49,28 @@ def select_rooms(rooms, market):
     if market != "pooled":
         raise ValueError(market)
     return refs
+
+
+def settled_positions(original):
+    """Drop names whose drafted position differs from their weekly one, which breaks roster caps.
+
+    In 2022-25 this is Ty Montgomery alone. The pooled market keeps him to match the archive.
+    """
+
+    def market(rooms, year, root, status, values):
+        pool, missing = original(rooms, year, root, status, values)
+        stats = pd.read_parquet(
+            root / f"player_stats_{year}.parquet", columns=["player_id", "position"]
+        )
+        listed = stats.drop_duplicates("player_id").set_index("player_id").position.to_dict()
+        moved = {
+            k
+            for k, v in pool.items()
+            if v[0] in fd.SKILL and listed.get(k, v[0]) in fd.SKILL and listed.get(k, v[0]) != v[0]
+        }
+        return {k: v for k, v in pool.items() if k not in moved}, missing
+
+    return market
 
 
 def title_odds(scores, schedule_rng, reseed, *, shuffle):
@@ -134,6 +157,20 @@ def hindsight(frame, share):
     return dict(zip(frame.pid, zip(mu, prob)))
 
 
+def informed(frame, share, rng):
+    """Forecast after a noisy signal that explains `share` of the remaining error variance."""
+    out = []
+    for forecast, actual in (
+        (frame.player_ppg, frame.ppg.fillna(frame.player_ppg)),
+        (frame.prob, frame.weeks.clip(upper=17) / 17),
+    ):
+        error = actual - forecast
+        spread = error.groupby(frame.position).transform("std")
+        noise = rng.normal(size=len(frame)) * spread
+        out.append(forecast + share * error + np.sqrt(share * (1 - share)) * noise)
+    return dict(zip(frame.pid, zip(out[0].clip(lower=0), out[1].clip(0, 1))))
+
+
 def selectors(job, policies):
     """Policy -> function(seed, seat) giving a pick rule, or None for the built-in draft policies."""
     pool, profile, model, local, frame = (
@@ -155,8 +192,12 @@ def selectors(job, policies):
         elif key == SEARCH:
             out[key] = partial(search, pool, model, profile)
         else:
-            rule, share = key.split("@")
-            known = hindsight(frame, float(share))
+            rule, share = key.replace("~", "@").split("@")
+            if "~" in key:
+                rng = np.random.default_rng([job["season"], job["rep"], 7])
+                known = informed(frame, float(share), rng)
+            else:
+                known = hindsight(frame, float(share))
             if rule == "pair":
                 out[key] = partial(rd.Board(pool, profile, known).selector, "pair")
             else:
@@ -231,9 +272,13 @@ def simulate(job):
 
 
 def build(paths, market, policies, reps):
-    rooms, _ = fd.load(paths.public)
-    rooms = select_rooms(rooms, market)
-    with patch.object(fd, "load", lambda folder: (rooms, None)):
+    everyone, _ = fd.load(paths.public)
+    rooms = select_rooms(everyone, market)
+    eligible = fd.market if market == "pooled" else settled_positions(fd.market)
+    with (
+        patch.object(fd, "load", lambda folder: (rooms, None)),
+        patch.object(fd, "market", eligible),
+    ):
         local, _, _, frames = ma.build(paths.public, paths.root, paths.status, paths.weekly)
         models, _ = pt.tasks(
             paths.public, paths.root, paths.status, paths.weekly, include_price=True
@@ -244,7 +289,7 @@ def build(paths, market, policies, reps):
     local = {j[1:3]: j[-1] for j in local}
     jobs = []
     for _, profile, year, _, _, model, _ in models:
-        pool, _ = fd.market(rooms, year, paths.root, paths.status, blends[year].blend.to_dict())
+        pool, _ = eligible(rooms, year, paths.root, paths.status, blends[year].blend.to_dict())
         frame = frames[(frames.profile == profile) & (frames.year == year)]
         for rep in reps:
             jobs.append(
@@ -305,7 +350,9 @@ def main():
     for key in ("public", "root", "status", "weekly", "output"):
         r.add_argument(key, type=Path)
     r.add_argument("--market", choices=MARKETS, required=True)
-    r.add_argument("--set", choices=("main", "search", "exact", "hindsight"), default="main")
+    r.add_argument(
+        "--set", choices=("main", "search", "exact", "hindsight", "noisy"), default="main"
+    )
     r.add_argument("--reps", type=int, nargs="+", default=[0, 1, 2])
     r.add_argument("--workers", type=int, default=4)
     g = sub.add_parser("grade")
@@ -322,6 +369,7 @@ def main():
         "search": ("adp", SEARCH),
         "exact": ("adp", *EXACT),
         "hindsight": ("adp", *HINDSIGHT),
+        "noisy": ("adp", *NOISY),
     }[a.set]
     jobs = build(a, a.market, policies, a.reps)
     with ProcessPoolExecutor(max_workers=a.workers) as executor:
