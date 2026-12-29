@@ -3,6 +3,26 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Quarterback habit tested on the 2026 drafts, 29 December 2026
+
+**The Yahoo predictions held. The ESPN predictions did not help.** First
+quarterback rounds were predicted for returning teams and written down before
+either 2026 recap was read. The comparison is a forecast that gives every team
+the league's usual round (6.4 Yahoo, 5.0 ESPN).
+
+| 2026 draft | Teams predicted | Average miss, team's own past | Average miss, league's usual round | Permutation p |
+|---|---:|---:|---:|---:|
+| Yahoo, 14 teams | 6 | 0.8 rounds | 2.1 rounds | 0.006 |
+| ESPN, 10 teams | 9 | 2.2 rounds | 2.4 rounds | 0.19 |
+
+- With 2026 added, a team's past cuts the error 49% on Yahoo (90% range 18% to
+  65%, 48 cases) and 15% on ESPN (−7% to 35%, 49 cases).
+- Tight end timing, running back and receiver counts still predict nothing
+  reliable in either league. Reach was not rescored: no 2026 prices are saved.
+- **Decision:** model each Yahoo opponent's quarterback timing from its own
+  history. Give ESPN opponents the league average. Next, measure whether knowing
+  the timing adds title odds to an ADP draft. That is untested.
+
 ## Leaguemate habits on ESPN, 29 December 2026
 
 **The quarterback habit shows up in the ESPN league too, but it is weaker and
