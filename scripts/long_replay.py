@@ -140,6 +140,20 @@ def simulate(job):
         return ds.simulate(job)
 
 
+def panel_for(pools, root, profile):
+    """One row per listed player and year: what was known before the season, then the result."""
+    years = sorted(pools)
+    stats = {y: pt.production(root, y, profile) for y in range(years[0] - 1, years[-1] + 1)}
+    with tempfile.TemporaryDirectory() as empty:
+        # July free-agent lists start in 2020, so no year uses them.
+        for y in years:
+            (Path(empty) / f"{y}.csv").write_text("gsis_id,team\n")
+        return pd.concat(
+            [pt.cohort(pools[y], root, Path(empty), y, stats[y - 1], stats[y]) for y in years],
+            ignore_index=True,
+        )
+
+
 def build(ffc, root, weekly, years, reps, policies):
     found = {y: pool_for(ffc, root, y) for y in range(FIRST, LAST + 1)}
     pools = {y: p for y, (p, _) in found.items()}
@@ -153,65 +167,52 @@ def build(ffc, root, weekly, years, reps, policies):
             pool,
             {k: (g, p, (o - p) / 2) for k, g, p, o in s[["games", "prior", "other"]].itertuples()},
         )
-    with tempfile.TemporaryDirectory() as empty:
-        # July free-agent lists start in 2020, so no year uses them.
-        for y in pools:
-            (Path(empty) / f"{y}.csv").write_text("gsis_id,team\n")
-        for profile, fmt in fd.dr.lr.FORMATS.items():
-            stats = {y: pt.production(root, y, profile) for y in range(FIRST - 1, LAST + 1)}
-            panel = pd.concat(
-                [
-                    pt.cohort(pool, root, Path(empty), y, stats[y - 1], stats[y])
-                    for y, pool in pools.items()
-                ],
-                ignore_index=True,
-            )
-            history = pd.DataFrame(columns=["profile", "year"])
-            proposals = pd.DataFrame(columns=["profile", "season"])
-            for y in range(FIRST + 1, max(years) + 1):
-                price = td.estimate(pools[y], histories, y, profile)
-                d = pt.forecast(panel, y).rename(columns={"mean": "player_ppg", "price": "adp"})
-                d["profile"] = profile
-                d["phase"] = d.adp.map(lambda x, n=fmt.n_teams: ma.phase(np.ceil(x / n)))
-                d["player_weeks"] = 17 * d.prob
-                d["price_ppg"] = [price[k][0] for k in d.pid]
-                d["price_weeks"] = [17 * price[k][1] for k in d.pid]
-                params = ma.parameters(history, proposals, profile, y)
-                d = ma.blend(d, params)
-                local = ma.Selector(d, params, profile)
-                if y in years:
-                    past = history.assign(error=history.ppg - history.player_ppg).dropna(
-                        subset=["error"]
-                    )
-                    shocks = {
-                        p: (v - v.mean()).to_numpy() for p, v in past.groupby("position").error
-                    }
-                    known = dict(zip(d.pid, zip(d.player_ppg, d.prob)))
-                    frames.append(d)
-                    for rep in reps:
-                        jobs.append(
-                            dict(
-                                market="ffc",
-                                profile=profile,
-                                season=y,
-                                rep=rep,
-                                pool=pools[y],
-                                model=(known, shocks, price),
-                                local=local,
-                                frame=d,
-                                weekly=weekly,
-                                policies=policies,
-                            )
+    for profile, fmt in fd.dr.lr.FORMATS.items():
+        panel = panel_for(pools, root, profile)
+        history = pd.DataFrame(columns=["profile", "year"])
+        proposals = pd.DataFrame(columns=["profile", "season"])
+        for y in range(FIRST + 1, max(years) + 1):
+            price = td.estimate(pools[y], histories, y, profile)
+            d = pt.forecast(panel, y).rename(columns={"mean": "player_ppg", "price": "adp"})
+            d["profile"] = profile
+            d["phase"] = d.adp.map(lambda x, n=fmt.n_teams: ma.phase(np.ceil(x / n)))
+            d["player_weeks"] = 17 * d.prob
+            d["price_ppg"] = [price[k][0] for k in d.pid]
+            d["price_weeks"] = [17 * price[k][1] for k in d.pid]
+            params = ma.parameters(history, proposals, profile, y)
+            d = ma.blend(d, params)
+            local = ma.Selector(d, params, profile)
+            if y in years:
+                past = history.assign(error=history.ppg - history.player_ppg).dropna(
+                    subset=["error"]
+                )
+                shocks = {p: (v - v.mean()).to_numpy() for p, v in past.groupby("position").error}
+                known = dict(zip(d.pid, zip(d.player_ppg, d.prob)))
+                frames.append(d)
+                for rep in reps:
+                    jobs.append(
+                        dict(
+                            market="ffc",
+                            profile=profile,
+                            season=y,
+                            rep=rep,
+                            pool=pools[y],
+                            model=(known, shocks, price),
+                            local=local,
+                            frame=d,
+                            weekly=weekly,
+                            policies=policies,
                         )
-                if y not in THIN:
-                    turns = ma.fixed_boards(pools[y], profile, y, local)
-                    made = turns[(turns.policy == "local_anchor") & (turns.pick != turns.base)]
-                    error = d.set_index("pid").eval("anchor - points")
-                    made = made.assign(optimism=made.pick.map(error) - made.base.map(error))
-                    proposals = (
-                        made if proposals.empty else pd.concat([proposals, made], ignore_index=True)
                     )
-                history = d if history.empty else pd.concat([history, d], ignore_index=True)
+            if y not in THIN:
+                turns = ma.fixed_boards(pools[y], profile, y, local)
+                made = turns[(turns.policy == "local_anchor") & (turns.pick != turns.base)]
+                error = d.set_index("pid").eval("anchor - points")
+                made = made.assign(optimism=made.pick.map(error) - made.base.map(error))
+                proposals = (
+                    made if proposals.empty else pd.concat([proposals, made], ignore_index=True)
+                )
+            history = d if history.empty else pd.concat([history, d], ignore_index=True)
     return jobs, pd.concat(frames), pd.concat([m for _, m in found.values()])
 
 

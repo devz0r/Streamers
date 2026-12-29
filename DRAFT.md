@@ -1231,3 +1231,29 @@ The outcome, seats, repeats and season-level t interval are those of the
    secondary pass earns a prospective trial, not adoption.
 
 Report the smallest gain the nine seasons could have confirmed.
+
+## Injury forecast design, 29 December 2026
+
+Frozen before scoring. The forecast yardstick says ADP falls once forecasts
+explain about 25% more of their remaining error. Can injury history supply any
+of that?
+
+**Data.** Last season's reports, reserve lists and snap counts, all known
+before the draft. Groups: games missed (one and two years back, weeks
+listed, season ended hurt), injury type (soft tissue, knee/foot/Achilles,
+head), workload (games under half the usual snaps, scoring rate without
+them). A fourth group, on a reserve list in Week 1, can postdate the draft
+by a few days, so it is reported apart and cannot pass. Snap counts start
+in 2012, so workload is blank for the 2010–2012 training years.
+
+**Test.** Add each group to the position ridge that forecasts weeks played
+and points per game, trained only on earlier seasons, scored on 2013–2025
+for players with an ADP under 175. The measure is the share of the base
+model's squared error removed, for weeks, scoring rate and season points.
+Primary: the three history groups together, on season points. **They help if
+the t interval over 13 seasons is above zero, and matter if they remove at
+least 5%.** Boosted trees with and without them check for interactions.
+
+**Ceiling.** Draft with perfect knowledge of weeks played alone, then of
+scoring rate alone, first seed, 13 seasons. This is what a perfect injury
+forecast would be worth. It needs the future and is not a policy.
