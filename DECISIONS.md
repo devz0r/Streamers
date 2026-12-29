@@ -3,6 +3,36 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Leaguemate habits, 29 December 2026
+
+**One habit carries over: when a team takes its first quarterback.** Eight of
+the owner's Yahoo drafts (2017–2021 and 2023–2025, 10 or 12 teams, the
+owner's own picks removed). Exploratory. Picks and names stay outside Git.
+
+For each habit, take a team's distance from that year's average and predict it
+from the team's earlier drafts only, shrunk by n / (n + 1). The permutation
+test shuffles teams within each year.
+
+| Habit | Error cut, 40 cases | Permutation p |
+|---|---:|---:|
+| Round of first quarterback | 47% | below 0.001 |
+| Round of first tight end | −12% | 0.22 |
+| Running backs in five rounds | −3% | 0.04 |
+| Receivers in five rounds | −10% | 0.09 |
+| Average reach against ADP | +2% | 0.22 |
+
+- The quarterback result holds with exact team names only (41%), and with any
+  one of the five longest-running teams removed (28% to 53%). Renamed teams
+  were linked by name, an assumption the owner has not confirmed.
+- **The league has moved toward ADP.** The top 100 players went 13–16 spots
+  from ADP in 2017–2020 and 8–10 since 2021. The looser-opponent replay's 10
+  matches the recent drafts. Quarterbacks went early in 2017–2020 but not since.
+- Reaches still show no clear information. Players taken 10% earlier than
+  their price scored 2.0 more points a season, standard error 1.6 over eight
+  seasons.
+- Next: predictions for the 2026 draft were written down before seeing it. If
+  they hold, put quarterback timing into the simulated opponents.
+
 ## Points-per-game forecasts before the draft, 29 December 2026
 
 [Frozen design](DRAFT.md#points-per-game-forecast-design-29-december-2026) ·
