@@ -933,7 +933,7 @@ def team_panels_for(
                 from .data import game_lines
 
                 evs, _gnote = sgo.events(loaded[0][1])               # the same pull, from the cache
-                games = game_lines.parse(evs)
+                games = sgo.without_early(game_lines.parse(evs))
                 games["quoted_at"] = sgo.quote_stamps(games["event_id"])
                 if games.empty:
                     # Say what the feed's game markets look like (names only) so the reader can be fixed.
@@ -975,13 +975,18 @@ def team_panels_for(
 
     if shared is not None and loaded:
         try:
-            from .data import props_log
+            from .data import props_log, sgo
             from .roster.players import normalize_name as _nn
 
             lead = loaded[0][2]
             begun = {_nn(p.name) for _n, _b, lg, _s, _r in loaded for p in lg.all_players()
                      if p.team and (p.locked or p.actual_points is not None)}
-            held = props_log.record(shared.frame, loaded[0][1], int(lead.season), int(lead.week), begun)
+            near = sgo.without_early(shared.frame)
+            if len(near) < len(shared.frame):
+                early = shared.frame.drop(near.index)
+                props_log.record(early, loaded[0][1], int(lead.season), int(lead.week), begun, name=props_log.EARLY_LOG)
+                log.info("early prop lines: %d games, %d players", early["event_id"].nunique(), early["player"].nunique())
+            held = props_log.record(near, loaded[0][1], int(lead.season), int(lead.week), begun)
             log.info("prop lines log: %d rows held for week %s", held, lead.week)
 
         except Exception as exc:  # noqa: BLE001 - a log never blocks the page
@@ -1087,7 +1092,7 @@ def team_panels_for(
             log.warning("FantasyPros chance to play for %s skipped: %s", name, exc)
         try:
             if shared is not None:
-                log.info("%s: prop lines read for %d tagged players", name, prop_presence.attach(snap, shared.frame))
+                log.info("%s: prop lines read for %d tagged players", name, prop_presence.attach(snap, sgo.without_early(shared.frame)))
         except Exception as exc:  # noqa: BLE001
             log.warning("prop presence for %s skipped: %s", name, exc)
         try:

@@ -359,6 +359,12 @@ odds:
       # Only games starting within this many hours: the feed otherwise
       # returns every game already priced weeks ahead, and each counts.
       window_hours: 96
+      # Also ask for the rest of this week's games as soon as the week turns
+      # over (Tuesday), so waiver claims see Sunday's player lines: 11 of 16
+      # games had them up on Tuesday 29 December 2026, from about six books.
+      # About 100 more games a week; stops at 85% of the budget. Only the
+      # projections read them (sgo.EARLY; DECISIONS.md, "Player lines before waivers").
+      early: true
       # The free plan's 2,500 games a month, less a margin for the probe.
       monthly_budget: 2300
       exclude_books: [prizepicks, underdog, sleeper, dabble]

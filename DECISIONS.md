@@ -12891,3 +12891,47 @@ McCaffrey now costs 0.6 points of P(win) through the opponent and Travis Kelce
 dropped player's next team"): fitted on a week's claims, with an assumed rate
 for a player who would start. It takes no account of a finalist paying closer
 attention than usual, so the cost of a star may be read low.
+
+## Player lines before waivers, 29 December 2026
+
+**Question.** The owner wants better projections before Wednesday's waivers.
+How often are the Vegas team totals in by Tuesday night, and can anything come
+earlier?
+
+**Team totals were never late.** In the logs of weeks 5 to 17, every game had
+a spread and total by Tuesday night (13 of 13 weeks). The only gaps were
+refreshes just after Monday night's game in weeks 7, 8 and 11 (one or two
+games each), filled by Tuesday morning.
+
+**Player lines were, by our own choice.** SportsGameOdds was asked only for
+games within 96 hours, so on a Tuesday only Thursday's game had them. On
+Tuesday 29 December at 3:45 PM ET, 11 of the 16 games had about 20 to 27 players
+priced, nearly all by six books. One had touchdowns for five players and four had nothing.
+
+**Are early lines any good?** Weeks 9 to 16, players whose lines were first
+read at least 84 hours before kickoff (1,123 player-weeks), the same markets at
+both times. RMSE of the projection against PPR points, before the other blends:
+
+| Weight on the lines | Read 84+ hours ahead | Last read before kickoff |
+|---|---|---|
+| 0 (ours alone) | 6.841 | 6.841 |
+| 0.4 | 6.807 | 6.803 |
+| Best-fitting weight | 0.46 | 0.51 |
+
+At a weight of 0.3 the early lines helped in 7 of 8 weeks. The gain is small,
+about 0.5%, and most of it is there days ahead. The live weight is 0.49, so it stays as it is.
+
+**Decision.** From the turn of the week (Tuesday 05:00 UTC) the feed is asked
+for all of this week's games (`sportsgameodds.early`). It never reaches further
+into next week than before, because those lines would be read as this week's.
+It costs about 100 games a week and stops at 85% of the free monthly budget
+(704 of 2,300 used by 29 December). No Odds API credits are spent.
+
+Only the projections read the early lines. A missing one says nothing while
+books are still posting, so the backup-quarterback cut and the chance-to-play
+step ignore those games until they are within 96 hours. The betting tab, its
+alerts and its record are unchanged.
+
+**Not measured.** No line had been read more than about four days out, so
+Tuesday's own accuracy is assumed from Wednesday's and Thursday's. They are now logged in
+`results/prop_lines_early.parquet` to check next season.

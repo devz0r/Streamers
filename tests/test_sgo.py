@@ -86,6 +86,7 @@ def test_only_this_weeks_games_are_asked_for_and_the_month_is_tallied(cfg, monke
 
     import requests
 
+    monkeypatch.setitem(cfg.raw["odds"]["props"]["sportsgameodds"], "early", False)
     monkeypatch.setenv("SPORTSGAMEODDS_API_KEY", "k")
     monkeypatch.setattr(sgo, "_cache", lambda c: tmp_path / "events.json")
     soon = (datetime.now(UTC) + timedelta(hours=20)).isoformat()
@@ -145,6 +146,7 @@ def test_games_about_to_start_are_re_read_on_their_own_and_stamped_with_their_ow
 
     import requests
 
+    monkeypatch.setitem(cfg.raw["odds"]["props"]["sportsgameodds"], "early", False)
     monkeypatch.setenv("SPORTSGAMEODDS_API_KEY", "k")
     monkeypatch.setattr(sgo, "_cache", lambda c: tmp_path / "events.json")
     now = datetime.now(UTC)
@@ -191,3 +193,64 @@ def test_the_fast_re_read_is_off_when_nothing_is_about_to_start():
     near = [{"eventID": "a", "status": {"startsAt": (now + timedelta(hours=3)).isoformat()}}]
     assert not sgo.fast_due(blob, far, now, {}) and sgo.fast_due(blob, near, now, {})
     assert not sgo.fast_due(blob, near, now, {"fast_hours": 0})
+
+
+def test_the_week_ends_after_monday_night():
+    from datetime import UTC, datetime
+
+    at = lambda *a: datetime(2026, 12, *a, tzinfo=UTC)  # noqa: E731
+    assert sgo.week_end(at(29, 4, 28)) == at(29, 5)                                   # Monday night, Eastern
+    assert sgo.week_end(at(29, 7, 38)) == datetime(2027, 1, 5, 5, tzinfo=UTC)         # Tuesday, after it
+    on = {"early": True}
+    assert sgo.horizon(at(29, 20), on) == datetime(2027, 1, 5, 5, tzinfo=UTC)         # all of this week's games
+    assert sgo.horizon(at(27, 15), on) == at(31, 15)                                  # Sunday: never deep into next week
+    assert sgo.horizon(at(29, 20), {}) == datetime(2027, 1, 2, 20, tzinfo=UTC)
+
+
+def test_early_games_are_asked_for_once_the_week_turns_over_and_marked(cfg, monkeypatch, tmp_path):
+    """A pull from before the turnover does not stand in for this week's Sunday games, the early ones are named,
+    and they are the first to go when the month's budget runs short."""
+    import requests
+    import time_machine
+
+    monkeypatch.setenv("SPORTSGAMEODDS_API_KEY", "k")
+    monkeypatch.setattr(sgo, "_cache", lambda _cfg: tmp_path / "events.json")
+    conf = cfg.raw["odds"]["props"].setdefault("sportsgameodds", {})
+    monkeypatch.setitem(conf, "early", True)
+    thursday = _event() | {"eventID": "thu", "status": {"startsAt": "2027-01-01T01:15:00Z"}}
+    sunday = _event() | {"eventID": "sun", "status": {"startsAt": "2027-01-03T18:00:00Z"}}
+    asked = []
+
+    class Resp:
+        def __init__(self, until):
+            self.until = until
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": [e for e in (thursday, sunday) if e["status"]["startsAt"] < self.until]}
+
+    def get(url, params=None, headers=None, timeout=None):
+        asked.append(params["startsBefore"])
+        return Resp(params["startsBefore"])
+
+    monkeypatch.setattr(requests, "get", get)
+    with time_machine.travel("2026-12-29T04:00:00+00:00", tick=False):
+        assert [e["eventID"] for e in sgo.events(cfg)[0]] == ["thu"] and not sgo.EARLY
+    with time_machine.travel("2026-12-29T07:00:00+00:00", tick=False):
+        assert [e["eventID"] for e in sgo.events(cfg)[0]] == ["thu", "sun"]           # three hours later: asked again
+        assert sgo.EARLY == {"sun"} and asked[-1] == "2027-01-05T05:00:00Z"
+        frame = sgo.props_frame(cfg)[0]
+        assert set(frame["event_id"]) == {"thu", "sun"} and set(sgo.without_early(frame)["event_id"]) == {"thu"}
+    with time_machine.travel("2026-12-29T09:00:00+00:00", tick=False):
+        sgo.events(cfg)
+        assert len(asked) == 2 and sgo.EARLY == {"sun"}                               # that pull still stands
+    with time_machine.travel("2026-12-30T20:00:00+00:00", tick=False):
+        sgo.events(cfg)
+        assert not sgo.EARLY                                                          # inside the window now
+    monkeypatch.setitem(conf, "fast_share", 0.0)                                      # past the share of the budget
+    (tmp_path / "events.json").unlink()
+    with time_machine.travel("2026-12-29T09:00:00+00:00", tick=False):
+        assert [e["eventID"] for e in sgo.events(cfg)[0]] == ["thu"]
+    sgo.EARLY.clear()

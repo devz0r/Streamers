@@ -59,6 +59,10 @@ COLUMNS = ["event_id", "bookmaker", "market", "stat", "kind", "player", "line",
 #: prices were last known to be on offer. ``LAST_FETCHED``: the pull's own time.
 EVENT_FETCHED: dict[str, datetime] = {}
 LAST_FETCHED: datetime | None = None
+#: Event ids in the last :func:`events` answer that kick off beyond ``window_hours``:
+#: this week's games asked for early (:func:`week_end`). Books are still posting them,
+#: so a missing line there says nothing, and only the projections read them.
+EARLY: set[str] = set()
 
 
 def api_key() -> str | None:
@@ -196,6 +200,21 @@ def fast_due(blob: dict | None, events_: list[dict], now: datetime, c: dict) -> 
     return (now - oldest).total_seconds() / 60.0 >= float(c.get("fast_minutes", 50))
 
 
+def week_end(now: datetime) -> datetime:
+    """The first Tuesday 05:00 UTC after ``now``: midnight Eastern (1 AM in
+    summer), after Monday night's kickoff. A game before it is in the week being played."""
+    end = now.replace(hour=5, minute=0, second=0, microsecond=0) + timedelta(days=(1 - now.weekday()) % 7)
+    return end if end > now else end + timedelta(days=7)
+
+
+def horizon(now: datetime, c: dict) -> datetime:
+    """How far ahead to ask: ``window_hours``, and with ``early`` on, to the end
+    of this week's games. Never into next week beyond ``window_hours``, whose
+    lines would be read as this week's."""
+    until = now + timedelta(hours=float(c.get("window_hours", 96)))
+    return max(until, week_end(now)) if c.get("early") else until
+
+
 def _fetch(cfg: Config, key: str, now: datetime, until: datetime, c: dict, timeout: float, pages: int) -> list[dict]:
     import requests
 
@@ -220,11 +239,12 @@ def _fetch(cfg: Config, key: str, now: datetime, until: datetime, c: dict, timeo
 
 def events(cfg: Config, timeout: float = 20.0) -> tuple[list[dict], str]:
     """The NFL games starting in the next ``window_hours`` (default 96) with
-    odds, from the cache when it is fresh enough (``cache_minutes``, default
-    360). The free plan counts every game returned, 2,500 a month: without
-    the window the feed returns every game already priced weeks ahead (173
-    on the first call), so the window is asked for and checked, and a
-    month's tally stops fetching at ``monthly_budget``. Games about to start
+    odds, and with ``early`` on the rest of this week's (:func:`horizon`;
+    :data:`EARLY` names them), from the cache when it is fresh enough
+    (``cache_minutes``, default 360) and reached as far. The free plan counts
+    every game returned, 2,500 a month: without the window the feed returns
+    every game already priced weeks ahead (173 on the first call), so the
+    window is asked for and checked, and a month's tally stops fetching at ``monthly_budget``. Games about to start
     are re-read sooner, on their own (:func:`fast_due`: the games within
     ``fast_hours`` once their read is ``fast_minutes`` old), which costs a
     few games a pull and stops at ``fast_share`` (default 0.85) of the
@@ -236,23 +256,29 @@ def events(cfg: Config, timeout: float = 20.0) -> tuple[list[dict], str]:
     path = _cache(cfg)
     max_age = float(c.get("cache_minutes", 360))
     now = datetime.now(UTC)
-    until = now + timedelta(hours=float(c.get("window_hours", 96)))
+    key = api_key()
+    budget = int(c.get("monthly_budget", 2300))
+    used = used_this_month(cfg, now)
+    # The early games stop first when the month's budget runs short.
+    spare = used < budget * float(c.get("fast_share", 0.85))
+    near = now + timedelta(hours=float(c.get("window_hours", 96)))
+    until = horizon(now, c) if spare else near
     blob = _load(path)
     held, note = None, ""
     if blob:
         try:
             age = (now - datetime.fromisoformat(blob["fetched_at"])).total_seconds() / 60
-            if age <= max_age:
+            # A pull made before the week turned over does not reach this week's games.
+            asked = datetime.fromisoformat(blob["until"]) if blob.get("until") else near
+            short = bool(key) and until > near and until - asked > timedelta(minutes=max_age)
+            if age <= max_age and not short:
                 held = _upcoming(blob["events"], now, until)
                 note = f"cached {age:.0f} min ago"
         except (KeyError, ValueError):
             blob = None
-    key = api_key()
-    budget = int(c.get("monthly_budget", 2300))
-    used = used_this_month(cfg, now)
     if held is not None:
         times = (blob or {}).get("event_times") or {}
-        if key and fast_due(blob, held, now, c) and used < budget * float(c.get("fast_share", 0.85)):
+        if key and fast_due(blob, held, now, c) and spare:
             soon_until = now + timedelta(hours=float(c.get("fast_hours", 6)))
             try:
                 fresh = _fetch(cfg, key, now, soon_until, c, timeout, 1)
@@ -265,7 +291,7 @@ def events(cfg: Config, timeout: float = 20.0) -> tuple[list[dict], str]:
                 held = [e for e in held if str(e.get("eventID")) not in ids] + fresh
                 times = {**times, **{i: now.isoformat() for i in ids}}
                 try:
-                    path.write_text(json.dumps({"fetched_at": blob["fetched_at"], "events": held, "event_times": times}),
+                    path.write_text(json.dumps({**blob, "events": held, "event_times": times}),
                                     encoding="utf-8")
                 except OSError:
                     pass
@@ -275,6 +301,7 @@ def events(cfg: Config, timeout: float = 20.0) -> tuple[list[dict], str]:
         EVENT_FETCHED.update({str(e.get("eventID")): datetime.fromisoformat(times[str(e.get("eventID"))])
                               if str(e.get("eventID")) in times else stamp for e in held})
         LAST_FETCHED = max(EVENT_FETCHED.values(), default=stamp)
+        _mark_early(held, near)
         return held, note
     if not key:
         return [], "no SPORTSGAMEODDS_API_KEY"
@@ -286,12 +313,25 @@ def events(cfg: Config, timeout: float = 20.0) -> tuple[list[dict], str]:
     LAST_FETCHED = now
     EVENT_FETCHED.clear()
     EVENT_FETCHED.update({str(e.get("eventID")): now for e in out})
+    _mark_early(out, near)
     try:
-        path.write_text(json.dumps({"fetched_at": now.isoformat(), "events": out,
+        path.write_text(json.dumps({"fetched_at": now.isoformat(), "until": until.isoformat(), "events": out,
                                    "event_times": {i: now.isoformat() for i in EVENT_FETCHED}}), encoding="utf-8")
     except OSError:
         pass
     return out, f"{len(out)} games fetched ({returned} counted; {used + returned} this month)"
+
+
+def _mark_early(evs: list[dict], near: datetime) -> None:
+    ids = {str(e.get("eventID")) for e in _upcoming(evs, near, near)}
+    EARLY.clear()
+    EARLY.update(str(e.get("eventID")) for e in evs if str(e.get("eventID")) not in ids)
+
+
+def without_early(frame: pd.DataFrame) -> pd.DataFrame:
+    """The rows of games inside ``window_hours``: what the betting board, the
+    prop log and every reading of a *missing* line use."""
+    return frame[~frame["event_id"].astype(str).isin(EARLY)] if EARLY and "event_id" in frame else frame
 
 
 def _upcoming(evs: list[dict], now: datetime, until: datetime | None = None) -> list[dict]:
@@ -426,15 +466,15 @@ def probe(cfg: Config) -> list[str]:
     return out + probe_slate(cfg)
 
 
-def probe_slate(cfg: Config, hours: float = 168.0) -> list[str]:
-    """How far ahead books price players: for each game in the next ``hours``,
-    the hours to kickoff and how many players and books are up. Counts only."""
+def probe_slate(cfg: Config) -> list[str]:
+    """What a refresh would read now (:func:`events`): for each game, the hours
+    to kickoff and how many players and books are up. Counts only."""
     now = datetime.now(UTC)
     try:
-        evs = _fetch(cfg, api_key() or "", now, now + timedelta(hours=hours), conf(cfg), 20.0, 1)
+        evs, note = events(cfg)
     except Exception as exc:  # noqa: BLE001
         return [f"slate: {type(exc).__name__}"]
-    out = [f"slate: {len(evs)} games in the next {hours:.0f} hours"]
+    out = [f"slate: {note}; {len(EARLY)} of {len(evs)} games early"]
     for e in sorted(evs, key=lambda e: str((e.get("status") or {}).get("startsAt"))):
         f = parse([e])
         try:

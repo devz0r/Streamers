@@ -273,6 +273,33 @@ def test_an_unpriced_quarterback_in_a_priced_game_is_a_backup(cfg):
     assert other.projection == 13.68
 
 
+def test_a_game_priced_days_early_says_nothing_about_who_starts(cfg):
+    """On a Tuesday books post Sunday's lines a few players at a time: a quarterback they have not reached yet
+    is not a backup, though the lines that are up still count for the players who have them."""
+    from datetime import UTC, datetime
+
+    from streamer.data import sgo
+    from streamer.data.props import PropsResult
+    from streamer.roster.vegas import attach, backup_quarterbacks
+
+    snap = snapshot(week=3)
+    wr = PlayerRow(player_id="w", name="Early Wideout", position="WR", team="IND", projection=12.0)
+    qb = PlayerRow(player_id="b", name="Not Posted", position="QB", team="IND", projection=12.77, depth_order=2)
+    snap.free_agents = [wr, qb]
+    frame = pd.DataFrame([{"event_id": "sun", "bookmaker": b, "market": "m", "stat": "receiving_yards", "kind": "normal",
+                           "player": "Early Wideout", "line": 64.5, "over_price": -110.0, "under_price": -110.0,
+                           "yes_price": None} for b in ("fanduel", "caesars")])
+    pulled = PropsResult(frame, datetime.now(UTC), events=1)
+    sgo.EARLY.add("sun")
+    try:
+        attach(snap, cfg, prefetched=pulled)
+        assert wr.vegas_points is not None and backup_quarterbacks(snap, cfg) == 0 and qb.projection == 12.77
+    finally:
+        sgo.EARLY.clear()
+    attach(snap, cfg, prefetched=pulled)                       # four days out, the same gap is a backup
+    assert backup_quarterbacks(snap, cfg) == 1
+
+
 def test_quarterback_evidence_is_frozen_at_the_discount_and_survives_refresh(forecast_cfg):
     tmp_cfg = forecast_cfg
     from streamer.roster.vegas import log_projections
