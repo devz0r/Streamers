@@ -25,6 +25,11 @@ KEY = ["season", "week", "event_id", "bookmaker", "stat", "player"]
 COLUMNS = KEY + ["market", "kind", "line", "over_price", "under_price", "yes_price", "logged_at"]
 
 
+#: Lines read more than ``sportsgameodds.window_hours`` before kickoff, kept apart so the
+#: betting board and its record do not see them: what grades how good a Tuesday line is.
+EARLY_LOG = "prop_lines_early.parquet"
+
+
 def path(cfg: Config):
     return cfg.path("results") / "prop_lines.parquet"
 
@@ -41,7 +46,7 @@ def quote_times(frame: pd.DataFrame, now: str | None = None) -> pd.Series:
 
 
 def record(frame: pd.DataFrame, cfg: Config, season: int, week: int, started: set[str] | None = None,
-           now: str | None = None) -> int:
+           now: str | None = None, name: str = "prop_lines.parquet") -> int:
     """Add this pull to the log; returns the rows now held for the week.
     ``started``: normalised names of players whose game has begun (skipped)."""
     from ..roster.players import normalize_name
@@ -56,7 +61,7 @@ def record(frame: pd.DataFrame, cfg: Config, season: int, week: int, started: se
     new["season"], new["week"] = int(season), int(week)
     new["logged_at"] = quote_times(new, now)
     new = new.reindex(columns=COLUMNS)
-    p = path(cfg)
+    p = path(cfg).with_name(name)
     old = pd.read_parquet(p) if p.exists() else pd.DataFrame(columns=COLUMNS)
     both = pd.concat([old, new], ignore_index=True).sort_values("logged_at")
     # The first and the latest pull of each line; a repeat of the same prices adds nothing.

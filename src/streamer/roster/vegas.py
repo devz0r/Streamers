@@ -116,6 +116,12 @@ def attach(
     if points.empty:
         return report
     by_name = {normalize_name(r.player): r for r in points.itertuples()}
+    if payload is None:
+        from ..data.sgo import without_early
+
+        settled = {normalize_name(n) for n in without_early(result.frame)["player"].unique()}
+        snapshot._early_priced = {p.player_id for p in snapshot.all_players()
+                                  if normalize_name(p.name) in by_name and normalize_name(p.name) not in settled}
     everyone = list(snapshot.all_players())
     for p in everyone:
         row = by_name.get(normalize_name(p.name))
@@ -615,8 +621,10 @@ def backup_quarterbacks(snapshot: LeagueSnapshot, cfg: Config | None = None) -> 
 
     share = float(((cfg or get_config()).raw.get("roster") or {}).get("backup_qb_share", BACKUP_QB_SHARE))
     priced = {}
+    early = getattr(snapshot, "_early_priced", None) or set()
     for player in snapshot.all_players():
-        if player.team and player.vegas_points is not None:
+        # Days ahead a book prices one quarterback before the other: a game still being posted is not a priced one.
+        if player.team and player.vegas_points is not None and player.player_id not in early:
             priced.setdefault(normalize_team(player.team), set()).add(player.player_id)
 
     # Keep only this pass, outside the serialized league snapshot. Capture even

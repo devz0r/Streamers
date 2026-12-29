@@ -261,6 +261,10 @@ Check the platform directly while advice is paused. General rankings remain
 available without ownership or lineup-specific win odds. An open page warns
 when a kickoff passes and removes expired advice with JavaScript enabled.
 
+SportsGameOdds, which spends no Odds API credits, is asked for every game of
+the new week from the first run after Monday night, so player lines that books
+have up by Tuesday are in the projections before waivers clear.
+
 A `refresh` re-syncs both leagues and rebuilds the page from the lines and props
 earlier runs bought. On game days it reprices pickups, skips the trade search
 and limits other team views to newly computed sections. Each panel has a refresh link
