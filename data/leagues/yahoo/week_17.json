@@ -3059,7 +3059,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 13.44,
+          "platform_projection": 13.43,
           "season_avg": null,
           "percent_owned": 99.0,
           "projection": null,
@@ -4367,7 +4367,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 9.74,
+          "platform_projection": 9.75,
           "season_avg": null,
           "percent_owned": 98.0,
           "projection": null,
@@ -5837,7 +5837,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 13.37,
+          "platform_projection": 13.36,
           "season_avg": null,
           "percent_owned": 94.0,
           "projection": null,
@@ -7724,7 +7724,7 @@
             "QB"
           ],
           "on_bye": false,
-          "platform_projection": 25.42,
+          "platform_projection": 25.41,
           "season_avg": null,
           "percent_owned": 99.0,
           "projection": null,
@@ -8291,7 +8291,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 12.79,
+          "platform_projection": 12.8,
           "season_avg": null,
           "percent_owned": 80.0,
           "projection": null,
@@ -10260,7 +10260,7 @@
             "FLEX"
           ],
           "on_bye": false,
-          "platform_projection": 11.16,
+          "platform_projection": 11.15,
           "season_avg": null,
           "percent_owned": 84.0,
           "projection": null,
@@ -33274,7 +33274,7 @@
     "my_points": 0.0,
     "opp_points": 0.0
   },
-  "synced_at": "2026-12-29T20:28:28.200749+00:00",
+  "synced_at": "2026-12-29T20:53:09.516406+00:00",
   "extra": {
     "source": "yahoo-web",
     "playing": [
