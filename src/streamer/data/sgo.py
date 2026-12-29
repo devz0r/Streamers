@@ -423,4 +423,25 @@ def probe(cfg: Config) -> list[str]:
     for h in ("x-ratelimit-remaining", "x-ratelimit-limit"):
         if h in resp.headers:
             out.append(f"{h}: {resp.headers[h]}")
+    return out + probe_slate(cfg)
+
+
+def probe_slate(cfg: Config, hours: float = 168.0) -> list[str]:
+    """How far ahead books price players: for each game in the next ``hours``,
+    the hours to kickoff and how many players and books are up. Counts only."""
+    now = datetime.now(UTC)
+    try:
+        evs = _fetch(cfg, api_key() or "", now, now + timedelta(hours=hours), conf(cfg), 20.0, 1)
+    except Exception as exc:  # noqa: BLE001
+        return [f"slate: {type(exc).__name__}"]
+    out = [f"slate: {len(evs)} games in the next {hours:.0f} hours"]
+    for e in sorted(evs, key=lambda e: str((e.get("status") or {}).get("startsAt"))):
+        f = parse([e])
+        try:
+            when = datetime.fromisoformat(str((e.get("status") or {}).get("startsAt")).replace("Z", "+00:00"))
+            lead = f"{(when - now).total_seconds() / 3600:.0f}h to kickoff"
+        except ValueError:
+            lead = "no kickoff"
+        by = f.groupby("stat")["player"].nunique().to_dict() if not f.empty else {}
+        out.append(f"  {lead}: {f['player'].nunique()} players, {f['bookmaker'].nunique()} books, {by}")
     return out
