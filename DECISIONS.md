@@ -3,6 +3,60 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Full-PPR market and the exact draft, 29 December 2026
+
+[Frozen design](DRAFT.md#full-ppr-market-and-exact-draft-design-29-december-2026) ·
+[Gains by market](reports/draft_scoring/summary.csv) ·
+[Exact drafts](reports/draft_scoring/certify.csv) ·
+[Exact drafts replayed](reports/draft_scoring/exact_replay.csv) ·
+[Dated market](reports/draft_scoring/dated_market.csv)
+
+**Keep ADP. Work on forecasts, not on more draft rules.** On full-PPR prices
+none of 14 alternatives passed the frozen test, including the provably best
+draft for the player model. Reference rooms per year: 40, 62, 97 and 85.
+
+Title odds are averaged over 400 schedules and week orders per seat, which
+cut the paired seat-level spread from 0.39 to 0.13 against counting one title.
+Gains are percentage points against ADP, with t intervals over four seasons.
+Even odds would be 8.3%, ADP won 10.5%.
+
+| Policy, full PPR | Gain | 95% interval | Seasons up |
+|---|---:|---:|---:|
+| Title search (position + confirmation) | +0.5 | −0.7 to +1.6 | 3 |
+| Local fitted | −0.5 | −8.0 to +6.9 | 1 |
+| Guarded | −0.7 | −5.2 to +3.8 | 3 |
+| Exact, player forecasts (first seed) | −1.1 | −6.2 to +3.9 | 2 |
+| Two-pick | −2.4 | −13.6 to +8.7 | 2 |
+| Exact, price curves (first seed) | −2.6 | −4.4 to −0.7 | 0 |
+| Starter VBD | −7.4 | −12.5 to −2.3 | 0 |
+| Projected points | −8.6 | −13.3 to −3.9 | 0 |
+
+- **The old leaders did not hold.** Guarded had 75 titles to ADP's 62 on mixed
+  scoring and tied it 57–57 on full PPR. The search led 66–57, but misses the
+  interval and loses slightly on ESPN.
+- **Scoring barely matters to the conclusion.** Mixed, full-PPR and size-matched
+  mixed markets agree within about two points for every policy.
+- **The exact draft.** With opponents on a known list and correct forecasts, all
+  96 seats solved to within 0.1% of a proven bound. There ADP gives up 7.4 points
+  a week on ESPN and 10.6 on Yahoo, the two-pick rule 2.8 on both. On real
+  seasons that order reverses. The optimization is not what is missing.
+- **What better forecasts are worth.** A noisy signal explaining 10% of the
+  remaining forecast error gave +3 to +7 points, not reliably. At 25% it gave +9
+  to +18, up in all four seasons (+4 to +8 in the real week order). Knowing every
+  season total gives 64% title odds, not 100%.
+- **The undated ADP looks clean.** Underdog publishes timestamped picks for
+  2022–25. Late-August prices there ranked players against season points at 0.498
+  and Sleeper's at 0.510, a gap of −0.010 to +0.034, so there is no clear sign of
+  later news. Prices from May and June scored 0.475. Those drafts are half-PPR
+  best ball, so use them for timing, not as the leagues' ADP.
+
+Limits: the same four seasons as every earlier study, simulated opponents, and
+one shared set of NFL outcomes. The mixed-scoring control matched the archive
+exactly for 2022–24, but 440 of 1,728 rows for 2025 differ, most likely because
+nflverse has revised its data since. At the spread seen here, confirming a two-point
+edge takes about 16 to 42 seasons for most rules, so more seasons and better
+forecasts help and more simulation does not.
+
 ## Games already under way, 26 December 2026
 
 The Waivers tab said to add Corey Kiner and drop Jahan Dotson, picked up that
