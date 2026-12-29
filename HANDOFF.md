@@ -39,7 +39,9 @@ owner's. Neither injury history nor
 improve forecasts enough to matter. Leaguemates repeat only
 their quarterback timing (Yahoo), and
 [drafting around it adds nothing](DECISIONS.md#drafting-around-quarterback-habits-29-december-2026).
-Keep their recaps outside Git. Next: test whether late-summer price moves carry news. Save ESPN and Yahoo ADP
+Keep their recaps outside Git.
+[August risers and fallers](DECISIONS.md#august-price-moves-29-december-2026) carry nothing the final price misses.
+Next: test on 2027 whether late-round players whom experts rank above ADP beat it. Save ESPN and Yahoo ADP
 daily from July.
 
 Rosters before 2016 list each player's final status all year. Use

@@ -3,6 +3,32 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## August price moves, 29 December 2026
+
+[Frozen design](DRAFT.md#august-price-move-design-29-december-2026) ·
+[Table](reports/long_replay/price_moves.csv)
+
+**Question.** Do players who rise in August beat their final draft price?
+**Not enough to use.** 976 player-seasons, 2019–2025. Moves are from weekly
+expert rankings, because past ADP was only saved at kickoff.
+
+| Signal | Remaining error removed | Points per 10% higher rank | Seasons up |
+|---|---:|---:|---:|
+| Four-week rise (primary) | −0.1% (−1.8 to +1.6) | +5.9 (−2.0 to +13.8) | 5 of 7 |
+| Two-week rise | 0.0% (−1.3 to +1.4) | +7.6 (−2.7 to +18.0) | 6 of 7 |
+| Experts higher than the price | +1.1% (−1.2 to +3.4) | +5.4 (+1.3 to +9.5) | 5 of 7 |
+| All three | 0.0% (−3.2 to +3.2) | | |
+
+- None removes the 5% needed to matter, and none meets the rule for a lead.
+  The month signal removed −0.3% on 2026, the untouched season.
+- One hint, from a secondary split: at picks 61–150, players the experts rank
+  above their price beat it in all seven seasons (+11.7 points per 10%, +4.2 to
+  +19.2). It removes 3.3% of error (−1.0 to +7.6), and nothing in picks 1–60.
+  Twelve results were read, so expect some of it to be luck.
+- **Decision:** ignore August risers and fallers. Draft by the latest price.
+  Record expert rank and ADP on draft day in 2027 to test the late-round hint
+  on a season nobody has looked at. No draft replay was earned.
+
 ## Drafting around quarterback habits, 29 December 2026
 
 [Frozen design](DRAFT.md#quarterback-habit-replay-design-29-december-2026) ·
