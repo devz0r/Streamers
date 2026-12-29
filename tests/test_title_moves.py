@@ -456,6 +456,23 @@ def test_playoff_units_are_ranked_by_what_each_week_is_worth():
     assert kept[:2] == ["late", "flat"] and "early" in kept      # early is the best in week 11, still shown
 
 
+def test_this_weeks_units_are_priced_on_this_weeks_projection():
+    """In the title week the streaming table's first kicker is among the moves'."""
+    snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
+    ks = [_fa(f"k{i}", "K", 9.0 - 0.1 * i) for i in range(5)]
+    for i, k in enumerate(ks):
+        k.projection, k.schedule = 8.0 + 0.3 * i, {16: 1.0, 17: 1.0}
+    _wire(snap, ks)
+    snap.rules = {**(snap.rules or {}), "regular_season_weeks": 14, "playoff_teams": 8}
+    snap.week = 17
+    got = [p.player_id for p in TitleEngine._playoff_units(snap) if p.position == "K"]
+    assert got == ["k4", "k3"]
+    assert [p.player_id for p in TitleEngine._rank_units(ks, [17], {17: 1.0}, 17)] == ["k4", "k3"]
+    # A later week still goes by season value and schedule.
+    snap.week = 16
+    assert "k0" in [p.player_id for p in TitleEngine._playoff_units(snap)]
+
+
 def test_unit_table_lists_yours_first_and_marks_each_weeks_best(cfg):
     snap = _league([1.0, 1.1, 1.0, 1.05, 0.95, 1.0])
     a, b = _fa("aD", "DST", 8.0), _fa("bD", "DST", 8.0)

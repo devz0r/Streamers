@@ -11,9 +11,10 @@ ca = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ca)
 
 
-def _row(hour: int, kind: str, add: str, drop: str | None, week: int = 16, team: str = "5") -> dict:
+def _row(hour: int, kind: str, add: str, drop: str | None, week: int = 16, team: str = "5",
+         pos: str = "RB") -> dict:
     return {"season": 2026, "week": week, "team_id": team, "team": "Mine", "mine": True, "objective": "title",
-            "logged_at": f"2026-12-26T{hour:02d}:00:00+00:00", "kind": kind, "add_id": add, "add_name": add,
+            "logged_at": f"2026-12-26T{hour:02d}:00:00+00:00", "kind": kind, "add_id": add, "add_name": add, "add_pos": pos,
             "drop_id": drop, "drop_name": drop, "gain": 0.01}
 
 
@@ -41,6 +42,7 @@ def test_what_is_not_a_contradiction():
     assert _kinds(_row(12, "pickup", "A", "X"), _row(15, "move", "B", "A", week=17)) == []
     assert _kinds(_row(12, "pickup", "A", "X"), _row(15, "move", "B", "A", team="6")) == []
     assert _kinds(_row(12, "lineup", "Bears", "Jets"), _row(12, "stream", "Bills", "Bears")) == []
+    assert _kinds(_row(12, "lineup", "Starter", "X"), _row(12, "pickup", "Better", "Starter")) == []
     assert _kinds(_row(12, "move", "A", None), _row(15, "move", "B", None)) == []
     assert ca.contradictions(pd.DataFrame()) == []
 
@@ -49,3 +51,10 @@ def test_repeats_of_one_contradiction_are_counted_once():
     rows = [_row(12, "stream", "Bears", "Jets"), _row(14, "move", "Bills", "Bears"), _row(16, "move", "Lions", "Bears")]
     hits = ca.contradictions(pd.DataFrame(rows))
     assert len(hits) == 1 and hits[0]["times"] == 2
+
+
+def test_moves_that_miss_the_streaming_tables_first_kicker_are_two_answers():
+    table = _row(12, "stream", "Best", None, pos="K")
+    assert _kinds(table, _row(12, "move", "Other", "X", pos="K")) == [("two answers", "Best")]
+    assert _kinds(table, _row(12, "move", "Other", "X", pos="K"), _row(12, "move", "Best", "X", pos="K")) == []
+    assert _kinds(table, _row(12, "move", "Defence", "X", pos="DST")) == []

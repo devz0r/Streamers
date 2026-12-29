@@ -3,6 +3,21 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Kickers and defences in the title week, 29 December 2026
+
+**Question.** Why did Yahoo's waiver moves say Ben Sauls while the streaming
+table put Charlie Smyth first, for the same empty kicker slot in week 17?
+
+The moves only price a few defences and kickers, picked by season value times
+schedule, even for the week in progress. The streaming table and the lineup use
+the week's own projection (lines, weather, news). Smyth projects 9.2 and Sauls
+8.5, but Smyth's season value left him out, so his title odds were never worked out.
+
+**Decision:** for the week in progress the pick goes by the week's projection, as
+the playoff-week table already did. Later weeks still go by season value and
+schedule. No projection changes and nothing was refitted: only which units get
+priced. `scripts/check_advice.py` now reports this mismatch ("two answers").
+
 ## Daily draft prices, 29 December 2026
 
 **Question.** Past draft prices cannot be fetched later. Which can the app save
