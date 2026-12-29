@@ -1,6 +1,6 @@
 {
   "week": 17,
-  "synced_at": "2026-12-29T15:51:06.610968+00:00",
+  "synced_at": "2026-12-29T20:28:28.200749+00:00",
   "values": [
     {
       "name": "Brandon Aiyuk",
@@ -24,6 +24,30 @@
       "odds": 0.5550027586943838,
       "share": 0.0,
       "playing": 11.79,
+      "expected": 0.0
+    },
+    {
+      "name": "Dameon Pierce",
+      "team": "CHI",
+      "seen": "2026-12-29T20:29:02.672639+00:00",
+      "roster": null,
+      "listed_now": "DEV",
+      "missed": 0,
+      "odds": 0.10204096192723335,
+      "share": 0.0,
+      "playing": 5.88,
+      "expected": 0.0
+    },
+    {
+      "name": "Jauan Jennings",
+      "team": "WAS",
+      "seen": "2026-12-29T20:29:02.672639+00:00",
+      "roster": null,
+      "listed_now": null,
+      "missed": 0,
+      "odds": 0.7647058823529411,
+      "share": 0.0,
+      "playing": 6.69,
       "expected": 0.0
     }
   ]
