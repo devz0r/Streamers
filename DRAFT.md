@@ -1239,6 +1239,35 @@ The outcome, seats, repeats and season-level t interval are those of the
 
 Report the smallest gain the nine seasons could have confirmed.
 
+## Quarterback habit replay design, 29 December 2026
+
+Frozen before any title odds were read (only the round each rule took its
+quarterback, in one 2022 run, had been checked). Yahoo only.
+
+**Opponents.** Each of the 13 current opponents draws a first-quarterback round
+from its own history: the league mean (5.7) plus a shift shrunk by how repeatable
+teams are, with a spread for luck and for thin history. Before that round it takes
+no quarterback, and at that round it takes its best one. Shifts are centred, so the
+rules differ in knowing who waits, not how long the league waits. Other
+positions follow ADP loosened to about 10 spots (`--spread 4`).
+
+**Rules.** `adp` drafts by price. The other three also draft by price, except for
+the first quarterback. They take him now if quarterback now plus the other
+pick next turn is worth more expected points than the reverse. Points come
+from price alone. They differ only in what they believe about opponents:
+`league` gives all the same timing, `habits` each its own, `oracle` the actual
+rounds (a ceiling nobody can reach).
+
+**Test.** 2013–2025, 14 seats, two weights, six repeats. Seasons are the unit,
+with a t interval on title odds.
+
+1. **Primary:** `habits` minus `adp`. Pass if the low end is above zero and at
+   least nine of 13 seasons gain.
+2. `habits` minus `league`: what knowing the individual teams adds.
+3. `oracle` minus `league`: the most that knowledge could add.
+
+A pass earns a trial in the draft room, not adoption.
+
 ## Injury forecast design, 29 December 2026
 
 Frozen before scoring. The forecast yardstick says ADP falls once forecasts
