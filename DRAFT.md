@@ -1111,3 +1111,57 @@ in paired.csv. Differences are guarded minus comparator. Summary.csv
 uses ADP as its reference. The grader reconciles the old forecast
 metrics and the outcomes of all ADP controls before comparing policies.
 See the [results](DECISIONS.md#market-anchor-21-december-2026).
+
+## Full-PPR market and exact draft design, 29 December 2026
+
+Frozen before scoring. Two questions. Does "nothing reliably beats ADP"
+survive when prices come from full-PPR drafts only? And how far are ADP
+and the simple rules from the best possible draft inside a stated model?
+
+### Market
+
+Reuse the reference/test hash split. Three markets: `pooled` (as before),
+`ppr` (reference rooms paying one point per reception) and `size` (random
+mixed rooms cut to the same yearly count, seed = year). The last separates
+the effect of scoring from the effect of fewer drafts. Everything built
+from prices is rebuilt per market: opponents, eligibility, price curves,
+player forecasts and guarded overrides. The pooled arm must reproduce the
+archived titles and points before the others are read.
+
+### Outcome
+
+Primary is replayed title odds. Play each season once as before, keep all
+teams managing through Week 17, then average the champion over 400 random
+schedules and week orders. The same draws are used for every policy at a
+seat. This removes schedule and playoff-week luck but not the luck in
+which NFL players broke out. Week-order shuffling ignores that rosters
+change through the season, so also report the real week order and the
+archived single title.
+
+Seats share NFL outcomes, so the unit is the season. Average each policy's
+gain over ADP within format and season, average formats, and use a t
+interval over four seasons. **A policy beats ADP only if on `ppr` the
+interval's low end is above zero, both formats gain, and each format gains
+in at least three seasons.** Fourteen policies are tested, so one pass by
+luck is plausible and would earn a prospective trial, not adoption.
+
+### Exact model
+
+Opponents take the next name on a known list. Forecasts are correct and
+players miss weeks independently. Value is the average best lineup over
+the waiver floors in the ranking study. A roster is reachable exactly when
+its i-th earliest listed player is listed no earlier than our i-th pick:
+before that pick the opponents have taken k - i names and skip only ours.
+Solve the resulting mixed-integer program with a certified bound. Report
+the shortfall of ADP, points, VBD, immediate and two-pick rules in that
+world. Then re-solve every turn on the real board as policies `exact`
+(player forecasts) and `exact_price` (price curves) in the replay, first
+seed only for time. If they win the model but not the replay, the limit
+is the forecasts, not the optimization.
+
+### Forecast yardstick
+
+Not a policy. Remove 10%, 25%, 50% and 100% of each player's forecast
+error, then draft by the two-pick rule and by the best nearby player at
+ADP's position. This shows how much better forecasts must be to matter,
+and the ceiling with perfect knowledge of season totals.
