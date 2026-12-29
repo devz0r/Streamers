@@ -29,14 +29,29 @@ Out of bounds without the owner's say (a pull request asks for it): anything tha
 logs, data, branches or DECISIONS entries; rewriting history; dependency upgrades; changes to workflow schedules or
 secrets. Section 2's rules hold. If nothing needs doing, change nothing and say so in one line.
 
+## Thirteen-season draft replay, 29 December 2026
+
+[Design](DRAFT.md#longer-season-replay-design-29-december-2026) ·
+[Results](DECISIONS.md#thirteen-season-draft-replay-29-december-2026).
+ADP holds on 2013–2025 and is stronger against leaguemates as loose as the
+owner's. Neither injury history nor
+[five groups of box-score signals](DECISIONS.md#points-per-game-forecasts-before-the-draft-29-december-2026)
+improve forecasts enough to matter. Next: model each leaguemate from real
+drafts (the owner is supplying recaps; keep them outside Git) and test whether
+late-summer price moves carry news. Save ESPN and Yahoo ADP
+daily from July.
+
+Rosters before 2016 list each player's final status all year. Use
+`early_seasons.dated`. Also open: `projections` gives a blank projection to a
+player whose recent game had no opportunities (three backups in 13 seasons).
+No live change.
+
 ## Full-PPR market and the exact draft, 29 December 2026
 
 [Design and commands](DRAFT.md#full-ppr-market-and-exact-draft-design-29-december-2026) ·
 [Results](DECISIONS.md#full-ppr-market-and-the-exact-draft-29-december-2026).
 ADP holds on full-PPR prices and the exact in-model draft does not beat it.
-Next: add earlier seasons to the replay (full-PPR ADP with late-August windows
-exists from 2016), test forecasts by the share of remaining error they explain,
-and save ESPN and Yahoo ADP daily from July. `scripts/dated_market.py` reads
+The next steps are in the entry above. `scripts/dated_market.py` reads
 timestamped 2022–25 drafts. No live change.
 
 ## News readings, 22 December 2026

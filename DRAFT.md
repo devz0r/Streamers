@@ -1192,3 +1192,168 @@ run "$out/exact.csv" --market ppr --set exact --reps 0
 ```
 
 [Results](DECISIONS.md#full-ppr-market-and-the-exact-draft-29-december-2026).
+
+## Longer season replay design, 29 December 2026
+
+Frozen before scoring any season on this market. Four seasons cannot settle a
+two-point edge, so replay more of them.
+
+### Market and seasons
+
+Prices are Fantasy Football Calculator's 12-team PPR averages from the days
+before kickoff, 2010–2025. They are mock drafts, dated and full PPR, but
+only the average and spread per player are published. Sample 60 rooms per
+year from those, treating players as independent, and rank each room. Names
+beyond the site's list follow last season's points.
+
+Score 2013–2025. 2012 lists only 92 skill players, so it trains later
+forecasts and is not scored. Forecasts train on 2010 up to the year before.
+July free-agent files start in 2020, so no year uses that feature. Players
+keep their drafted position. Weekly lineup projections use today's settings,
+which were fitted on 2021–25. All strategies share them.
+
+**Corrected before any season before 2022 was scored.** The 2013–2015 roster
+files carry each player's final status all year, so Adrian Peterson was on
+reserve in Week 1 of 2014, a game he played. That zeroed the projections of
+players with 8–12% of real five-point games. Those years now treat a player
+as active through the last game he appeared in. Zeroed games fell to about
+2%, as in 2016–2025.
+
+Before 2021 the NFL season ended in Week 17, when some starters rest. The
+fantasy final still falls there, for every strategy alike.
+
+### Tests
+
+The outcome, seats, repeats and season-level t interval are those of the
+[full-PPR study](#outcome).
+
+1. **Check the market first.** On 2022–25, each strategy's gain over ADP
+   should be within about three points of its gain on Sleeper full-PPR rooms.
+2. **Primary: does title search beat ADP on 2013–2021?** No draft study here
+   has scored those nine seasons. Title search was the best alternative on
+   2022–25. It passes if the interval's low end is above zero, both formats
+   gain, and each gains in at least seven of nine seasons.
+3. **Secondary:** every other strategy on 2013–2021 under the same rule, and
+   everything on all 13 seasons. Eleven strategies are compared, so a
+   secondary pass earns a prospective trial, not adoption.
+
+Report the smallest gain the nine seasons could have confirmed.
+
+## Quarterback habit replay design, 29 December 2026
+
+Frozen before any title odds were read (only the round each rule took its
+quarterback, in one 2022 run, had been checked). Yahoo only.
+
+**Opponents.** Each of the 13 current opponents draws a first-quarterback round
+from its own history: the league mean (5.7) plus a shift shrunk by how repeatable
+teams are, with a spread for luck and for thin history. Before that round it takes
+no quarterback, and at that round it takes its best one. Shifts are centred, so the
+rules differ in knowing who waits, not how long the league waits. Other
+positions follow ADP loosened to about 10 spots (`--spread 4`).
+
+**Rules.** `adp` drafts by price. The other three also draft by price, except for
+the first quarterback. They take him now if quarterback now plus the other
+pick next turn is worth more expected points than the reverse. Points come
+from price alone. They differ only in what they believe about opponents:
+`league` gives all the same timing, `habits` each its own, `oracle` the actual
+rounds (a ceiling nobody can reach).
+
+**Test.** 2013–2025, 14 seats, two weights, six repeats. Seasons are the unit,
+with a t interval on title odds.
+
+1. **Primary:** `habits` minus `adp`. Pass if the low end is above zero and at
+   least nine of 13 seasons gain.
+2. `habits` minus `league`: what knowing the individual teams adds.
+3. `oracle` minus `league`: the most that knowledge could add.
+
+A pass earns a trial in the draft room, not adoption.
+
+## Injury forecast design, 29 December 2026
+
+Frozen before scoring. The forecast yardstick says ADP falls once forecasts
+explain about 25% more of their remaining error. Can injury history supply any
+of that?
+
+**Data.** Last season's reports, reserve lists and snap counts, all known
+before the draft. Groups: games missed (one and two years back, weeks
+listed, season ended hurt), injury type (soft tissue, knee/foot/Achilles,
+head), workload (games under half the usual snaps, scoring rate without
+them). A fourth group, on a reserve list in Week 1, can postdate the draft
+by a few days, so it is reported apart and cannot pass. Snap counts start
+in 2012, so workload is blank for the 2010–2012 training years.
+
+**Test.** Add each group to the position ridge that forecasts weeks played
+and points per game, trained only on earlier seasons, scored on 2013–2025
+for players with an ADP under 175. The measure is the share of the base
+model's squared error removed, for weeks, scoring rate and season points.
+Primary: the three history groups together, on season points. **They help if
+the t interval over 13 seasons is above zero, and matter if they remove at
+least 5%.** Boosted trees with and without them check for interactions.
+
+**Ceiling.** Draft with perfect knowledge of weeks played alone, then of
+scoring rate alone, first seed, 13 seasons. This is what a perfect injury
+forecast would be worth. It needs the future and is not a policy.
+
+**Changed after a first look at the forecast table.** The Week 1 reserve
+group had read final statuses in 2013–2015 (see above) and looked useful.
+It now needs a clean file and a missed first game, and is scored on
+2018–2025 only. The three history groups are unchanged.
+
+## Looser opponents, 29 December 2026
+
+Frozen after the longer replay was scored and before this run. Three real
+Yahoo drafts from the owner's league, 2023–2025 and 12 teams each, put the
+top 120 players 10.1 spots from ADP on average, rank correlation 0.95. The
+longer replay's opponents miss by about 3. So scale each room's distance
+from the average price by four, which gives 10.3. Only draft behavior set
+this number, not results.
+
+Rerun ADP, title search, two-pick and the three nearby-player rules on
+2013–2025, first seed. These seasons are already scored, so this is a
+robustness check: does any gain survive or change sign when more value
+falls? It cannot pass a strategy on its own.
+
+### Reproduce the longer replay
+
+`ffc` holds one saved Fantasy Football Calculator PPR file per year,
+2010–2025, named `2010.json` and so on. `work` is the 2022–25 weekly folder
+from [the full draft](#reproduce-the-full-draft). data/raw needs nflverse
+play-by-play from 2008, and rosters, injuries, player stats and
+opportunity files from 2009. About 45 minutes on four cores.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+py=.venv/bin/python; out=$(mktemp -d)
+$py scripts/early_seasons.py "$work" "$out/w16"
+$py scripts/early_seasons.py "$out/w16" "$out/w13" --first 2013 --last 2015
+$py scripts/long_replay.py "$ffc" data/raw "$out/w13" "$out/all.csv"
+$py scripts/long_replay.py "$ffc" data/raw "$out/w13" "$out/loose.csv" --reps 0 --spread 4 \
+  --policies adp position+confirm pair local_player local_equal guarded
+$py scripts/injury_forecast.py forecast "$ffc" data/raw "$out/injury.csv"
+$py scripts/injury_forecast.py ceiling "$ffc" data/raw "$out/w13" "$out/ceiling.csv"
+$py scripts/draft_scoring_market.py grade "$out/all.csv" --output "$out/summary.csv"
+```
+
+[Results](DECISIONS.md#thirteen-season-draft-replay-29-december-2026).
+
+## Points-per-game forecast design, 29 December 2026
+
+Frozen before scoring. Points per game is where perfect knowledge is worth
+most, so add what is known before the draft to the position ridge that
+forecasts it. Groups: last season's luck (points and touchdowns against
+expected), trend (Weeks 10–17 against the season, and against the year
+before), role (changed team, share of the team's chances, chances vacated by
+departed players), teammates (prices of same-position teammates and of the
+quarterback), youth (rookie by price, second and third year). Teams come from
+Week 1 rosters, which match the games played in every season.
+
+Same players, seasons, walk-forward training and error measure as the injury
+study. Weeks played stays the base forecast. **Primary: all five groups
+together, on points per game. They help if the 13-season interval is above
+zero and matter if they remove at least 5%.** Then, and only then, replay
+drafts with them. Groups alone, training on listed players only, and boosted
+trees are secondary. Eight are compared, so one pass by luck is plausible.
+
+Run `scripts/rate_forecast.py "$ffc" data/raw rate.csv` with the longer
+replay's inputs, plus opportunity and player stats files from 2008. It takes
+about 30 seconds. [Results](DECISIONS.md#points-per-game-forecasts-before-the-draft-29-december-2026).

@@ -103,7 +103,7 @@ def next_prices(i, n, rounds, counts, used, order, price, flex):
     return gone
 
 
-def draft(pool, profile, seed, mine, weight, policy, choose=None):
+def draft(pool, profile, seed, mine, weight, policy, choose=None, qb_from=None):
     fmt = dr.lr.FORMATS[profile]
     n = fmt.n_teams
     flex = fmt.slot_counts["FLEX"]
@@ -111,7 +111,9 @@ def draft(pool, profile, seed, mine, weight, policy, choose=None):
     if policy not in POLICIES or not 0 <= mine < n:
         raise ValueError("Invalid policy or seat")
     preferences, orders = preferences_for(pool, n, seed, mine, weight)
-    return complete(pool, n, rounds, flex, mine, policy, preferences, orders, choose=choose)
+    return complete(
+        pool, n, rounds, flex, mine, policy, preferences, orders, choose=choose, qb_from=qb_from
+    )
 
 
 def preferences_for(pool, n, seed, mine, weight):
@@ -140,7 +142,10 @@ def preferences_for(pool, n, seed, mine, weight):
     return preferences, orders
 
 
-def complete(pool, n, rounds, flex, mine, policy, preferences, orders, forced=(), choose=None):
+def complete(
+    pool, n, rounds, flex, mine, policy, preferences, orders, forced=(), choose=None, qb_from=None
+):
+    """`qb_from` gives each opponent the round, counted from 0, of its first quarterback."""
     price = preferences[mine]
     taken = []
     used = set()
@@ -172,6 +177,8 @@ def complete(pool, n, rounds, flex, mine, policy, preferences, orders, forced=()
                 p: pref[k] + (0 if t == mine and policy == "adp" else penalty(p, c, flex))
                 for p, k in options.items()
             }
+            if qb_from is not None and t != mine and not c["QB"] and "QB" in scores:
+                scores["QB"] = -np.inf if i // n >= qb_from[t] else np.inf
             if t == mine and policy in ("scarcity", "blend") and remaining > 1:
                 future = next_prices(i, n, rounds, counts, used, order, price, flex)
                 for p, k in leaders(order, future, options).items():

@@ -3,6 +3,161 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Quarterback habit tested on the 2026 drafts, 29 December 2026
+
+**The Yahoo predictions held. The ESPN predictions did not help.** First
+quarterback rounds were predicted for returning teams and written down before
+either 2026 recap was read. The comparison is a forecast that gives every team
+the league's usual round (6.4 Yahoo, 5.0 ESPN).
+
+| 2026 draft | Teams predicted | Average miss, team's own past | Average miss, league's usual round | Permutation p |
+|---|---:|---:|---:|---:|
+| Yahoo, 14 teams | 6 | 0.8 rounds | 2.1 rounds | 0.006 |
+| ESPN, 10 teams | 9 | 2.2 rounds | 2.4 rounds | 0.19 |
+
+- With 2026 added, a team's past cuts the error 49% on Yahoo (90% range 18% to
+  65%, 48 cases) and 15% on ESPN (−7% to 35%, 49 cases).
+- Tight end timing, running back and receiver counts still predict nothing
+  reliable in either league. Reach was not rescored: no 2026 prices are saved.
+- **Decision:** model each Yahoo opponent's quarterback timing from its own
+  history. Give ESPN opponents the league average. Next, measure whether knowing
+  the timing adds title odds to an ADP draft. That is untested.
+
+## Leaguemate habits on ESPN, 29 December 2026
+
+**The quarterback habit shows up in the ESPN league too, but it is weaker and
+predicts little there.** Seven of the owner's ESPN drafts (2019–2025, 10 teams,
+the owner's own picks removed), tested with the Yahoo method unchanged. Picks
+and names stay outside Git.
+
+| Habit | Yahoo error cut | ESPN error cut, 40 cases | ESPN permutation p |
+|---|---:|---:|---:|
+| Round of first quarterback | 47% | 16% | 0.006 |
+| Round of first tight end | −12% | −21% | 0.30 |
+| Running backs in five rounds | −3% | −8% | 0.26 |
+| Receivers in five rounds | −10% | −23% | 0.61 |
+| Average reach against ADP | +2% | −25% | 0.44 |
+
+- Resampling teams gives a 90% range of −13% to 39% for the ESPN error cut and
+  17% to 63% for Yahoo. ESPN's falls to 3% without one former team.
+- The other four habits predict nothing in either league.
+- The top 100 players went 11–13 spots from ADP in 2019–2021 and 7–11 since.
+- **Decision:** a simulated opponent may use its own quarterback history, shrunk
+  harder for ESPN than for Yahoo. Its other habits should be the league average.
+  Predictions for the 2026 ESPN draft were written down before seeing it.
+
+## Leaguemate habits, 29 December 2026
+
+**One habit carries over: when a team takes its first quarterback.** Eight of
+the owner's Yahoo drafts (2017–2021 and 2023–2025, 10 or 12 teams, the
+owner's own picks removed). Exploratory. Picks and names stay outside Git.
+
+For each habit, take a team's distance from that year's average and predict it
+from the team's earlier drafts only, shrunk by n / (n + 1). The permutation
+test shuffles teams within each year.
+
+| Habit | Error cut, 40 cases | Permutation p |
+|---|---:|---:|
+| Round of first quarterback | 47% | below 0.001 |
+| Round of first tight end | −12% | 0.22 |
+| Running backs in five rounds | −3% | 0.04 |
+| Receivers in five rounds | −10% | 0.09 |
+| Average reach against ADP | +2% | 0.22 |
+
+- The quarterback result holds with exact team names only (41%), and with any
+  one of the five longest-running teams removed (28% to 53%). Renamed teams
+  were linked by name, an assumption the owner has not confirmed.
+- **The league has moved toward ADP.** The top 100 players went 13–16 spots
+  from ADP in 2017–2020 and 8–10 since 2021. The looser-opponent replay's 10
+  matches the recent drafts. Quarterbacks went early in 2017–2020 but not since.
+- Reaches still show no clear information. Players taken 10% earlier than
+  their price scored 2.0 more points a season, standard error 1.6 over eight
+  seasons.
+- Next: predictions for the 2026 draft were written down before seeing it. If
+  they hold, put quarterback timing into the simulated opponents.
+
+## Points-per-game forecasts before the draft, 29 December 2026
+
+[Frozen design](DRAFT.md#points-per-game-forecast-design-29-december-2026) ·
+[Scores](reports/long_replay/rate_forecasts.csv)
+
+**No gain from public statistics, so no draft replay.** Last season's luck,
+trends, role changes, teammates and youth together remove 0.3% of the
+remaining points-per-game error for players drafted in the top 175. The bar
+was a reliable gain of at least 5%.
+
+| Signals | Points per game | Interval | Season points | Interval |
+|---|---:|---:|---:|---:|
+| **All five (primary)** | +0.3% | −1.6 to +2.2 | +1.2% | +0.2 to +2.2 |
+| Teammates | +0.7% | −0.2 to +1.6 | +0.9% | +0.4 to +1.4 |
+| Trend | +0.6% | −0.9 to +2.1 | +1.1% | +0.1 to +2.0 |
+| Role | +0.1% | −0.7 to +0.9 | −0.2% | −0.8 to +0.3 |
+| Youth | −0.5% | −1.1 to 0.0 | −0.1% | −0.4 to +0.2 |
+| Luck | −0.6% | −1.9 to +0.7 | −0.4% | −1.0 to +0.2 |
+| Boosted trees on all | −2.6% | −5.5 to +0.3 | +0.4% | −1.6 to +2.3 |
+
+- **The price already holds this.** With price and last season, the base model
+  explains 36% of the differences between players at a position.
+- Teammates and training on listed players only help season points by about 1%.
+  That is real but far below the 10% that still gave no reliable title gain.
+- With injury history also at zero, more box-score features are not the way
+  past ADP. What is left is information the price lacks: news after the price
+  was set, and how the actual leaguemates draft.
+
+## Thirteen-season draft replay, 29 December 2026
+
+[Frozen design](DRAFT.md#longer-season-replay-design-29-december-2026) ·
+[2013–2021](reports/long_replay/fresh_2013_2021.csv) ·
+[All seasons](reports/long_replay/all_2013_2025.csv) ·
+[Market check](reports/long_replay/market_check.csv) ·
+[Looser opponents](reports/long_replay/loose_opponents.csv) ·
+[Injury features](reports/long_replay/injury_forecasts.csv) ·
+[Ceiling](reports/long_replay/injury_ceiling.csv)
+
+**Keep ADP. Do not build an injury model. Work on points per game.** Nothing
+passed the frozen test on nine seasons no draft study had scored. Gains are
+percentage points of title odds against ADP, averaged over both formats, with
+t intervals over seasons. An average team wins 8.3%.
+
+| Strategy | 2013–2021 | Interval | Up | 2013–2025 | Interval | Up |
+|---|---:|---:|---:|---:|---:|---:|
+| Nearby player, average forecast | +1.9 | 0.0 to +3.7 | 7 of 9 | +2.1 | +0.6 to +3.7 | 10 of 13 |
+| Nearby player, own forecast | +2.0 | +0.1 to +3.8 | 6 | +1.7 | 0.0 to +3.5 | 9 |
+| Two-pick | +1.8 | −1.8 to +5.5 | 6 | +2.0 | −1.8 to +5.8 | 8 |
+| Guarded | +1.2 | 0.0 to +2.3 | 6 | +1.2 | −0.1 to +2.4 | 9 |
+| **Title search (primary)** | +0.8 | −0.3 to +1.9 | 6 | +0.4 | −0.3 to +1.2 | 7 |
+| Starter VBD | −3.0 | −5.9 to −0.2 | 3 | −3.4 | −5.4 to −1.4 | 3 |
+| Projected points | −6.0 | −8.7 to −3.3 | 0 | −6.4 | −8.3 to −4.5 | 0 |
+
+- **The best lead is a small one.** Taking a better-forecast player at ADP's
+  position, within a round of ADP, gained about two points. It gained in only
+  6 of 9 Yahoo seasons where 7 were needed, it is one of 11 tries, and on
+  Sleeper prices in 2022–25 it lost 0.8. It is a trial candidate, not a rule.
+- **The market check was mixed.** Title search agreed with Sleeper (−0.3
+  against +0.5). Two-pick, immediate, average-forecast and VBD differed by
+  more than the three-point band, and most alternatives look better here.
+  Training on ten more years is not the reason. This board may simply be easier to beat.
+- **Real leaguemates are looser, and that favors ADP.** Three real Yahoo
+  drafts strayed about 10 spots from ADP, the simulated opponents about 3.
+  With opponents that loose, ADP itself wins 14.7%, and the best alternative
+  adds 1.0 (−3.3 to +5.3). The nearby-player gain falls to 0.4. This treats
+  their departures as noise. In the three drafts, players taken earlier than
+  ADP did not reliably outscore it (partial correlation 0.08, about 1.5
+  standard errors, the owner's own picks included), so some information there is possible.
+- **Injury history explains nothing.** Adding it removed −1.8% of the
+  remaining error in season points (−4.5% to +0.8%), better in 4 of 13
+  seasons. Boosted trees agree. A Week 1 reserve list explains 0.1%.
+- **What perfect knowledge is worth.** Weeks played alone takes two-pick
+  title odds to 19%. Points per game alone takes them to 66%, from ADP's 8%.
+- **A trap in old rosters.** The 2013–2015 files give each player's final
+  status for the whole season. Read as is, they made reserve lists look
+  predictive and benched healthy players. Both uses are fixed here.
+
+Limits: averages and spreads come from mock drafts, rooms are sampled as if
+players were independent, and projection settings were fitted on 2021–25.
+The price site's robots.txt disallows `/api/`. One saved file per year was
+fetched before that was noticed. Do not fetch more without the owner's say.
+
 ## Full-PPR market and the exact draft, 29 December 2026
 
 [Frozen design](DRAFT.md#full-ppr-market-and-exact-draft-design-29-december-2026) ·
