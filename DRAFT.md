@@ -1269,3 +1269,17 @@ forecast would be worth. It needs the future and is not a policy.
 group had read final statuses in 2013–2015 (see above) and looked useful.
 It now needs a clean file and a missed first game, and is scored on
 2018–2025 only. The three history groups are unchanged.
+
+## Looser opponents, 29 December 2026
+
+Frozen after the longer replay was scored and before this run. Three real
+Yahoo drafts from the owner's league, 2023–2025 and 12 teams each, put the
+top 120 players 10.1 spots from ADP on average, rank correlation 0.95. The
+longer replay's opponents miss by about 3. So scale each room's distance
+from the average price by four, which gives 10.3. Only draft behavior set
+this number, not results.
+
+Rerun ADP, title search, two-pick and the three nearby-player rules on
+2013–2025, first seed. These seasons are already scored, so this is a
+robustness check: does any gain survive or change sign when more value
+falls? It cannot pass a strategy on its own.

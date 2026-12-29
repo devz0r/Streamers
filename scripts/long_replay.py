@@ -134,6 +134,14 @@ def inputs(original, positions):
     return load
 
 
+def loosen(pool, spread):
+    """Scale how far each room strays from a player's average price, leaving the average alone."""
+    return {
+        k: (pos, row.mean() + spread * (row - row.mean()), value)
+        for k, (pos, row, value) in pool.items()
+    }
+
+
 def simulate(job):
     positions = {k: v[0] for k, v in job["pool"].items() if v[0] in fd.SKILL}
     with patch.object(fd, "inputs", inputs(fd.inputs, positions)):
@@ -224,10 +232,12 @@ def main():
     parser.add_argument("--policies", nargs="+", default=list(POLICIES))
     parser.add_argument("--reps", type=int, nargs="+", default=[0, 1, 2])
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--spread", type=float, default=1.0, help="Opponents' distance from ADP")
     a = parser.parse_args()
     if min(a.years) < SCORED or a.policies[0] != "adp":
         parser.error("Scored seasons start in 2013 and adp comes first")
     jobs, _, _ = build(a.ffc, a.root, a.weekly, a.years, a.reps, tuple(a.policies))
+    jobs = [{**j, "pool": loosen(j["pool"], a.spread)} for j in jobs]
     with ProcessPoolExecutor(max_workers=a.workers) as executor:
         batches = list(executor.map(simulate, jobs))
     pd.DataFrame([r for b in batches for r in b]).to_csv(

@@ -8,10 +8,12 @@ import argparse
 import json
 import pickle
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import championship_inputs as ci
 import grade_kicker_zero as kick
+import numpy as np
 import pandas as pd
 
 from streamer.backtest import walk_forward
@@ -42,6 +44,14 @@ def dated(roster, root, year):
     )
 
 
+def finite(players):
+    """A few backups without recent chances project to nothing. Count them as zero points."""
+    return [
+        p if np.isfinite(p.projection) else replace(p, projection=0.0, model_projection=0.0)
+        for p in players
+    ]
+
+
 def week_rows(job):
     profile, year = job
     cfg = get_config(profile)
@@ -49,7 +59,9 @@ def week_rows(job):
     roster = dated(rb.rosters(cfg, year), cfg.raw_dir, year)
     injuries = rb.injuries(cfg, year)
     return {
-        (year, w): rb.project(history, cfg, year, w, rb.statuses(roster, injuries, w), lines=True)
+        (year, w): finite(
+            rb.project(history, cfg, year, w, rb.statuses(roster, injuries, w), lines=True)
+        )
         for w in range(1, 18)
     }
 
