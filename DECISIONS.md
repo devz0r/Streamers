@@ -3,6 +3,32 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Drafting around quarterback habits, 29 December 2026
+
+[Frozen design](DRAFT.md#quarterback-habit-replay-design-29-december-2026) ·
+[Table](reports/long_replay/qb_habits.csv)
+
+**Question.** Yahoo teams repeat the round of their first quarterback. Does
+knowing it add title odds to an ADP draft? **No.** Yahoo format, 2013–2025,
+2,184 simulated drafts per rule, 13 opponents timed from the real teams' histories.
+
+| Whole-draft rule, against ADP (title odds 12.3%) | Title odds | 95% interval | Seasons up | Lineup at price, points a week |
+|---|---:|---:|---:|---:|
+| Knows only the league's usual timing | −0.2 | −1.1 to +0.7 | 7 of 13 | +0.4 |
+| Knows each team's habit | −0.2 | −0.9 to +0.4 | 7 of 13 | +0.3 |
+| Knows every actual round in advance | −0.1 | −0.8 to +0.5 | 7 of 13 | +0.6 |
+
+- **Knowing the teams adds nothing over the league average:** 0.0 points of title
+  odds (−0.4 to +0.4). Even perfect knowledge adds 0.1 (−0.3 to +0.5).
+- The frozen primary test, a simpler rule looking one turn ahead, also failed:
+  −0.1 (−1.0 to +0.7), 5 of 13 seasons. Its perfect-knowledge version did
+  worst, a flaw in the rule, so the whole-draft rule was added afterwards.
+- Reading: the quarterback is one of 15 picks and the next one is usually close
+  behind, so timing him better is worth about half a point a week at most.
+- Limits: opponents' other picks follow loosened ADP, and one quarterback starts.
+- **Decision:** draft by ADP and do not plan around quarterback habits. This
+  closes leaguemate modelling unless a new, larger habit appears.
+
 ## Quarterback habit tested on the 2026 drafts, 29 December 2026
 
 **The Yahoo predictions held. The ESPN predictions did not help.** First

@@ -59,3 +59,15 @@ def test_quarterback_goes_now_only_when_opponents_are_about_to_take_them(due, ex
     }
     options = {p: order[p][0] for p in order}
     assert rule((), "RB0", options, order) == expected
+
+
+@pytest.mark.parametrize("due,expected", [(1.0, "QB0"), (9.0, "RB0")])
+def test_the_whole_draft_plan_uses_when_opponents_take_quarterbacks(due, expected):
+    board = pool()
+    price = {k: (max(5, 24 - int(k[2:]) / 3), 1.0) for k in board if ":" not in k}
+    price |= {f"QB{i}": (40.0 if i == 0 else 14.0, 1.0) for i in range(40)}
+    plan = qh.Plan(
+        qh.Room(board, price, 14, 15, 2), {t: (due, 1e-6) for t in range(1, 14)}, 1, 0, 0.35
+    )
+    order = {p: [k for k in board if k.startswith(p)] for p in ("QB", "RB", "WR", "TE")}
+    assert plan((), "RB0", {p: order[p][0] for p in order}, order) == expected
