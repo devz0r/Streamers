@@ -168,3 +168,25 @@ def test_alternative_drops_cannot_jointly_exceed_limit(engine):
     # would need the same drop.
     finder.limits = {"RB": 3}
     assert not finder._pair_requests(Plan([(a, w1), (b, w2), (_fa("C", "WR", 19), r1)], 1))
+
+
+def test_a_third_move_that_adds_nothing_is_left_out(engine):
+    from streamer.roster.waiver_plans import Plan
+
+    finder = PlanFinder(engine)
+    by = {p.player_id: p for p in engine.candidates}
+    drops = sorted((p for p in engine.me.roster if p.position in ("RB", "WR")), key=finder._cheap)[:3]
+    stars, rider = [by["rb-star"], by["wr-star"]], by["rep3"]
+    plan = finder._earned(Plan(moves=list(zip([*stars, rider], drops)), proxy=1.0))
+    assert {p.player_id for p in plan.adds} == {"rb-star", "wr-star"} and len(plan.drops) == 2
+    two = Plan(moves=list(zip(stars, drops)), proxy=1.0)
+    assert finder._earned(two) is two                     # a pair is judged against the best single move
+
+
+def test_the_last_week_is_screened_on_its_own_projection(engine):
+    finder = PlanFinder(engine)
+    p = next(p for p in engine.candidates if p.player_id == "rep1")
+    p.projection, p.ros_value = 3.0, 20.0
+    assert not finder.last_week and finder._points(p) == 20.0
+    finder.last_week = True
+    assert finder._points(p) == 3.0

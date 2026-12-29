@@ -12,7 +12,9 @@ drop-set per group of adds. The best plans are then priced in P(title) on
 the title engine's simulated seasons, against standing pat and against the
 best single move, with paired noise. A plan that beats the best single
 move by more than twice that noise is recommended; one that beats it by
-less is shown as a close call (the single move gets most of the gain).
+less is shown as a close call (the single move gets most of the gain). A
+third move has to add title odds of its own, or it is left out
+(:meth:`PlanFinder._earned`).
 
 Claims go in the order of their single-move value. On a rolling waiver list
 the first claim that succeeds spends your priority; the rest are processed
@@ -139,6 +141,9 @@ class PlanFinder:
         self.singles = singles or []
         self._won_cache: dict[tuple, np.ndarray] = {}
         self._worth: dict[str, float] | None = None
+        # With one week left a season value means nothing: only this week's points count.
+        weeks = engine.model.weeks
+        self.last_week = bool(weeks) and int(weeks[-1]) <= int(self.snapshot.week)
 
     def _legal(self, new: list[PlayerRow], roster: list[PlayerRow]) -> bool:
         """The roster after the plan keeps every position's minimum and stays
@@ -146,7 +151,13 @@ class PlanFinder:
         return _keeps_minimums(new, roster) and not breaks_limit(roster, new, self.limits)
 
     def value(self, roster: list[PlayerRow]) -> float:
+        if self.last_week:
+            return roster_value(roster, self.slots, self._points, {})
         return roster_value(roster, self.slots, _ros, self.replacement, with_upside=True)
+
+    def _points(self, p: PlayerRow) -> float:
+        """What a player is screened on: his season value, or in the last week that week's projection."""
+        return float(p.projection or 0.0) if self.last_week else _ros(p)
 
     def _won(self, roster: list[PlayerRow]) -> np.ndarray:
         key = tuple(sorted(p.player_id for p in roster))
@@ -196,7 +207,7 @@ class PlanFinder:
 
     def _pair(self, adds: list[PlayerRow], drops: list[PlayerRow]) -> list[tuple[PlayerRow, PlayerRow]]:
         """Initial pairing. Check partial successes after pricing and ordering."""
-        adds = sorted(adds, key=lambda p: -_ros(p))
+        adds = sorted(adds, key=lambda p: -self._points(p))
         drops = sorted(drops, key=self._cheap)
         return list(zip(adds, drops))
 
@@ -205,7 +216,30 @@ class PlanFinder:
         season value plus how far it could move."""
         if self._worth is None:
             self._worth = self.engine.worth_mean()
-        return self._worth.get(p.player_id, 0.0), _ros(p) + float(p.ros_sd or 0.0)
+        upside = 0.0 if self.last_week else float(p.ros_sd or 0.0)
+        return self._worth.get(p.player_id, 0.0), self._points(p) + upside
+
+    def _earned(self, plan: Plan) -> Plan:
+        """The plan without any move past the second that adds nothing: a
+        pickup worth 0.0 can ride along on two good ones, and costs a player.
+        The least useful goes first, with whichever drop is best kept."""
+        roster = self.me.roster
+        while len(plan.moves) > min(SIZES):
+            won = self._won([p for p in roster if p not in plan.drops] + plan.adds)
+            without = []
+            for x, y in product(plan.adds, plan.drops):
+                adds, drops = [a for a in plan.adds if a is not x], [d for d in plan.drops if d is not y]
+                new = [p for p in roster if p not in drops] + adds
+                if self._legal(new, roster):
+                    without.append((self._won(new), adds, drops))
+            if not without:
+                break
+            fewer, adds, drops = max(without, key=lambda t: float(t[0].mean()))
+            diff = won - fewer
+            if float(diff.mean()) >= max(MIN_GAIN, TOSS_UP_SE * float(diff.std()) / np.sqrt(len(diff))):
+                break
+            plan = Plan(moves=self._pair(adds, drops), proxy=plan.proxy)
+        return plan
 
     # -- pricing -----------------------------------------------------------
     def find(self, n: int = 3, only: list[Plan] | None = None,
@@ -215,7 +249,8 @@ class PlanFinder:
         best of many plans on one set of seasons is the luckiest, as for
         single moves -- a third quarterback rode into a plan on noise)."""
         self.confirmed = only is not None
-        screened = only if only is not None else self.screen()[:PRICE_PLANS]
+        # Checked on the first run only: dropping a move on the second would pick its noise.
+        screened = only if only is not None else [self._earned(p) for p in self.screen()[:PRICE_PLANS]]
         if not screened:
             return []
         roster = self.me.roster
