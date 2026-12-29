@@ -144,7 +144,7 @@ def forecasts(panel, years):
     return pd.concat(out, ignore_index=True)
 
 
-def explained(d):
+def explained(d, late=("opening", "all")):
     """Share of the base model's remaining squared error that each model removes, by season."""
     d = d[d.price < DRAFTED].copy()
     d["errors_weeks"] = (d.weeks.clip(upper=17) / 17 - d.prob) ** 2
@@ -156,7 +156,7 @@ def explained(d):
         gain = (1 - sums.div(sums.base, axis=0)).groupby("year").mean()
         for name in gain.columns.drop("base"):
             # The Week 1 list needs two clean seasons to learn from.
-            v = gain[name][gain.index >= CLEAN + 2] if name in ("opening", "all") else gain[name]
+            v = gain[name][gain.index >= CLEAN + 2] if name in late else gain[name]
             half = student.ppf(0.975, len(v) - 1) * v.std(ddof=1) / np.sqrt(len(v))
             rows.append(
                 dict(

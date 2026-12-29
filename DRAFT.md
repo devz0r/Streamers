@@ -1306,3 +1306,21 @@ $py scripts/draft_scoring_market.py grade "$out/all.csv" --output "$out/summary.
 ```
 
 [Results](DECISIONS.md#thirteen-season-draft-replay-29-december-2026).
+
+## Points-per-game forecast design, 29 December 2026
+
+Frozen before scoring. Points per game is where perfect knowledge is worth
+most, so add what is known before the draft to the position ridge that
+forecasts it. Groups: last season's luck (points and touchdowns against
+expected), trend (Weeks 10–17 against the season, and against the year
+before), role (changed team, share of the team's chances, chances vacated by
+departed players), teammates (prices of same-position teammates and of the
+quarterback), youth (rookie by price, second and third year). Teams come from
+Week 1 rosters, which match the games played in every season.
+
+Same players, seasons, walk-forward training and error measure as the injury
+study. Weeks played stays the base forecast. **Primary: all five groups
+together, on points per game. They help if the 13-season interval is above
+zero and matter if they remove at least 5%.** Then, and only then, replay
+drafts with them. Groups alone, training on listed players only, and boosted
+trees are secondary. Eight are compared, so one pass by luck is plausible.
