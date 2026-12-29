@@ -3,6 +3,29 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Leaguemate habits on ESPN, 29 December 2026
+
+**The quarterback habit shows up in the ESPN league too, but it is weaker and
+predicts little there.** Seven of the owner's ESPN drafts (2019–2025, 10 teams,
+the owner's own picks removed), tested with the Yahoo method unchanged. Picks
+and names stay outside Git.
+
+| Habit | Yahoo error cut | ESPN error cut, 40 cases | ESPN permutation p |
+|---|---:|---:|---:|
+| Round of first quarterback | 47% | 16% | 0.006 |
+| Round of first tight end | −12% | −21% | 0.30 |
+| Running backs in five rounds | −3% | −8% | 0.26 |
+| Receivers in five rounds | −10% | −23% | 0.61 |
+| Average reach against ADP | +2% | −25% | 0.44 |
+
+- Resampling teams gives a 90% range of −13% to 39% for the ESPN error cut and
+  17% to 63% for Yahoo. ESPN's falls to 3% without one former team.
+- The other four habits predict nothing in either league.
+- The top 100 players went 11–13 spots from ADP in 2019–2021 and 7–11 since.
+- **Decision:** a simulated opponent may use its own quarterback history, shrunk
+  harder for ESPN than for Yahoo. Its other habits should be the league average.
+  Predictions for the 2026 ESPN draft were written down before seeing it.
+
 ## Leaguemate habits, 29 December 2026
 
 **One habit carries over: when a team takes its first quarterback.** Eight of
