@@ -1268,6 +1268,15 @@ with a t interval on title odds.
 
 A pass earns a trial in the draft room, not adoption.
 
+**Follow-up, written after reading the first result.** The rules above gained
+nothing, but `oracle` did worst, which better knowledge should not do. The rule
+looks one turn ahead and assumes players go in price order, so it jumps early. `--plan`
+replaces it with one that plays out the rest of the draft against 20 sampled
+rooms and picks the turn giving the best whole lineup. Same seasons, seats,
+repeats and pass mark. It has been checked on lineup strength at price in one
+repeat of 2019 and 2023, not on title odds. Because it came second, a pass
+would be a lead, not a confirmation.
+
 ## Injury forecast design, 29 December 2026
 
 Frozen before scoring. The forecast yardstick says ADP falls once forecasts
