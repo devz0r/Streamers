@@ -267,6 +267,9 @@ def probe(cfg: Config, season: int, week: int) -> list[str]:
              (f"/{season}/injuries", {"week": week}),
              ("/news", {"limit": 5, "category": "injury"}),
              ("/players", {"limit": 5}),
+             # What data/draft_prices.py asks for each summer day.
+             (f"/{season}/consensus-rankings", {"position": "ALL", "type": "DRAFT", "scoring": "PPR"}),
+             (f"/{season}/consensus-rankings", {"position": "ALL", "type": "ADP", "scoring": "PPR"}),
              (f"/{season - 1}/consensus-rankings", {"position": "DST", "type": "WEEKLY", "week": 10}),
              (f"/{season - 2}/consensus-rankings", {"position": "K", "type": "WEEKLY", "week": 10})]
     for path, params in calls:

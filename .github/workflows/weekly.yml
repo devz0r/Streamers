@@ -346,6 +346,16 @@ jobs:
             gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "A sync worked again, so the Yahoo sign-in is valid."
           done
 
+      # One dated copy a day of FantasyPros' draft rankings and average draft
+      # position, July 1 to kickoff (it does nothing otherwise). Kept with their
+      # other data in the data/raw cache, never committed. The first run of the
+      # day saves; a failure is marked here, retried by the next run and never
+      # holds up the page.
+      - name: Save today's draft prices
+        if: contains(fromJSON('["publish", "both", "refresh"]'), steps.mode.outputs.mode)
+        continue-on-error: true
+        run: python -m streamer.data.draft_prices
+
       - name: Rank and publish the upcoming week
         if: contains(fromJSON('["publish", "both", "refresh"]'), steps.mode.outputs.mode)
         env:

@@ -3,6 +3,30 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Daily draft prices, 29 December 2026
+
+**Question.** Past draft prices cannot be fetched later. Which can the app save
+each day from July, for the 2027 draft and the late-round expert test?
+
+| Source | Automated collection | Used |
+|---|---|---|
+| [FantasyPros API](https://api.fantasypros.com/public/v2/terms-of-use), the app's own key | Licensed for personal use, 100 calls a day | Yes |
+| ESPN's draft prices | [Barred](https://disneytermsofuse.com/english/): robot, spider, script or other automated means | No |
+| Yahoo's draft prices | [Barred](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html) without prior permission | No |
+
+- **Decision:** save FantasyPros' full-PPR draft rankings and average draft
+  position once a day, July 1 to the first kickoff. `data/draft_prices.py` runs
+  inside the existing refreshes, so no schedule changes. Two calls on a normal
+  day, at most 30 when requests fail.
+- The copies stay in the runner's cache with the rest of their data, outside
+  Git and off the page. The cache is not a backup, and losing it loses the days.
+- Not yet confirmed against the live API: that it accepts `ADP` and all positions
+  in one call. The `fantasypros-probe` job now asks both and prints field names only.
+- For ESPN's and Yahoo's own prices, the owner can save the pages by hand on
+  draft day.
+- The league sync already reads the owner's ESPN and Yahoo leagues by script,
+  under the same terms. That is unchanged here and is the owner's call.
+
 ## August price moves, 29 December 2026
 
 [Frozen design](DRAFT.md#august-price-move-design-29-december-2026) ·

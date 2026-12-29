@@ -41,8 +41,10 @@ their quarterback timing (Yahoo), and
 [drafting around it adds nothing](DECISIONS.md#drafting-around-quarterback-habits-29-december-2026).
 Keep their recaps outside Git.
 [August risers and fallers](DECISIONS.md#august-price-moves-29-december-2026) carry nothing the final price misses.
-Next: test on 2027 whether late-round players whom experts rank above ADP beat it. Save ESPN and Yahoo ADP
-daily from July.
+Next: test on 2027 whether late-round players whom experts rank above ADP beat it. From July 1 the
+refreshes save [FantasyPros' rankings and ADP daily](DECISIONS.md#daily-draft-prices-29-december-2026).
+Run `fantasypros-probe` before then to confirm the `DRAFT` and `ADP` lists, and
+check in the first week of July that "Save today's draft prices" counts up.
 
 Rosters before 2016 list each player's final status all year. Use
 `early_seasons.dated`. Also open: `projections` gives a blank projection to a
