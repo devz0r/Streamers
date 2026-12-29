@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from ..league.model import LeagueSnapshot, PlayerRow
 from . import lineup as lu
+from .dropped import note
 from .unit_drift import stream_edge
 
 SKILL = ("QB", "RB", "WR", "TE")
@@ -76,6 +77,7 @@ def _skill(report, p: PlayerRow, drops: list[PlayerRow | None]) -> dict:
     drop, got = best
     how = f"drop {drop.name}".rstrip(".") if drop is not None else "you have an open roster spot"
     win = _win(got.base, got.lineup.win_probability)
+    said = f" {n}." if (n := note(got)) else ""
     if got.starts:
         swaps = lu.diff_lineups(opt.best_win.starters, got.lineup.starters)
         slot, over = next(((s, b) for s, b, q in swaps if q.player_id == p.player_id), ("", None))
@@ -83,10 +85,10 @@ def _skill(report, p: PlayerRow, drops: list[PlayerRow | None]) -> dict:
         clear = got.holds and got.gain >= max(lu.MIN_WIN_EDGE, 2.0 * got.noise)
         word = "Yes" if clear else "Toss-up"
         return {"v": "yes" if clear else "close", "t": f"{word}: he would start {spot}; {how}. {win}"
-                + ("." if clear else ", too close to call.")}
+                + ("." if clear else ", too close to call.") + said}
     if got.cover is not None:
         return {"v": "cover", "t": f"Not at first: he would sit on your bench and start if {got.cover.name} "
-                                   f"is ruled out; {how}. {win}."}
+                                   f"is ruled out; {how}. {win}.{said}"}
     o = report.screen.get(p.player_id)
     anyway = ""
     if o is not None and o.changes:
@@ -105,7 +107,7 @@ def _unit(report, p: PlayerRow) -> dict | None:
         return None
     empty = mine.player.player_id.startswith("__empty_")
     over = "in your empty slot" if empty else f"over {mine.player.name}"
-    win = _win(mine.win_probability, his.win_probability)
+    win = _win(mine.win_probability, his.win_probability) + (f". {his.rival_note}" if his.rival_note else "")
     if any(stream_edge(his, mine)):
         return {"v": "yes", "t": f"Yes: worth starting {over} this week. {win}."}
     if his.win_probability >= mine.win_probability - max(0.005, 2 * his.noise):

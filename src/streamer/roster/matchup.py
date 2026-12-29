@@ -333,8 +333,18 @@ def price_pickups(report: MatchupReport, engine) -> None:
     stakes = getattr(report, "stakes", None)
     game = next((g for g in (stakes.games if stakes else []) if int(g.week) == int(report.snapshot.week)), None)
     sim = report.optimisation.sim
+    gone = []
     for o in report.pickups:
+        # The drop he was screened with, now that its cost with your opponent
+        # is known (dropped.attach); a better one is looked for below.
+        again = sim.move(o.player, o.drop) if sim is not None else None
+        if again is not None:
+            if again.holds:
+                o.settle(again, report.optimisation.best_win.starters, o.drop)
+            o.holds = again.holds
         if o.player.player_id not in engine.model.pid:
+            if not o.holds:
+                gone.append(o)
             continue
         drops = _spare(o, _droppable(me.roster, o.player, worth, drop_limits(report.snapshot)))[: engine.n_drops]
         best = None
@@ -346,6 +356,8 @@ def price_pickups(report: MatchupReport, engine) -> None:
             if best is None or won.mean() > best[1].mean():
                 best = (d, won, week)
         if best is None:
+            if not o.holds:
+                gone.append(o)
             continue
         if best[2] is not None:
             o.settle(best[2], report.optimisation.best_win.starters, best[0])
@@ -355,6 +367,9 @@ def price_pickups(report: MatchupReport, engine) -> None:
         if game is not None:
             o.week_title = o.gain * max(game.title_win - game.title_loss, 0.0)
         o.claim_cost = 0.0 if o.player.on_waivers is False else float(engine.priority_cost(o.player.player_id))
+    if gone:                                 # no drop leaves him a gain: a near miss, not a pickup
+        report.pickups = [o for o in report.pickups if all(o is not g for g in gone)]
+        report.pickup_near = (gone + list(report.pickup_near or []))[:PICKUPS_NEAR]
     report.pickups.sort(key=lambda o: -o.gain)
 
 

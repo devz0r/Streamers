@@ -1220,7 +1220,7 @@ switch.
 | Projections: nflverse history, volume × efficiency, Vegas scaling, next man up, team share, snaps, weather, future-week schedule factors, comps; D/ST & K from the streaming model | `roster/projections.py`, `roster/schedule.py`, `rankings.py`, `models/` |
 | Blends: props, FantasyPros consensus, Sleeper, platform catch-up; the consensus season blend | `roster/vegas.py` (`blend_market`), `roster/consensus.py`, `roster/sleeper_proj.py` |
 | Season simulation: per-player weekly scores with absences and signings; season and playoffs on the real schedule and bracket | `roster/futures.py`, `roster/season.py` (`SeasonModel` → `SeasonOdds`) |
-| Decisions: moves in title odds (claim/lean/wait, unit tables), waivers, trades, P(win) lineup | `roster/title_moves.py` (`TitleEngine`), `roster/waivers.py`, `roster/trades.py`, `roster/lineup.py`, `roster/add_drop.py`, `roster/waiver_plans.py` |
+| Decisions: moves in title odds (claim/lean/wait, unit tables), waivers, trades, P(win) lineup | `roster/title_moves.py` (`TitleEngine`), `roster/waivers.py`, `roster/trades.py`, `roster/lineup.py`, `roster/add_drop.py`, `roster/dropped.py` (a drop in your opponent's lineup), `roster/waiver_plans.py` |
 | Betting boards | `data/betting.py`, `data/game_lines.py`, `data/props*.py` |
 | Render | `roster/page.py`, `publish.py` → `docs/` (deployed by Actions) |
 

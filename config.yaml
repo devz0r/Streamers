@@ -42,6 +42,9 @@ profiles:
       platform: espn
     league:
       teams: 10
+      # Days a dropped player waits before a rival can have him, as the timed
+      # drops since 17 December show (roster/dropped.py).
+      waiver_days: 1
       # Each division's winner is seeded first and takes a first-round bye
       # (1 and 2 by record, then points); the other playoff spots go by
       # record, divisions aside. The season simulation seeds that way.
@@ -149,6 +152,10 @@ profiles:
       platform: yahoo
     league:
       teams: 14
+      # Days a dropped player waits before a rival can have him, the day of
+      # the drop not counted: the timed drops since 22 December. The settings
+      # page's "Waiver Time" wins where it is read (roster/dropped.py).
+      waiver_days: 2
       startable_rank: 14
 
     # Offensive scoring: this league's own sheet. Every fantasy point the
