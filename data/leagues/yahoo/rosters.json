@@ -20,7 +20,7 @@
    "42813": "Josh Cameron"
   },
   "10": {
-   "100033": "Baltimore",
+   "100033": "Ravens",
    "28592": "Darren Waller",
    "31019": "Dallas Goedert",
    "31896": "DK Metcalf",
@@ -127,8 +127,8 @@
    "42368": "Xavier Restrepo"
   },
   "3": {
-   "100014": "Los Angeles",
-   "100025": "San Francisco",
+   "100014": "Rams",
+   "100025": "49ers",
    "28227": "Cairo Santos",
    "29269": "Hunter Henry",
    "30994": "DJ Moore",
@@ -145,7 +145,7 @@
    "42652": "Omar Cooper Jr."
   },
   "4": {
-   "100003": "Chicago",
+   "100003": "Bears",
    "25812": "Kirk Cousins",
    "26534": "Justin Tucker",
    "30227": "Samaje Perine",
@@ -163,7 +163,7 @@
    "42979": "Harrison Wallace III"
   },
   "5": {
-   "100034": "Houston",
+   "100034": "Texans",
    "26686": "Travis Kelce",
    "30121": "Christian McCaffrey",
    "32231": "Jakobi Meyers",
@@ -182,8 +182,8 @@
    "42796": "Emmett Johnson"
   },
   "6": {
-   "100009": "Packers",
-   "100026": "Seahawks",
+   "100009": "Green Bay",
+   "100026": "Seattle",
    "26699": "Keenan Allen",
    "27535": "Mike Evans",
    "28534": "Stefon Diggs",
@@ -233,7 +233,7 @@
    "42661": "Denzel Boston"
   },
   "9": {
-   "100029": "Carolina",
+   "100029": "Panthers",
    "30197": "Chris Godwin Jr.",
    "31856": "Josh Jacobs",
    "33392": "Kyle Pitts Sr.",
