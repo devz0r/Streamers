@@ -1366,3 +1366,36 @@ trees are secondary. Eight are compared, so one pass by luck is plausible.
 Run `scripts/rate_forecast.py "$ffc" data/raw rate.csv` with the longer
 replay's inputs, plus opportunity and player stats files from 2008. It takes
 about 30 seconds. [Results](DECISIONS.md#points-per-game-forecasts-before-the-draft-29-december-2026).
+
+## August price move design, 29 December 2026
+
+Frozen before any result was joined to a move (player matching was checked
+first). Do players who rose in August beat their final draft price, because
+the price is slow to take in news? If so, riser status could improve on ADP.
+
+**Data.** Dated ADP is not saved for past years. Weekly expert full-PPR rankings
+are, from 2019 (a public copy in `dynastyprocess/data`), so moves are expert
+moves. The price is the replay's average from the last days before kickoff.
+Players: the top 150 by price, about 140 a season, 2019–2025. Each signal is
+a log ratio. The last list falls within two days of the price.
+
+- `month`: rise over the last four weeks. **Primary.**
+- `fortnight`: rise over the last two weeks (three in 2020).
+- `gap`: how much higher the final expert rank is than the price.
+- `all`: the three together.
+
+**Test.** Points through Week 17 (mean of both leagues' scoring) minus the
+points the price implies from earlier seasons, centred within season and
+position. Slopes are learned on the other six seasons.
+
+- **Matters:** removes at least 5% of the remaining error, with the seven-season
+  interval above zero. Then replay drafts with it.
+- **Lead:** a slope interval clear of zero with the same sign in at least six of
+  seven seasons.
+- Early and late rounds, and pricing by expert rank, are secondary.
+- **Untouched check:** 2026 through Week 16, priced by final expert rank, with
+  slopes learned on 2019–2025.
+
+```sh
+python scripts/price_moves.py <dynastyprocess/data/files> "$ffc" data/raw moves.csv
+```
