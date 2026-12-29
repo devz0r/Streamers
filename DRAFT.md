@@ -1283,3 +1283,26 @@ Rerun ADP, title search, two-pick and the three nearby-player rules on
 2013–2025, first seed. These seasons are already scored, so this is a
 robustness check: does any gain survive or change sign when more value
 falls? It cannot pass a strategy on its own.
+
+### Reproduce the longer replay
+
+`ffc` holds one saved Fantasy Football Calculator PPR file per year,
+2010–2025, named `2010.json` and so on. `work` is the 2022–25 weekly folder
+from [the full draft](#reproduce-the-full-draft). data/raw needs nflverse
+play-by-play from 2008, and rosters, injuries, player stats and
+opportunity files from 2009. About 45 minutes on four cores.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 STREAMER_CREDIT_FREE=1
+py=.venv/bin/python; out=$(mktemp -d)
+$py scripts/early_seasons.py "$work" "$out/w16"
+$py scripts/early_seasons.py "$out/w16" "$out/w13" --first 2013 --last 2015
+$py scripts/long_replay.py "$ffc" data/raw "$out/w13" "$out/all.csv"
+$py scripts/long_replay.py "$ffc" data/raw "$out/w13" "$out/loose.csv" --reps 0 --spread 4 \
+  --policies adp position+confirm pair local_player local_equal guarded
+$py scripts/injury_forecast.py forecast "$ffc" data/raw "$out/injury.csv"
+$py scripts/injury_forecast.py ceiling "$ffc" data/raw "$out/w13" "$out/ceiling.csv"
+$py scripts/draft_scoring_market.py grade "$out/all.csv" --output "$out/summary.csv"
+```
+
+[Results](DECISIONS.md#thirteen-season-draft-replay-29-december-2026).

@@ -3,6 +3,60 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Thirteen-season draft replay, 29 December 2026
+
+[Frozen design](DRAFT.md#longer-season-replay-design-29-december-2026) ·
+[2013–2021](reports/long_replay/fresh_2013_2021.csv) ·
+[All seasons](reports/long_replay/all_2013_2025.csv) ·
+[Market check](reports/long_replay/market_check.csv) ·
+[Looser opponents](reports/long_replay/loose_opponents.csv) ·
+[Injury features](reports/long_replay/injury_forecasts.csv) ·
+[Ceiling](reports/long_replay/injury_ceiling.csv)
+
+**Keep ADP. Do not build an injury model. Work on points per game.** Nothing
+passed the frozen test on nine seasons no draft study had scored. Gains are
+percentage points of title odds against ADP, averaged over both formats, with
+t intervals over seasons. An average team wins 8.3%.
+
+| Strategy | 2013–2021 | Interval | Up | 2013–2025 | Interval | Up |
+|---|---:|---:|---:|---:|---:|---:|
+| Nearby player, average forecast | +1.9 | 0.0 to +3.7 | 7 of 9 | +2.1 | +0.6 to +3.7 | 10 of 13 |
+| Nearby player, own forecast | +2.0 | +0.1 to +3.8 | 6 | +1.7 | 0.0 to +3.5 | 9 |
+| Two-pick | +1.8 | −1.8 to +5.5 | 6 | +2.0 | −1.8 to +5.8 | 8 |
+| Guarded | +1.2 | 0.0 to +2.3 | 6 | +1.2 | −0.1 to +2.4 | 9 |
+| **Title search (primary)** | +0.8 | −0.3 to +1.9 | 6 | +0.4 | −0.3 to +1.2 | 7 |
+| Starter VBD | −3.0 | −5.9 to −0.2 | 3 | −3.4 | −5.4 to −1.4 | 3 |
+| Projected points | −6.0 | −8.7 to −3.3 | 0 | −6.4 | −8.3 to −4.5 | 0 |
+
+- **The best lead is a small one.** Taking a better-forecast player at ADP's
+  position, within a round of ADP, gained about two points. It gained in only
+  6 of 9 Yahoo seasons where 7 were needed, it is one of 11 tries, and on
+  Sleeper prices in 2022–25 it lost 0.8. It is a trial candidate, not a rule.
+- **The market check was mixed.** Title search agreed with Sleeper (−0.3
+  against +0.5). Two-pick, immediate, average-forecast and VBD differed by
+  more than the three-point band, and most alternatives look better here.
+  Training on ten more years is not the reason. This board may simply be easier to beat.
+- **Real leaguemates are looser, and that favors ADP.** Three real Yahoo
+  drafts strayed about 10 spots from ADP, the simulated opponents about 3.
+  With opponents that loose, ADP itself wins 14.7%, and the best alternative
+  adds 1.0 (−3.3 to +5.3). The nearby-player gain falls to 0.4. This treats
+  their departures as noise. In the three drafts, players taken earlier than
+  ADP did not reliably outscore it (partial correlation 0.08, about 1.5
+  standard errors), so some information there is possible.
+- **Injury history explains nothing.** Adding it removed −1.8% of the
+  remaining error in season points (−4.5% to +0.8%), better in 4 of 13
+  seasons. Boosted trees agree. A Week 1 reserve list explains 0.1%.
+- **What perfect knowledge is worth.** Weeks played alone takes two-pick
+  title odds to 19%. Points per game alone takes them to 66%, from ADP's 8%.
+- **A trap in old rosters.** The 2013–2015 files give each player's final
+  status for the whole season. Read as is, they made reserve lists look
+  predictive and benched healthy players. Both uses are fixed here.
+
+Limits: averages and spreads come from mock drafts, rooms are sampled as if
+players were independent, and projection settings were fitted on 2021–25.
+The price site's robots.txt disallows `/api/`. One saved file per year was
+fetched before that was noticed. Do not fetch more without the owner's say.
+
 ## Full-PPR market and the exact draft, 29 December 2026
 
 [Frozen design](DRAFT.md#full-ppr-market-and-exact-draft-design-29-december-2026) ·
