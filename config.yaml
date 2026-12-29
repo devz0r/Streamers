@@ -360,7 +360,7 @@ odds:
       # returns every game already priced weeks ahead, and each counts.
       window_hours: 96
       # Also ask for the rest of this week's games as soon as the week turns
-      # over (Tuesday), so waiver claims see Sunday's player lines: 11 of 16
+      # over (Tuesday), so waiver claims see Sunday's player lines: 10 of 16
       # games had them up on Tuesday 29 December 2026, from about six books.
       # About 100 more games a week; stops at 85% of the budget. Only the
       # projections read them (sgo.EARLY; DECISIONS.md, "Player lines before waivers").

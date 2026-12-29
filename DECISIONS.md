@@ -12905,8 +12905,8 @@ games each), filled by Tuesday morning.
 
 **Player lines were, by our own choice.** SportsGameOdds was asked only for
 games within 96 hours, so on a Tuesday only Thursday's game had them. On
-Tuesday 29 December at 3:45 PM ET, 11 of the 16 games had about 20 to 27 players
-priced, nearly all by six books. One had touchdowns for five players and four had nothing.
+Tuesday 29 December at 3:45 PM ET, 10 of the 16 games had 19 to 27 players
+priced, nine of them by six books. One had touchdowns for five players and five had nothing.
 
 **Are early lines any good?** Weeks 9 to 16, players whose lines were first
 read at least 84 hours before kickoff (1,123 player-weeks), the same markets at
