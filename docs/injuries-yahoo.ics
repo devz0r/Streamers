@@ -29,8 +29,8 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:55f98d4d7be77734a4b7f64c-lock@streamers
-SEQUENCE:1798559759
-DTSTAMP:20261229T155559Z
+SEQUENCE:1798641118
+DTSTAMP:20261230T143158Z
 DTSTART:20270103T180000Z
 DURATION:PT5M
 TRANSP:TRANSPARENT
@@ -45,8 +45,8 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:55f98d4d7be77734a4b7f64c-check@streamers
-SEQUENCE:1798559759
-DTSTAMP:20261229T155559Z
+SEQUENCE:1798641118
+DTSTAMP:20261230T143158Z
 DTSTART:20270103T163000Z
 DURATION:PT5M
 TRANSP:TRANSPARENT
@@ -77,34 +77,35 @@ END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:7c7c54e4585205cae683b406-lock@streamers
-SEQUENCE:1798559759
-DTSTAMP:20261229T155559Z
+SEQUENCE:1798641118
+DTSTAMP:20261230T143158Z
 DTSTART:20270103T180000Z
 DURATION:PT5M
 TRANSP:TRANSPARENT
-SUMMARY:YAHOO Backup plan deadline · Drake London · backup Juwan Johnson
+SUMMARY:YAHOO Backup plan deadline · Drake London · backup Savion William
+ s
 URL:https://devz0r.github.io/Streamers/#yahoo-lineup
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:-PT30M
-DESCRIPTION:Backup plan deadline · Drake London · backup Juwan Johnson. C
- heck current status in your league.
+DESCRIPTION:Backup plan deadline · Drake London · backup Savion Williams.
+  Check current status in your league.
 END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:7c7c54e4585205cae683b406-check@streamers
-SEQUENCE:1798559759
-DTSTAMP:20261229T155559Z
+SEQUENCE:1798641118
+DTSTAMP:20261230T143158Z
 DTSTART:20270103T163000Z
 DURATION:PT5M
 TRANSP:TRANSPARENT
-SUMMARY:YAHOO Check inactive list · Drake London · backup Juwan Johnson
+SUMMARY:YAHOO Check inactive list · Drake London · backup Savion Williams
 URL:https://devz0r.github.io/Streamers/#yahoo-lineup
 BEGIN:VALARM
 ACTION:DISPLAY
 TRIGGER:PT0S
-DESCRIPTION:Check inactive list · Drake London · backup Juwan Johnson. Ch
- eck current status in your league.
+DESCRIPTION:Check inactive list · Drake London · backup Savion Williams. 
+ Check current status in your league.
 END:VALARM
 END:VEVENT
 END:VCALENDAR
