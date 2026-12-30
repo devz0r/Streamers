@@ -590,7 +590,8 @@ class TitleEngine:
                 self.week_weights = {}
             weeks = self._playoff_weeks(snapshot)
             if self.playoff_units and any(self.week_weights.get(k, 0.0) > 0 for k in weeks):
-                kept = {u.player_id for u in self._rank_units(self.playoff_units, weeks, self.week_weights)}
+                kept = {u.player_id for u in self._rank_units(self.playoff_units, weeks, self.week_weights,
+                                                         int(snapshot.week))}
                 gone = {u.player_id for u in self.playoff_units} - kept
                 self.candidates = [p for p in self.candidates if p.player_id not in gone]
                 self.playoff_units = [u for u in self.playoff_units if u.player_id in kept]
@@ -721,17 +722,23 @@ class TitleEngine:
         return list(range(max(reg + 1, int(snapshot.week)), end + 1))
 
     @staticmethod
-    def _level(p: PlayerRow, week: int) -> float:
+    def _level(p: PlayerRow, week: int, now: int | None = None) -> float:
+        """What a unit is worth in ``week``: the week's own projection when
+        that is this week (``now``), the number the lineup and the streaming
+        table use; season value times the schedule for the weeks after."""
+        if week == now and p.projection is not None:
+            return float(p.projection)
         sched = p.schedule or {}
         return float(p.ros_value or 0.0) * float(sched.get(week, sched.get(str(week), 1.0)))
 
     @staticmethod
-    def _late(p: PlayerRow, weeks: list[int], weights: dict[int, float] | None = None) -> float:
-        """Season value times each playoff week's schedule factor, averaged
+    def _late(p: PlayerRow, weeks: list[int], weights: dict[int, float] | None = None,
+              now: int | None = None) -> float:
+        """What he is worth in each playoff week (:meth:`_level`), averaged
         over the weeks (by what a point in each is worth, when that is known)."""
         w = np.array([max((weights or {}).get(k, 0.0), 0.0) for k in weeks])
         w = w if w.sum() > 0 else np.ones(len(weeks))
-        return float(np.average([TitleEngine._level(p, k) for k in weeks], weights=w))
+        return float(np.average([TitleEngine._level(p, k, now) for k in weeks], weights=w))
 
     @staticmethod
     def _playoff_units(snapshot: LeagueSnapshot) -> list[PlayerRow]:
@@ -739,20 +746,21 @@ class TitleEngine:
         the best few by their level over those weeks, plus the best for each
         single week (one that is only good in week 17 is a week-17 stream).
         ``_rank_units`` trims them once the weeks' values are known."""
-        weeks = TitleEngine._playoff_weeks(snapshot)
+        weeks, now = TitleEngine._playoff_weeks(snapshot), int(snapshot.week)
         if not weeks:
             return []
         out: list[PlayerRow] = []
         for pos, n in UNITS_EACH.items():
             pool = [p for p in snapshot.free_agents if p.position == pos and p.team and p.ros_value is not None
                     and p.schedule]
-            picked = sorted(pool, key=lambda p: -TitleEngine._late(p, weeks))[:n]
-            picked += [max(pool, key=lambda p, k=k: TitleEngine._level(p, k)) for k in weeks if pool]
+            picked = sorted(pool, key=lambda p: -TitleEngine._late(p, weeks, now=now))[:n]
+            picked += [max(pool, key=lambda p, k=k: TitleEngine._level(p, k, now)) for k in weeks if pool]
             out.extend({p.player_id: p for p in picked}.values())
         return out
 
     @staticmethod
-    def _rank_units(units: list[PlayerRow], weeks: list[int], weights: dict[int, float]) -> list[PlayerRow]:
+    def _rank_units(units: list[PlayerRow], weeks: list[int], weights: dict[int, float],
+                    now: int | None = None) -> list[PlayerRow]:
         """The units to price: per position the best few by the weeks' values
         (a point in week 16 or 17 is worth about twice one in week 15, none if
         you have a bye), and the best for each of the two most valuable weeks."""
@@ -760,8 +768,8 @@ class TitleEngine:
         top = sorted(weeks, key=lambda k: -weights.get(k, 0.0))[:2]
         for pos, n in UNITS_EACH.items():
             pool = [p for p in units if p.position == pos]
-            picked = sorted(pool, key=lambda p: -TitleEngine._late(p, weeks, weights))[:n]
-            picked += [max(pool, key=lambda p, k=k: TitleEngine._level(p, k)) for k in top if pool]
+            picked = sorted(pool, key=lambda p: -TitleEngine._late(p, weeks, weights, now))[:n]
+            picked += [max(pool, key=lambda p, k=k: TitleEngine._level(p, k, now)) for k in top if pool]
             out.extend({p.player_id: p for p in picked}.values())
         return out
 
@@ -785,11 +793,7 @@ class TitleEngine:
         now = int(snapshot.week)
 
         def level(p: PlayerRow, k: int) -> float:
-            # This week: the week's own projection (lines, weather, news), the
-            # number the lineup shows; later weeks: season value x schedule.
-            if k == now and p.projection is not None:
-                return float(p.projection)
-            return self._level(p, k)
+            return self._level(p, k, now)
 
         def late(p: PlayerRow) -> float:
             w = np.array([max(self.week_weights.get(k, 0.0), 0.0) for k in weeks])

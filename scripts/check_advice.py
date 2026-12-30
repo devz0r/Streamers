@@ -7,6 +7,8 @@ Offline and read-only: reads every refresh kept in ``results/<profile>/rec_log.p
 
 - ``same page``: one refresh says to drop or bench a player that it also says
   to add or start;
+- ``two answers``: one refresh's waiver moves name a defence or kicker but
+  not the one its streaming table puts first for this week;
 - ``reversal``: a refresh says to drop a player whom an earlier one, for the
   same week's games, said to add.
 
@@ -51,8 +53,8 @@ def contradictions(log: pd.DataFrame) -> list[dict]:
     log = log.assign(at=pd.to_datetime(log["logged_at"], utc=True, format="ISO8601"))
     found: dict[tuple, dict] = {}
 
-    def note(kind: str, earlier, later, player: str) -> None:
-        key = (kind, *(getattr(later, k) for k in KEY), later.drop_id)
+    def note(kind: str, earlier, later, player: str, about: str | None = None) -> None:
+        key = (kind, *(getattr(later, k) for k in KEY), about or later.drop_id)
         hit = found.setdefault(key, {"kind": kind, "week": int(later.week), "team": later.team,
                                      "mine": bool(later.mine), "player": player, "seen": set()})
         hit["seen"].add(later.at)
@@ -68,11 +70,15 @@ def contradictions(log: pd.DataFrame) -> list[dict]:
                 if not _has(r.drop_id):
                     continue
                 if r.drop_id in wanted:
-                    if r.kind == "stream" and wanted[r.drop_id].kind == "lineup":
+                    if r.kind in ("stream", "pickup") and wanted[r.drop_id].kind == "lineup":
                         continue                             # a better one still, on top of the lineup change
                     note("same page", wanted[r.drop_id], r, r.drop_name)
                 elif r.kind in DROPS and r.drop_id in added:
                     note("reversal", added[r.drop_id], r, r.drop_name)
+            for s in (r for r in rows if r.kind == "stream"):
+                moves = [r for r in rows if r.kind == "move" and r.add_pos == s.add_pos]
+                if moves and s.add_id not in {r.add_id for r in moves}:
+                    note("two answers", s, max(moves, key=lambda r: r.gain), s.add_name, s.add_pos)
             added.update({r.add_id: r for r in rows if r.kind in DROPS and _has(r.add_id)})
     return sorted(found.values(), key=lambda h: (not h["mine"], h["kind"] != "same page", -h["last"].value))
 

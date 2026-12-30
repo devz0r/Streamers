@@ -3,6 +3,42 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## Every move in a waiver plan has to earn its place, 29 December 2026
+
+**Question.** Why did Yahoo's plan for the title week include Dalton Kincaid
+(for Jahan Dotson) when he would not start?
+
+| Rebuilt from the saved data, 8,000 seasons, two seeds | Points of title odds |
+|---|---|
+| Kicker and Bills D/ST | +5.3, +4.7 |
+| Kincaid for Dotson, added to those two | 0.00, +0.04 |
+
+The rebuild is simpler than the live build, so its totals run lower. Two causes:
+
+- A plan was only compared with the best single move, so a pickup worth nothing
+  could ride along on two good ones.
+- Plans were screened on season value (Kincaid 9.5 a game) even with one week
+  left, when only that week's projection counts (7.0; Dotson 7.6).
+
+**Decision:** a third move stays only if it adds at least 0.2 points of title
+odds and more than twice its noise. In the last week, plans are screened on that
+week's projection. The simulation is unchanged: it already priced him at nothing.
+
+## Kickers and defences in the title week, 29 December 2026
+
+**Question.** Why did Yahoo's waiver moves say Ben Sauls while the streaming
+table put Charlie Smyth first, for the same empty kicker slot in week 17?
+
+The moves only price a few defences and kickers, picked by season value times
+schedule, even for the week in progress. The streaming table and the lineup use
+the week's own projection (lines, weather, news). Smyth projects 9.2 and Sauls
+8.5, but Smyth's season value left him out, so his title odds were never worked out.
+
+**Decision:** for the week in progress the pick goes by the week's projection, as
+the playoff-week table already did. Later weeks still go by season value and
+schedule. No projection changes and nothing was refitted: only which units get
+priced. `scripts/check_advice.py` now reports this mismatch ("two answers").
+
 ## Daily draft prices, 29 December 2026
 
 **Question.** Past draft prices cannot be fetched later. Which can the app save
