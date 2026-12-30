@@ -103,6 +103,12 @@ class PlayerRow:
     #: lead's work that predicts for him. None when not a next man up.
     backfield_share: float | None = None
     takeover_share: float | None = None
+    #: For a next man up behind a questionable or doubtful starter: that
+    #: starter's player id, and this week's projection (and its spread) if the
+    #: starter is ruled out. ``projection`` is the blend of both cases.
+    behind: str | None = None
+    if_lead_out: float | None = None
+    if_lead_out_sd: float | None = None
     #: His place on his NFL team's depth chart at his position (1 = starter),
     #: from Sleeper; None when it is not known.
     depth_order: int | None = None

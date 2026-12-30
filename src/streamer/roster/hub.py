@@ -143,6 +143,17 @@ def actions(report, cfg=None) -> list[HubAction]:
                              f"P(win this week) {o.base:.0%} to {o.win_probability:.0%}"
                              + ("" if o.title_gain is not None else "; this week only"), "streams"))
 
+    # The last week: a backup who starts if the man ahead of him sits.
+    last = getattr(report, "final_week", None)
+    for b in (last.backups if last is not None and per_win is not None else []):
+        if b.mine or not b.clear or b.player.player_id in on_list:
+            continue
+        out.append(HubAction("Pickup", f"Add {b.player.name}",
+                             f"he starts for you if {b.lead.name} is out"
+                             + (f"; drop {b.drop.name}" if b.drop is not None else ""), b.value * per_win,
+                             f"{1.0 - b.lead.play_probability:.0%} to happen, P(win this week) {b.if_out * 100:+.1f} if it does",
+                             "waivers"))
+
     # -- the season ------------------------------------------------------
     for m in report.title_moves or []:
         gain = m.gain_now - m.priority_cost

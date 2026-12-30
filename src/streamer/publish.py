@@ -1484,11 +1484,12 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
             except Exception as exc:  # noqa: BLE001 - a bonus card
                 log.warning("playoff path for %s skipped: %s", name, exc)
             try:
-                from .roster import dropped
+                from .roster import dropped, final_week
                 from .roster.matchup import check_title_moves, price_pickups
 
                 dropped.attach(report, engine)
                 check_title_moves(report)
+                final_week.keep_starters(report, engine)
                 price_pickups(report, engine)
             except Exception as exc:  # noqa: BLE001 - pickups keep their P(win) without it
                 log.warning("pricing this week's pickups for %s skipped: %s", name, exc)
@@ -1562,6 +1563,12 @@ def _team_panel(snap, bound: Config, rankings, projected, status, primary: bool 
                 except Exception as exc:  # noqa: BLE001 - a bonus section
                     log.warning("trade evaluator for %s skipped: %s", name, exc)
     if primary:
+        try:
+            from .roster import final_week
+
+            report.final_week = final_week.build(report)
+        except Exception as exc:  # noqa: BLE001 - a bonus section never blocks the page
+            log.warning("last-week section for %s skipped: %s", name, exc)
         try:
             from .roster import would_start
 

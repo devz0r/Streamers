@@ -78,6 +78,8 @@ class MatchupReport:
     top_players: dict | None = None
     #: Free agent's id -> would he start this week (:mod:`streamer.roster.would_start`).
     would_start: dict | None = None
+    #: In the league's last week: who helps now, and who can go (:mod:`streamer.roster.final_week`).
+    final_week: object | None = None
     #: Every free agent tried, made to start (id -> option), for the same answers.
     screen: dict[str, PickupOption] = field(default_factory=dict)
 
@@ -159,6 +161,10 @@ def build_report(snapshot: LeagueSnapshot, cfg: Config | None = None, every: boo
     # The free agents worth trying are drawn in the lineup's own simulation, so
     # P(win) with one of them and P(win) as you stand are the same games.
     extras = [*pickup_pool(snapshot), *season_pool(snapshot), *units["DST"], *units["K"]] if opp else None
+    if opp:
+        from .final_week import if_out_copies
+
+        extras += if_out_copies(snapshot)     # none before the last week
     playable = None
     if opp and every:
         from .would_start import pool as can_play
