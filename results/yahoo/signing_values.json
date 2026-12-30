@@ -1,6 +1,6 @@
 {
   "week": 17,
-  "synced_at": "2026-12-29T20:53:09.516406+00:00",
+  "synced_at": "2026-12-30T01:35:50.438442+00:00",
   "values": [
     {
       "name": "Brandon Aiyuk",
@@ -19,9 +19,9 @@
       "team": "ATL",
       "seen": "2026-12-28T23:00:16.886544+00:00",
       "roster": null,
-      "listed_now": "ACT",
+      "listed_now": "DEV",
       "missed": 0,
-      "odds": 0.5550027586943838,
+      "odds": 0.10204096192723335,
       "share": 0.0,
       "playing": 11.79,
       "expected": 0.0
