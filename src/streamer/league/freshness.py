@@ -8,7 +8,10 @@ from zoneinfo import ZoneInfo
 
 from ..teams import CURRENT_TEAMS
 
-MAX_AGE = timedelta(hours=6)
+#: Must outlast the wait for the next scheduled refresh. GitHub skips and delays
+#: scheduled runs: the longest wait in 300 of them was 22.7 hours (DECISIONS.md,
+#: "Advice no longer expires between refreshes"). A failed sync still pauses at once.
+MAX_AGE = timedelta(hours=24)
 EASTERN = ZoneInfo("America/New_York")
 EXPIRED = "Yahoo session has expired. The league connection needs to be renewed."
 INCOMPLETE = "The league returned incomplete data."
@@ -19,7 +22,7 @@ WIRE = "The free-agent list is incomplete."
 ROSTERS = "The league rosters are incomplete or inconsistent."
 WRONG_WEEK = "There is no matching league snapshot for this season and week."
 BAD_TIME = "The roster sync time could not be verified."
-STALE = "The roster sync is at least six hours old."
+STALE = f"The roster sync is at least {MAX_AGE // timedelta(hours=1)} hours old."
 NO_STATUS = "The latest sync attempt could not be verified."
 PROJECTIONS = "Player projections or game locks could not be verified."
 

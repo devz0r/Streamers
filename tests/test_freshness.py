@@ -50,8 +50,11 @@ def test_sync_cutoff_and_attempt_binding(tmp_cfg, profile):
         return f.advice_issue(s, status, cfg, 2026, 5, at)
 
     assert not check()
-    assert not check(NOW.replace(hour=17, minute=59))
-    assert check(NOW.replace(hour=18, minute=0)) == f.STALE
+    synced = f.instant(s.synced_at)
+    # The longest wait between scheduled refreshes on record, 22.7 hours, must not pause advice.
+    assert not check(synced + timedelta(hours=23))
+    assert not check(synced + f.MAX_AGE - timedelta(minutes=1))
+    assert check(synced + f.MAX_AGE) == f.STALE
     status.update(ok=False, at=NOW.isoformat(), error="Yahoo session has expired. private detail")
     assert check() == f.EXPIRED
     status.update(ok=True, synced_at="different")
