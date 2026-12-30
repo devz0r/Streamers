@@ -181,12 +181,16 @@ def _spares(report, wk: _Week) -> list[Spare]:
             faced = lu._win_ind(mine, sim.to_opponent.total(theirs, sim.confirm.points, sim.index, sim.confirm.sits))
             rival = share * float(lu.calibrated(won.mean()) - lu.calibrated(faced.mean()))
         out.append(Spare(p, max(cost, 0.0) + rival, noise, rival))
-    # Costs the simulation cannot tell from nothing are ties.
-    out.sort(key=lambda s: (s.cost if s.cost > 2.0 * s.noise else 0.0, over_wire(snap, s.player)))
-    return out
+    return _cheapest_first(snap, out)
 
 
-def _backups(report, wk: _Week, spares: list[Spare], room: bool) -> list[Backup]:
+def _cheapest_first(snap: LeagueSnapshot, spares: list[Spare]) -> list[Spare]:
+    """Costs the simulation cannot tell from nothing are ties."""
+    return sorted(spares, key=lambda s: (s.cost if s.cost > 2.0 * s.noise else 0.0, over_wire(snap, s.player)))
+
+
+def _backups(report, wk: _Week, spares: list[Spare], room: bool, own: bool) -> list[Backup]:
+    """Backups on your roster (``own``) or free, best first."""
     snap, sim = report.snapshot, wk.sim
     everyone = {p.player_id: p for p in snap.all_players()}
     mine = {p.player_id for p in sim.roster}
@@ -194,7 +198,7 @@ def _backups(report, wk: _Week, spares: list[Spare], room: bool) -> list[Backup]
     out = []
     for pid, p in everyone.items():
         copy_id = pid + IF_OUT
-        if copy_id not in sim.index or not _playable(p):
+        if copy_id not in sim.index or (pid in mine) != own or not _playable(p):
             continue
         lead = everyone.get(p.behind)
         if lead is None or not 0.0 < lead.play_probability < 1.0 or lead.locked:
@@ -237,7 +241,7 @@ def _backups(report, wk: _Week, spares: list[Spare], room: bool) -> list[Backup]
         cost = 0.0 if spare is None else spare.cost if spare.cost > 2.0 * spare.noise else 0.0
         out.append(Backup(player=p, lead=lead, mine=have, if_out=if_out, value=sits * if_out - (1.0 - sits) * cost,
                           noise=sits * se, over=over, drop=spare.player if spare else None, decide_by=by))
-    return sorted((b for b in out if b.if_out > 0), key=lambda b: (not b.mine, b.decide_by is not None, -b.value))
+    return sorted((b for b in out if b.if_out > 0), key=lambda b: (b.decide_by is not None, -b.value))
 
 
 def _covers(report, wk: _Week, spares: list[Spare]) -> list[Cover]:
@@ -286,5 +290,13 @@ def build(report) -> FinalWeek | None:
     if any_back is not None:
         may = {p.player_id for p in _droppable(snap.my_team.roster, any_back, limits=drop_limits(snap))}
         spares = [s for s in spares if s.player.player_id in may]
-    return FinalWeek(backups=_backups(report, wk, spares, _roster_open(snap)), spares=spares,
+    room = _roster_open(snap)
+    held = _backups(report, wk, spares, room, own=True)
+    # Dropping a backup you hold also gives up the start he may get.
+    for b in held:
+        for s in spares:
+            if s.player.player_id == b.player.player_id and b.value > 0:
+                s.cost, s.noise = max(s.cost, 0.0) + b.value, min(s.noise, b.noise)
+    spares = _cheapest_first(snap, spares)
+    return FinalWeek(backups=held + _backups(report, wk, spares, room, own=False), spares=spares,
                      covers=_covers(report, wk, spares))

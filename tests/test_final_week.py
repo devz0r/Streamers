@@ -62,8 +62,22 @@ def test_a_backup_you_already_have_is_kept_not_added(cfg):
     mine = snap.free_agents.pop(0)
     mine.slot = "BN"
     snap.my_team.roster = [p for p in snap.my_team.roster if p.player_id != "410"] + [mine]
-    b = next(b for b in final_week.build(build_report(snap, cfg)).backups if b.player.player_id == "402")
+    got = final_week.build(build_report(snap, cfg))
+    b = next(b for b in got.backups if b.player.player_id == "402")
     assert b.mine and b.drop is None and b.if_out > 0.03
+    # ... and the list of who can go does not offer him first, for nothing.
+    assert got.spares[0].player.player_id != "402"
+    assert next(s for s in got.spares if s.player.player_id == "402").cost >= b.value > 0
+
+
+def test_nothing_to_claim_does_not_contradict_a_pickup_for_this_week():
+    from types import SimpleNamespace as NS
+
+    from streamer.roster.page import _final_nothing
+
+    helps = NS(clear=True, player=NS(name="Player 9"), gain=0.024)
+    assert "Player 9" in _final_nothing([helps]) and "no free agent would start" not in _final_nothing([helps])
+    assert "no free agent would start" in _final_nothing([])
 
 
 def test_a_spare_the_wire_can_match_goes_first(cfg):

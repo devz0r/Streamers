@@ -965,6 +965,18 @@ def _this_week(m, report: MatchupReport) -> list[str]:
     return [f"this week he starts for you{over}: P(win) {got.gain * 100:+.1f}"]
 
 
+def _final_nothing(pickups) -> str:
+    """The last week with no move in title odds (you may be out of the title
+    race): a pickup that still helps win this week is named, not denied."""
+    clear = [o for o in pickups or [] if o.clear]
+    if clear:
+        o = clear[0]
+        return (f'<p class="sub"><b>For this week\'s game:</b> {_e(o.player.name)} raises P(win) {o.gain * 100:+.1f} '
+                "(Streamers tab has the drop). No pickup changes your title odds.</p>")
+    return ('<p class="sub"><b>Nothing to claim:</b> no free agent would start for you as things stand. '
+            "The backups above are worth adding only for what they would do if a starter sits.</p>")
+
+
 def _tonight(report: MatchupReport) -> str:
     """Waivers tonight, in one place: what to put in, in what order, and what
     it costs -- the moves worth making, nothing else. Claims already entered
@@ -993,8 +1005,7 @@ def _tonight(report: MatchupReport) -> str:
                 f'<ol class="steps">{items}</ol>' + _plan_note(best)
                 + _claims_note())
     if not moves and is_final(snap):
-        return head + ('<p class="sub"><b>Nothing to claim:</b> no free agent would start for you as things stand. '
-                       "The backups above are worth adding only for what they would do if a starter sits.</p>")
+        return head + _final_nothing(report.pickups)
     if not moves:
         return (head + '<p class="sub"><b>Nothing to claim tonight:</b> no pickup raises your title odds enough to be '
                 "worth a move. Anything you have already entered is a claim the numbers below do not back.</p>")
