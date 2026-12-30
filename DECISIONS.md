@@ -3,6 +3,33 @@
 Each entry says what was tried, what it showed and what was decided. Long score tables live in
 [DECISIONS_TABLES.md](DECISIONS_TABLES.md), linked from their entry.
 
+## The last week counts only this week, 30 December 2026
+
+**Question.** In a league's last week, what should waiver advice weigh? Devon asked
+for who would start now, who starts if a starter is ruled out, drops that cannot
+help the opponent, and backups whose own starter is questionable.
+
+Yahoo's final, rebuilt from the saved week 17 data:
+
+| Before | Now |
+|---|---|
+| Kincaid for Dotson, +0.7 title odds, "would sit on your bench" | not listed |
+| Ty Johnson named as Charbonnet's fill-in, no price on waiting | 39.0% P(win) if added now, 37.3% if he is gone by Sunday |
+| Backup backs valued at their usual role | Sione Vaki: 4.9 points, 10.6 if Gibbs sits, +2.0 P(win) then, +0.6 before we know |
+
+**Decision:** in the last playoff week (`roster/final_week.py`):
+
+- Moves are screened on this week's points. A title move is kept only if the
+  weekly lineup simulation agrees he can help; stashes, rookies and season value drop out.
+- The next man up behind a questionable starter is simulated both ways, starter in
+  and starter out, with his number in each. The page says when the inactives come
+  too late to use him.
+- The page prices adding your own cover now against finding him gone, and ranks
+  every bench player by what dropping him costs, including what your opponent gains.
+
+A backup's worth uses the listed chance to sit (28% for "questionable"), which does
+not know what the player or coach has since said. Earlier weeks are unchanged.
+
 ## Every move in a waiver plan has to earn its place, 29 December 2026
 
 **Question.** Why did Yahoo's plan for the title week include Dalton Kincaid

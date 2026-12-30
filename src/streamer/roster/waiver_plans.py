@@ -449,7 +449,7 @@ class PlanFinder:
                 plan.p_plan = float(best_w.mean())
         found: dict[str, list[tuple[PlayerRow, float]]] = {}
         for d in plan.drops:
-            options = toss_ups(priced(d), self.market_value)
+            options = toss_ups(priced(d), self.market_value, worth=self.engine._keep_for() if self.last_week else None)
             if len(options) > 1 and any(q is d for q, _v in options):
                 found[d.player_id] = options
         # A bench player tied for two drops is offered where he is worth most.
@@ -494,10 +494,10 @@ class PlanFinder:
         for new, old, p in plan.alternatives[:2]:
             bits.append(f"about as good: {new.name} instead of {old.name} (title {p:.1%})")
         for options in plan.drop_options.values():
-            bits.append(toss_up_text(options, self.market_value))
+            bits.append(toss_up_text(options, self.market_value, self.last_week))
         for d in plan.drops:
             s = self.seen.get(d.player_id)
-            if s is not None and s.value >= _ros(d) + TRADE_VALUE_NOTE:
+            if not self.last_week and s is not None and s.value >= _ros(d) + TRADE_VALUE_NOTE:
                 bits.append(f"shop {d.name} in a trade before dropping him: the market sees "
                             f"{s.value:.1f} a game, we project {_ros(d):.1f}")
         for x in plan.adds:

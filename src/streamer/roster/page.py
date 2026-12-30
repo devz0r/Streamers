@@ -19,6 +19,7 @@ from ..league import freshness
 from ..league.model import LeagueSnapshot, short_status
 from .matchup import MatchupReport
 from . import injury_actions
+from .final_week import is_final
 from .title_moves import move_text
 from .trades import deadline_text
 from .waiver_plans import paired_drop
@@ -227,18 +228,20 @@ def team_sections(
         out["roster"] = roster
 
     # -- waivers -----------------------------------------------------------
-    waivers = []
+    final = is_final(snapshot)
+    waivers = [_final_week(report)]
     if report.title_moves is not None:
         waivers.append(_tonight(report))
         waivers.append(_title_moves(report) + _blocks(report) + _plans(report)
-                       + _unit_table(report, "qb_table", (("QB", "Quarterbacks"),), "Playoff weeks: quarterbacks",
+                       + ("" if final else _unit_table(report, "qb_table", (("QB", "Quarterbacks"),), "Playoff weeks: quarterbacks",
                                      "a quarterback to stream: the matchup and the game total move him more than "
-                                     "any other position, so one with a soft week 16 is a week-16 stream"))
+                                     "any other position, so one with a soft week 16 is a week-16 stream")))
         stream_moves = [m for m in moves if m.add.position in ("DST", "K")]
     else:
         stream_moves = moves
         waivers.append(_move_cards(report, moves, "Waiver moves"))
-    tickets = stashes(snapshot, moves, n=3)
+    # In the last week nobody has time to grow into a role.
+    tickets = [] if final else stashes(snapshot, moves, n=3)
     if tickets:
         cards = []
         for t in tickets:
@@ -263,8 +266,11 @@ def team_sections(
             "percentile of how projections move). Worth a bench spot you would otherwise waste.</p>"
             + "".join(cards))
     waivers.append(_try_pickup(report))
-    waivers.append(_lottery(snapshot, cfg))
-    if getattr(report, "roster_values", None):
+    if not final:
+        waivers.append(_lottery(snapshot, cfg))
+    if final and getattr(report, "final_week", None) is not None:
+        pass                                        # its own list says who can go
+    elif getattr(report, "roster_values", None):
         from .roster_view import cheapest
 
         cut = cheapest(report.roster_values, snapshot.my_team.roster, 3)
@@ -821,10 +827,79 @@ _VERDICT = {"claim": ("Claim now", "hold-tag"), "lean": ("Toss-up: no clear edge
             "wait": ("Worth adding, but wait", "opp")}
 
 
+def _final_week(report: MatchupReport) -> str:
+    """The last week's own part of the Waivers tab: backups who may start,
+    cover for your questionable starters, and who can go."""
+    got = getattr(report, "final_week", None)
+    if got is None:
+        return ""
+    names = lambda ps: " and ".join(p.name for p in ps)      # noqa: E731
+    out = ["<h2>Last week: only this week counts</h2>"
+           '<p class="sub">Your best lineup as it stands wins this week '
+           f"<b>{report.win_probability:.1%}</b> of the time. Gains below are points of P(win) this week.</p>"]
+    if got.covers:
+        items = "".join(
+            f"<li><b>{_e(c.starter.name)}</b> ({c.starter.play_probability:.0%} to play): your win odds count on adding "
+            f"<b>{_e(c.player.name)}</b> ({_e(c.player.position)} {_e(c.player.team or '')}, {c.player.week_value:.1f}) if he "
+            f"is ruled out. Add him now for {_e(c.drop.name)} and P(win) is {c.now:.1%}; wait, and it is {c.gone:.1%} if "
+            "he is gone by then and you add nobody else.</li>" for c in got.covers)
+        out.append(f'<h3>Cover to add now</h3><ul class="sub">{items}</ul>')
+    out.append("<h3>Backups who may start</h3>"
+               '<p class="sub">The next man up behind a questionable starter, played both ways: with the starter out he is on '
+               "your roster at his full number and your lineup is chosen again; with the starter in you are only short the "
+               "player dropped. <b>If out</b> is what he adds when it happens; <b>Worth</b> is that times the chance of it, "
+               "less the cost of the drop.</p>")
+    if got.backups:
+        rows = []
+        for b in got.backups:
+            p, sits = b.player, 1.0 - b.lead.play_probability
+            why = [f"start him over {names(b.over)}" if b.over else "start him in the open spot"]
+            if b.decide_by is not None:
+                why.append(f"only if {b.lead.name} is ruled out before {_when(b.decide_by)}: his inactives come out after "
+                           "a player you would bench has kicked off")
+            why.append("already yours: keep him" if b.mine else f"drop {b.drop.name}" if b.drop else "you have an open spot")
+            if not b.mine and p.on_waivers:
+                why.append("on waivers: the claim has to clear first")
+            worth = f"{b.value * 100:+.1f}" + ("" if b.clear else "*")
+            rows.append(f"<tr><td class='unit'>{face(p)}{pos_chip(p.position)} <b>{_e(p.name)}</b> {_e(p.team or '')}"
+                        f"<div class='why'>behind {_e(b.lead.name)}, {sits:.0%} to sit; {_e('; '.join(why))}</div></td>"
+                        f"<td>{p.week_value:.1f}</td><td>{p.if_lead_out:.1f}</td>"
+                        f"<td>{b.if_out * 100:+.1f}</td><td>{worth}</td></tr>")
+        out.append('<div class="scroll"><table><thead><tr><th class="unit">Player</th><th>Proj</th><th>If starter out</th>'
+                   f"<th>If out</th><th>Worth</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+                   '<p class="sub">* within the simulation\'s noise.</p>')
+    else:
+        out.append('<p class="sub">None would start for you, even with the man ahead of him out.</p>')
+    if got.spares:
+        rows = "".join(
+            f"<tr><td class='unit'>{face(s.player)}{pos_chip(s.player.position)} {_e(s.player.name)} {_e(s.player.team or '')}</td>"
+            f"<td>{s.player.week_value:.1f}</td><td>{_kick_et(s.player) or '--'}</td>"
+            f"<td>{'nothing' if s.cost <= 2 * s.noise else f'{-s.cost * 100:.1f}'}</td>"
+            f"<td>{f'{-s.rival * 100:.1f}' if s.rival >= 0.0005 else 'no'}</td></tr>" for s in got.spares)
+        out.append("<h3>Who can go</h3>"
+                   '<p class="sub">Each bench player taken off your roster on his own, cheapest first; equal ones in the order the wire '
+                   f"could replace them. The last column is the part {_e(report.opponent_name or 'your opponent')} gains "
+                   "by picking him up in time to play him, already in the cost.</p>"
+                   '<div class="scroll"><table><thead><tr><th class="unit">Player</th><th>Proj</th><th>Plays</th>'
+                   f"<th>Costs you</th><th>Helps opponent</th></tr></thead><tbody>{rows}</tbody></table></div>")
+    return "".join(out)
+
+
+def _when(t) -> str:
+    from zoneinfo import ZoneInfo
+
+    return t.astimezone(ZoneInfo("America/New_York")).strftime("%a %-I:%M %p ET")
+
+
 def _title_moves(report: MatchupReport) -> str:
     """Pickups valued by what they do to your title odds."""
     moves = sorted(report.title_moves or [], key=lambda m: m.watch)      # real moves first, watch-only after
+    final = is_final(report.snapshot) if getattr(report, "snapshot", None) is not None else False
     head = ("<h3>Waiver moves, by title odds</h3>"
+            '<p class="sub">Each pickup is priced in P(win the title) on the same simulated games, for this week '
+            "alone: it is the last one, so season value counts for nothing. What a dropped player could do for "
+            "your opponent is counted. Each move is priced on its own; make one, then refresh.</p>" if final else
+            "<h3>Waiver moves, by title odds</h3>"
             '<p class="sub">Each pickup is priced in P(win the title) on the same simulated seasons: '
             "claiming now, against waiting and claiming only if he breaks out (you win that claim when "
             "your priority beats the other managers who also want him), less what your waiver priority "
@@ -890,6 +965,18 @@ def _this_week(m, report: MatchupReport) -> list[str]:
     return [f"this week he starts for you{over}: P(win) {got.gain * 100:+.1f}"]
 
 
+def _final_nothing(pickups) -> str:
+    """The last week with no move in title odds (you may be out of the title
+    race): a pickup that still helps win this week is named, not denied."""
+    clear = [o for o in pickups or [] if o.clear]
+    if clear:
+        o = clear[0]
+        return (f'<p class="sub"><b>For this week\'s game:</b> {_e(o.player.name)} raises P(win) {o.gain * 100:+.1f} '
+                "(Streamers tab has the drop). No pickup changes your title odds.</p>")
+    return ('<p class="sub"><b>Nothing to claim:</b> no free agent would start for you as things stand. '
+            "The backups above are worth adding only for what they would do if a starter sits.</p>")
+
+
 def _tonight(report: MatchupReport) -> str:
     """Waivers tonight, in one place: what to put in, in what order, and what
     it costs -- the moves worth making, nothing else. Claims already entered
@@ -917,6 +1004,8 @@ def _tonight(report: MatchupReport) -> str:
         return (head + f'<p class="sub"><b>Make the plan</b> ({best.gain * 100:+.1f} points of title odds), in this order:</p>'
                 f'<ol class="steps">{items}</ol>' + _plan_note(best)
                 + _claims_note())
+    if not moves and is_final(snap):
+        return head + _final_nothing(report.pickups)
     if not moves:
         return (head + '<p class="sub"><b>Nothing to claim tonight:</b> no pickup raises your title odds enough to be '
                 "worth a move. Anything you have already entered is a claim the numbers below do not back.</p>")

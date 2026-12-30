@@ -52,6 +52,7 @@ from ..league.model import (
     position_limits,
 )
 from .dropped import best_free, in_time
+from .final_week import is_final, over_wire
 from .season import SeasonModel, replacement_levels
 from .waivers import MIN_KEEP, handcuffs
 
@@ -368,7 +369,7 @@ def move_text(m: TitleMove, options: list[tuple[PlayerRow, float]] | None = None
 
 
 def toss_ups(options: list[tuple[PlayerRow, np.ndarray]],
-             market=lambda p: 0.0, floor: float | None = None) -> list[tuple[PlayerRow, float]]:
+             market=lambda p: 0.0, floor: float | None = None, worth=None) -> list[tuple[PlayerRow, float]]:
     """Of several choices priced on the same simulated seasons (per-season
     title wins), the best and every one the simulation cannot tell from it:
     (player, P(title)). A gap inside ``TOSS_UP_SE`` paired standard errors is
@@ -384,7 +385,9 @@ def toss_ups(options: list[tuple[PlayerRow, np.ndarray]],
 
     ``floor``: P(title) standing pat. A drop priced below it is never
     offered beside the best -- being inside the noise of the best does not
-    make a move that lowers your odds a fair alternative to it."""
+    make a move that lowers your odds a fair alternative to it. ``worth``:
+    what a player is worth keeping for, when that is not a season value (in
+    the last week, this week's points over the wire: :func:`over_wire`)."""
     if not options:
         return []
     best_q, best_w = max(options, key=lambda t: float(t[1].mean()))
@@ -394,7 +397,9 @@ def toss_ups(options: list[tuple[PlayerRow, np.ndarray]],
         se = float(diff.std()) / np.sqrt(len(diff))
         if float(diff.mean()) <= TOSS_UP_SE * se and (q is best_q or floor is None or float(w.mean()) >= floor):
             out.append((q, float(w.mean())))
-    out.sort(key=lambda t: (max(float(market(t[0]) or 0.0), float(t[0].ros_value or 0.0)), -t[1]))
+    if worth is None:
+        worth = lambda q: max(float(market(q) or 0.0), float(q.ros_value or 0.0))  # noqa: E731
+    out.sort(key=lambda t: (worth(t[0]), -t[1]))
     for pos in ("DST", "K"):
         at = [i for i, (q, _v) in enumerate(out) if q.position == pos]
         for i, t in zip(at, sorted((out[i] for i in at), key=lambda t: -t[1])):
@@ -414,11 +419,14 @@ def drop_choice(drop: PlayerRow, options: list[tuple[PlayerRow, float]] | None, 
     return text
 
 
-def toss_up_text(options: list[tuple[PlayerRow, float]], market) -> str:
+def toss_up_text(options: list[tuple[PlayerRow, float]], market, final: bool = False) -> str:
     """The drops the simulation cannot separate, each with your title odds if
     he is the one to go -- not a rating of him -- and his season value as we
-    and the market see it."""
+    and the market see it (``final``: the last week, when only this week's
+    projection counts)."""
     def one(q: PlayerRow, v: float) -> str:
+        if final:
+            return f"{q.name} (title {v:.1%} if he goes; {q.week_value:.1f} projected this week)"
         ours, theirs = float(q.ros_value or 0.0), float(market(q))
         seen = (f"we and the market see {ours:.1f} a game" if abs(theirs - ours) < 0.05
                 else f"we see {ours:.1f} a game, the market {theirs:.1f}")
@@ -512,6 +520,8 @@ class TitleEngine:
         self._check: TitleEngine | None = None
         me = snapshot.my_team
         self.me = me
+        #: The league's last week: only this week's points count.
+        self.final = is_final(snapshot)
         pool = [p for p in snapshot.free_agents
                 if p.position in SKILL and not p.is_long_term_out and p.team and p.ros_value is not None]
         # Best free agents per position by their upside (per-game value plus
@@ -521,7 +531,8 @@ class TitleEngine:
         self.candidates = []
         for pos, n in quota.items():
             at = sorted((p for p in pool if p.position == pos),
-                        key=lambda p: -(float(p.ros_value or 0.0) + float(p.ros_sd or 0.0)))
+                        key=lambda p: -(p.week_value if self.final
+                                        else float(p.ros_value or 0.0) + float(p.ros_sd or 0.0)))
             self.candidates.extend(at[:max(1, round(n * candidates / 20))])
         self.upside = self._upside_candidates(snapshot, pool)
         have = {p.player_id for p in self.candidates}
@@ -533,7 +544,7 @@ class TitleEngine:
         stash = sorted((p for p in snapshot.free_agents
                         if p.position in SKILL and p.status in LONG_TERM_OUT_STATUSES and p.team
                         and not p.unsigned and p.ros_value is not None),
-                       key=lambda p: -float(p.ros_value or 0.0)) if self.ir_slots else []
+                       key=lambda p: -float(p.ros_value or 0.0)) if self.ir_slots and not self.final else []
         self.stash = {p.player_id for p in stash[:STASH_EACH]}
         self.candidates.extend(p for p in stash[:STASH_EACH])
         # Defences and kickers for the playoff weeks: streamed week to week,
@@ -626,6 +637,10 @@ class TitleEngine:
 
     def market_value(self, p: PlayerRow) -> float:
         return float(self.market.get(p.player_id, p.ros_value or 0.0))
+
+    def _keep_for(self):
+        """What a drop is worth keeping for in the last week; None before it (his season value)."""
+        return (lambda q: over_wire(self.snapshot, q)) if self.final else None
 
     def _liveness(self) -> dict[str, np.ndarray]:
         """Phase -> (teams, sims) multiplier on each rival's claim rate: a
@@ -844,6 +859,8 @@ class TitleEngine:
             if per_pos.get(q.position, 0) < STEPPING_EACH:
                 per_pos[q.position] = per_pos.get(q.position, 0) + 1
                 out[q.player_id] = f"stepping in: {why}"
+        if is_final(snapshot):
+            return out                               # no weeks left for a role to grow into
         cuffs = sorted(((pid, lead, gain) for pid, (lead, gain) in handcuffs(snapshot).items() if pid in ids),
                        key=lambda t: -t[2])
         for pid, lead, _gain in [c for c in cuffs if c[0] not in out][:UPSIDE_EACH]:
@@ -1311,7 +1328,7 @@ class TitleEngine:
             if m.drop_options:
                 # The drops the first pass could not separate, on the new seasons.
                 options = toss_ups([(q, check.value_now(m.add, q, per_sim=True)) for q, _p in m.drop_options],
-                                   check.market_value, floor=check.base)
+                                   check.market_value, floor=check.base, worth=check._keep_for())
                 c.drop = options[0][0]
                 c.drop_options = options if len(options) > 1 else []
             now = check._won_move(c)
@@ -1483,7 +1500,7 @@ class TitleEngine:
                                      priority_cost=0.0, verdict="skip", how=how, later=later)
                     won_by = {y.player_id: w}
                 else:
-                    options = toss_ups(priced, self.market_value, floor=self.base)
+                    options = toss_ups(priced, self.market_value, floor=self.base, worth=self._keep_for())
                     y, p_now = options[0]
                     best = TitleMove(add=x, drop=y, p_now=p_now, p_wait=0.0, p_base=self.base,
                                      priority_cost=0.0, verdict="skip",
@@ -1544,8 +1561,9 @@ class TitleEngine:
 
     def _reasons(self, m: TitleMove) -> list[str]:
         pts = lambda v: f"{v * 100:+.1f}"      # noqa: E731
-        bits = [f"{pts(m.gain_now)} points of title odds adding him now",
-                f"{pts(m.p_wait - m.p_base)} if you wait and claim him when he breaks out"]
+        bits = [f"{pts(m.gain_now)} points of title odds adding him now"]
+        if not self.final:
+            bits.append(f"{pts(m.p_wait - m.p_base)} if you wait and claim him when he breaks out")
         if m.priority_cost > 0:
             bits.append(f"your #{self.rank} priority is worth {m.priority_cost * 100:.1f} on future claims")
         if m.verdict == "lean":
@@ -1567,8 +1585,8 @@ class TitleEngine:
             bits.append(f"about a {anyone:.0%} chance another manager claims him this week"
                         + (" -- he should still be there after waivers clear" if anyone < 0.2 else ""))
         if m.drop_options:
-            bits.append(toss_up_text(m.drop_options, self.market_value))
-        if m.add.player_id in {u.player_id for u in self.playoff_units}:
+            bits.append(toss_up_text(m.drop_options, self.market_value, self.final))
+        if not self.final and m.add.player_id in {u.player_id for u in self.playoff_units}:
             from .schedule import describe
 
             note = describe(m.add.schedule or {})
@@ -1583,7 +1601,7 @@ class TitleEngine:
                         f"{m.rival_name}), which costs you {m.block_value * 100:.1f} of that")
         if m.add.player_id in self.upside:
             bits.append(f"upside play: {self.upside[m.add.player_id]}")
-        if m.add.ecr_ros_pos_rank:
+        if m.add.ecr_ros_pos_rank and not self.final:
             from .consensus import note, our_ranks
 
             if getattr(self, "_our_ranks", None) is None:

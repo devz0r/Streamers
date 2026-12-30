@@ -1064,11 +1064,14 @@ def next_man_up(
     week: int,
     cfg: Config,
     snaps: pd.DataFrame | None = None,
+    rest: dict[str, float] | None = None,
 ) -> dict[str, tuple[float, float, str]]:
     """Opportunity inherited from absent teammates: platform id ->
     (extra volume this week, extra volume rest of season, reason).
     ``snaps`` (``depth.prepare``d snap counts) set each backup's share by how
-    much of his position's other snaps he already had.
+    much of his position's other snaps he already had. ``rest``, if given,
+    receives the further volume each would inherit if the questionable starter
+    ahead of him (``PlayerRow.behind``) is ruled out.
 
     When a regular misses a game, the teammate at his position with the most
     opportunity takes over part of the gap between them. Measured on every
@@ -1089,7 +1092,7 @@ def next_man_up(
     team_of: dict[str, str] = {}
     platform_of: dict[str, PlayerRow] = {}
     blocked: set[str] = set()      # cannot inherit: missing, or likely missing
-    absent: dict[tuple[str, str], list[tuple[float, float, float, str, str]]] = {}
+    absent: dict[tuple[str, str], list[tuple[float, float, float, str, str, str]]] = {}
     for p in players:
         if p.position not in SKILL:
             continue
@@ -1110,9 +1113,10 @@ def next_man_up(
         if weeks_since(row, season, week) > inactive_weeks:
             continue
         absent.setdefault((p.team, p.position), []).append(
-            (w_week, w_ros, float(row["vol"]), p.name, label))
+            (w_week, w_ros, float(row["vol"]), p.name, label, p.player_id))
 
     out: dict[str, tuple[float, float, str]] = {}
+    rest = {} if rest is None else rest
     fits = depth.load()
     for (team, pos), missing in absent.items():
         share = takeover.get(pos, 0.0)
@@ -1134,8 +1138,8 @@ def next_man_up(
         heir = platform_of.get(best_nid) if best_nid is not None else None
         if heir is None:
             continue
-        gap_week = sum(w * max(0.0, v - best_vol) for w, _r, v, _n, _l in missing)
-        gap_ros = sum(r * max(0.0, v - best_vol) for _w, r, v, _n, _l in missing)
+        gap_week = sum(w * max(0.0, v - best_vol) for w, _r, v, _n, _l, _i in missing)
+        gap_ros = sum(r * max(0.0, v - best_vol) for _w, r, v, _n, _l, _i in missing)
         if gap_week <= 0 and gap_ros <= 0:
             continue
         lead = max(missing, key=lambda m: m[0] * m[2])
@@ -1152,6 +1156,11 @@ def next_man_up(
             heir.backfield_share, heir.takeover_share = round(conc, 3), round(share, 3)
             why += f", and {conc:.0%} of his team's other {pos} snaps have been his"
         out[heir.player_id] = (share * gap_week, share * gap_ros, why)
+        # The starter most in doubt: the rest of his work, if he is ruled out.
+        doubt = max((m for m in missing if 0.0 < m[0] < 1.0), key=lambda m: m[0] * m[2], default=None)
+        if doubt is not None and doubt[2] > best_vol:
+            heir.behind = doubt[5]
+            rest[heir.player_id] = share * (1.0 - doubt[0]) * (doubt[2] - best_vol)
     return out
 
 
@@ -1541,8 +1550,10 @@ def project_snapshot(
     by_id = table.set_index("player_id") if not table.empty else pd.DataFrame()
     for p in players:
         p.takeover_share = p.backfield_share = None
+        p.behind = p.if_lead_out = p.if_lead_out_sd = None
+    if_out: dict[str, float] = {}
     heirs = next_man_up(players, matched.mapping, table, sits, snapshot.season, snapshot.week, cfg,
-                        snaps=_season_snaps(int(snapshot.season), cfg, allow_network))
+                        snaps=_season_snaps(int(snapshot.season), cfg, allow_network), rest=if_out)
     try:
         shares = team_share(table, history, back, int(snapshot.season), int(snapshot.week), conf)
     except Exception as exc:  # noqa: BLE001 - a refinement; never block a projection
@@ -1662,6 +1673,7 @@ def project_snapshot(
         p.signals = []
         p.usage = ""
         p.inherited_ros = 0.0
+        more = 1.0                            # his projection's multiple if the starter ahead of him is out
         p.games_missed = 0
         p.experience = None
         platform_says_sits = p.player_id in sits
@@ -1767,6 +1779,8 @@ def project_snapshot(
                 s = scale.get(p.team, 1.0) if p.team else 1.0
                 share = shares.get(nfl_id, 1.0)
                 mean = (vol * share + extra_week) * eff * (s ** damping)
+                if p.player_id in if_out and vol * share + extra_week > 0:
+                    more = 1.0 + if_out[p.player_id] / (vol * share + extra_week)
                 if p.player_id in new_qb:
                     mean *= new_qb[p.player_id][0]
                     p.signals.append(new_qb[p.player_id][1])
@@ -1855,6 +1869,9 @@ def project_snapshot(
                                      f"(2022-2025), so {mean:.1f} is read as {level:.1f}")
                 mean = level
             model_mean = mean
+            if more > 1.0:
+                p.if_lead_out = round(mean * more, 2)
+                p.if_lead_out_sd = round(lookup_sd(sds, p.position, mean * more), 2)
             if plat is not None and source == "model" and w_platform > 0:
                 mean = (1 - w_platform) * mean + w_platform * float(plat)
                 source = "model+platform"
