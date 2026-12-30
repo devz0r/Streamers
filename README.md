@@ -255,7 +255,7 @@ the default.
 
 GitHub starts scheduled runs when it has capacity. The header shows the page
 build time. Each league shows the roster sync time and expiry in Eastern time.
-Team recommendations pause after a failed sync, after six hours, or when the
+Team recommendations pause after a failed sync, after 24 hours, or when the
 rosters, waiver pool, schedule, projections or game locks fail verification.
 Check the platform directly while advice is paused. General rankings remain
 available without ownership or lineup-specific win odds. An open page warns

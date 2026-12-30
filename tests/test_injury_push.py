@@ -38,7 +38,7 @@ def test_due(monitor, feed, minutes, label, refresh):
     assert [e[2] for e in events] == ([label] if label else [])
 
 
-@pytest.mark.parametrize("override", [dict(enabled=False), dict(roster_sync=before(420)),
+@pytest.mark.parametrize("override", [dict(enabled=False), dict(roster_sync=before(60 + 24 * 60)),
                                       dict(roster_sync=LOCK), dict(roster_sync="bad")])
 def test_suppress(monitor, feed, override):
     feed[0].update(override)

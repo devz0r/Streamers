@@ -12971,3 +12971,30 @@ alerts and its record are unchanged.
 **Not measured.** No line had been read more than about four days out, so
 Tuesday's own accuracy is assumed from Wednesday's and Thursday's. They are now logged in
 `results/prop_lines_early.parquet` to check next season.
+
+## Advice no longer expires between refreshes (30 December 2026)
+
+Both leagues' advice paused at 2:43 AM ET on 30 December, six hours after the
+last sync, with no newer page to load. The six-hour limit was shorter than the
+schedule's own overnight gap (04:41 to 12:41 UTC), and GitHub also skips and
+delays scheduled runs, so extra cron times would not reliably close it.
+
+Waits between successful scheduled runs, 19 October to 30 December (300 runs,
+manual runs left out):
+
+| Longer than | Waits (of 299) |
+|---|---|
+| 6 hours | 119 |
+| 12 hours | 23 |
+| 18 hours | 5 |
+| 24 hours | 0 (longest 22.7) |
+
+**Decision.** `freshness.MAX_AGE` is 24 hours, replacing the six hours adopted
+on 18 December. The page, publication and the phone alerts share it. The other
+pauses are unchanged: a failed sync, the wrong week, or incomplete rosters,
+schedule or projections still pause advice at once, and an open page still
+warns when a game has started since the sync.
+
+**Cost.** Advice can now rest on a roster up to a day old, so a move made in
+the league since the sync may be missing. The sync time stays at the top of
+the page and in each phone alert.
