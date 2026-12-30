@@ -1,6 +1,6 @@
 {
   "week": 17,
-  "synced_at": "2026-12-30T15:36:33.542846+00:00",
+  "synced_at": "2026-12-30T17:21:10.886673+00:00",
   "values": [
     {
       "name": "Brandon Aiyuk",
@@ -12,18 +12,6 @@
       "odds": 0.07599294248508907,
       "share": 0.0,
       "playing": 10.28,
-      "expected": 0.0
-    },
-    {
-      "name": "Daniel Jones",
-      "team": "ATL",
-      "seen": "2026-12-28T23:00:16.886544+00:00",
-      "roster": null,
-      "listed_now": "DEV",
-      "missed": 0,
-      "odds": 0.10204096192723335,
-      "share": 0.0,
-      "playing": 11.79,
       "expected": 0.0
     },
     {
