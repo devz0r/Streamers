@@ -128,7 +128,9 @@ def record(path, rows: list[dict]) -> int:
     last: dict = {}
     if not old.empty:
         for r in old.sort_values("observed_at").itertuples():
-            last[(r.name, r.position, r.team, int(r.season), r.profile)] = tuple(getattr(r, f) for f in FIELDS)
+            # A week read back blank is pd.NA, which cannot be compared: None, as observed.
+            last[(r.name, r.position, r.team, int(r.season), r.profile)] = tuple(
+                None if pd.isna(v := getattr(r, f)) else v for f in FIELDS)
     new = []
     for r in rows:
         k = (r["name"], r["position"], r["team"], r["season"], r["profile"])

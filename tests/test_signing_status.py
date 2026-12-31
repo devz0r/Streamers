@@ -48,3 +48,13 @@ def test_a_missing_source_still_logs_the_others(tmp_path):
     rows = signing_status.observe([_mixon()], 2026, "espn", pd.DataFrame(), {}, NOW)
     assert rows[0]["nfl_status"] == "" and rows[0]["nfl_week"] is None and rows[0]["platform_team"] == "SEA"
     assert signing_status.record(tmp_path / signing_status.LOG, rows) == 1
+
+
+def test_a_player_logged_without_a_roster_week_does_not_stop_the_log(tmp_path):
+    path = tmp_path / signing_status.LOG
+    unlisted = signing_status.observe([_mixon()], 2026, "yahoo", pd.DataFrame(), {}, NOW)
+    assert signing_status.record(path, unlisted) == 1
+    again = signing_status.observe([_mixon()], 2026, "yahoo", pd.DataFrame(), {}, NOW + timedelta(hours=1))
+    assert signing_status.record(path, again) == 0
+    listed = signing_status.observe([_mixon()], 2026, "yahoo", _rosters("DEV"), {}, NOW + timedelta(hours=2))
+    assert signing_status.record(path, listed) == 1
