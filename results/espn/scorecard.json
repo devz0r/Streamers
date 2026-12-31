@@ -32,12 +32,12 @@
     },
     {
       "source": "Betting props",
-      "players": 4155,
+      "players": 4156,
       "weeks": 14,
-      "pairs": 0.7658365330626088,
-      "miss": 4.188890493381468,
-      "ours_pairs": 0.7678160527706285,
-      "ours_miss": 4.091706377858003,
+      "pairs": 0.7659082275430769,
+      "miss": 4.18801010587103,
+      "ours_pairs": 0.7678833111815424,
+      "ours_miss": 4.090721847930703,
       "scope": "played"
     },
     {
@@ -52,12 +52,12 @@
     },
     {
       "source": "Sleeper's projection",
-      "players": 3316,
+      "players": 3317,
       "weeks": 11,
-      "pairs": 0.7565104899038191,
-      "miss": 4.165582026537997,
-      "ours_pairs": 0.7610044729334695,
-      "ours_miss": 4.133760554885404,
+      "pairs": 0.7566028983877543,
+      "miss": 4.164353331323485,
+      "ours_pairs": 0.7610902996845426,
+      "ours_miss": 4.132514320168827,
       "scope": "played"
     },
     {
@@ -102,12 +102,12 @@
     },
     {
       "source": "Betting props",
-      "players": 4593,
+      "players": 4594,
       "weeks": 14,
-      "pairs": 0.7784450647241322,
-      "miss": 3.999851948617461,
-      "ours_pairs": 0.7798089190584248,
-      "ours_miss": 3.897790115392989,
+      "pairs": 0.7785032280647168,
+      "miss": 3.9990966478014798,
+      "ours_pairs": 0.7798635892292938,
+      "ours_miss": 3.896941663038747,
       "scope": "all"
     },
     {
@@ -122,12 +122,12 @@
     },
     {
       "source": "Sleeper's projection",
-      "players": 3640,
+      "players": 3641,
       "weeks": 11,
-      "pairs": 0.7672572927546089,
-      "miss": 3.9783076923076925,
-      "ours_pairs": 0.7728124163767728,
-      "ours_miss": 3.957159340659341,
+      "pairs": 0.7673335842367881,
+      "miss": 3.97723976929415,
+      "ours_pairs": 0.772882860425951,
+      "ours_miss": 3.9560725075528707,
       "scope": "all"
     },
     {
@@ -272,12 +272,12 @@
     {
       "season": 2026,
       "week": 9,
-      "players": 323,
+      "players": 324,
       "Our final number": 4.17,
       "Our model alone": 4.18,
       "ESPN's projection": 4.24,
-      "Betting props": 4.08,
-      "Sleeper's projection": 4.15
+      "Betting props": 4.07,
+      "Sleeper's projection": 4.14
     },
     {
       "season": 2026,
