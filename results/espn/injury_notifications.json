@@ -1,10 +1,18 @@
 {
-  "8afdff2bb1eceb1bf572f723": {
-    "at": "2027-01-01T01:42:42.017571+00:00",
-    "body": "Josh Jacobs is questionable. Start Breece Hall at FLEX.",
+  "4c1c26169799c9f8d5a06964": {
+    "at": "2027-01-01T03:29:14.743468+00:00",
+    "body": "Breece Hall locks before expected news on Josh Jacobs. Decide whether to wait.",
     "check": null,
     "lock": "2027-01-03T18:00:00+00:00",
-    "title": "Change starters \u00b7 Josh Jacobs \u2192 Breece Hall",
+    "title": "Earlier backup \u00b7 Breece Hall",
+    "urgent": false
+  },
+  "8afdff2bb1eceb1bf572f723": {
+    "at": "2027-01-01T03:29:14.743468+00:00",
+    "body": "Check inactives around Mon 6:45 PM ET. If ruled out \u2014 Start Woody Marks at FLEX.",
+    "check": "2027-01-04T23:45:00+00:00",
+    "lock": "2027-01-05T01:15:00+00:00",
+    "title": "Watch \u00b7 Josh Jacobs \u00b7 backup Woody Marks",
     "urgent": false
   }
 }
