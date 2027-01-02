@@ -1,18 +1,1 @@
-{
-  "55f98d4d7be77734a4b7f64c": {
-    "at": "2027-01-01T20:35:15.636121+00:00",
-    "body": "Check inactives around Sun 11:30 AM ET. If ruled out \u2014 Move Zach Charbonnet to IR if eligible. Check availability and add Ty Johnson. Start Ty Johnson at RB.",
-    "check": "2027-01-03T16:30:00+00:00",
-    "lock": "2027-01-03T18:00:00+00:00",
-    "title": "Watch \u00b7 Zach Charbonnet \u00b7 backup Ty Johnson",
-    "urgent": false
-  },
-  "adff7275c4e7544d37da4ed9": {
-    "at": "2027-01-01T01:42:42.018678+00:00",
-    "body": "J.K. Dobbins locks before expected news on Zach Charbonnet. Decide whether to wait.",
-    "check": null,
-    "lock": "2027-01-02T21:30:00+00:00",
-    "title": "Earlier backup \u00b7 J.K. Dobbins",
-    "urgent": false
-  }
-}
+{}
