@@ -1,18 +1,5 @@
 {
   "week": 17,
-  "synced_at": "2027-01-02T01:38:30.471120+00:00",
-  "values": [
-    {
-      "name": "Jauan Jennings",
-      "team": "WAS",
-      "seen": "2026-12-29T20:29:02.672639+00:00",
-      "roster": null,
-      "listed_now": "DEV",
-      "missed": 0,
-      "odds": 0.10204096192723335,
-      "share": 0.0,
-      "playing": 6.69,
-      "expected": 0.0
-    }
-  ]
+  "synced_at": "2027-01-02T09:35:15.897018+00:00",
+  "values": []
 }

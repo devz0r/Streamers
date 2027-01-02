@@ -2,7 +2,7 @@
  "season": 2026,
  "teams": {
   "1": {
-   "100005": "Browns",
+   "100005": "Cleveland",
    "29369": "Dak Prescott",
    "30259": "George Kittle",
    "33394": "Jaylen Waddle",
@@ -92,7 +92,7 @@
    "41903": "Chimere Dike"
   },
   "14": {
-   "100016": "Vikings",
+   "100016": "Minnesota",
    "27581": "Davante Adams",
    "29792": "Ka'imi Fairbairn",
    "30977": "Josh Allen",
@@ -110,8 +110,8 @@
    "42712": "Kaelon Black"
   },
   "2": {
-   "100004": "Bengals",
-   "100008": "Lions",
+   "100004": "Cincinnati",
+   "100008": "Detroit",
    "29279": "Derrick Henry",
    "31868": "Deebo Samuel Sr.",
    "31945": "Justice Hill",
@@ -214,7 +214,7 @@
    "42706": "Ted Hurst III"
   },
   "8": {
-   "100007": "Broncos",
+   "100007": "Denver",
    "29235": "Jared Goff",
    "31107": "Dalton Schultz",
    "31482": "Eddy Pineiro",
@@ -233,7 +233,7 @@
    "42661": "Denzel Boston"
   },
   "9": {
-   "100029": "Panthers",
+   "100029": "Carolina",
    "30197": "Chris Godwin Jr.",
    "31856": "Josh Jacobs",
    "33392": "Kyle Pitts Sr.",
